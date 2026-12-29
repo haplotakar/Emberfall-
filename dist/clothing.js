@@ -3,6 +3,7 @@ import {cast,spots,add,memory,present,advance,note} from './world.js';
 import {activate,canonical} from './settings.js';
 import {personCard} from './identity.js';
 import {formatMoney,fold} from './regions.js';
+import {residence} from './residences.js';
 import {automatic,atShop,priceFor,wear,makeOutfit,addOutfit,replacePerson,changeFor,outfits,garment,remainingChanges,wornKey} from './wardrobe.js';
 const noun=(s,id)=>id==='player'?'You':cast[id].name;
 export function showChange(s,id,next,why,seen=true){
@@ -69,7 +70,8 @@ export function prepareForTrip(s,actors,to,mode){
  // A reason and a place to change are both necessary. Avoid changing
  // straight from one chosen look to another on the same departure.
  const place=(s.config.locations?.[s.place]||spots[s.place]?.name||'');
- const privateNow=s.place==='home'||/\b(?:inn|rooms?|hotel|lodging|camp|house|apartment|dorm)\b/i.test(place);
+ const privateNow=residence(s.config,s.place)?!!s.room&&s.room!=='main':
+   s.place==='home'||/\b(?:inn|rooms?|hotel|lodging|camp|house|apartment|dorm)\b/i.test(place);
  for(const id of actors){
    if(garment(s,id).kind==='swim'){dryParty(s,[id]);continue;}
    const c=personCard(s,id);
@@ -128,7 +130,7 @@ export function clothingTurn(s,row){
  ];
  for(const [re,kind,why] of kinds){
    if(!re.test(text))continue;
-   if(['sleep','date','adventure','formal','festival'].includes(kind)&&s.place!=='home'&&!/inn|hotel|room|lodging|camp/i.test((s.config.locations?.[s.place]||spots[s.place]?.name||'')))return false;
+   if(['sleep','date','adventure','formal','festival'].includes(kind)&&s.place!=='home'&&!(residence(s.config,s.place)&&s.room&&s.room!=='main')&&!/inn|hotel|room|lodging|camp/i.test((s.config.locations?.[s.place]||spots[s.place]?.name||'')))return false;
    let changed=false;
    for(const actor of actors){
      const next=changeFor(s,actor,kind,why,true);

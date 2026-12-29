@@ -1,5 +1,6 @@
+import {residence,household} from './residences.js';
 import {meetingAt,planTimes,dayTime,clockAt,dayOf} from './agenda.js';
-import {actorRoom,areaKey,areas,createRoom,locationLabel,roomTitle} from './rooms.js';
+import {actorRoom,areaKey,areas,createRoom,locationLabel,roomTitle,roomNotes} from './rooms.js';
 import {dressForDay,wornKey} from './wardrobe.js';
 import {keepExperience,keepImportant} from './memory.js';
 import {seedOf} from './names.js';
@@ -238,10 +239,11 @@ export function awayMinutes(s,now=Date.now()){
 }
 export function arrival(s){
   const idsHere=present(s);
-  let line=areaKey(s)!=='main'?areas(s).find(([id])=>id===s.room)?.[2]||spots[s.place].scene:spots[s.place].scene;
+  let line=areaKey(s)!=='main'||s.config?.atlas?.roomEdits?.[s.place]?.main?roomNotes(s)||spots[s.place].scene:spots[s.place].scene;
   if(!s.config?.atlas&&s.place==='docks'&&(s.bag.receipt||s.quest.resolved))line='River water laps at the pilings. The blue skiff rocks against its mooring.';
   if(!s.config?.atlas&&s.place==='tavern'&&!idsHere.includes('elara'))line='The common room is quiet. A few coals still glow in the grate.';
   if(!s.config?.atlas&&s.quest.free&&s.place==='docks')line=spots.docks.scene.split('. ')[0]+'.';
+  if(areaKey(s)==='main'&&residence(s.config,s.place))line+=roomTitle(s)==='Front door'?' You’re at the front door.':' You arrive at '+roomTitle(s)+'.';
   if(idsHere.length)line+=' '+idsHere.map(id=>cast[id].name+' is '+activity(id,s.time,s)[2].toLowerCase()+'.').join(' ');
   else if(!s.config?.atlas)line+=' There’s nobody here to talk to.';
   add(s,'narrator',line,s.config?.atlas?{literal:true}:{});
@@ -323,10 +325,35 @@ export function partWays(s,id){
  s.last=null;s.awaitAddress=true;
  add(s,'event',cast[id].name+' heads off.',{literal:true});
 }
-export function moveRoom(s,{room,title},companion=null){
+// A knock costs a minute. Only someone who is actually inside, awake and
+// free can come to the door. A knock alone creates no dialogue request.
+export const atDoor=s=>residence(s.config,s.place)&&areaKey(s)==='main'&&!s.trip&&!s.invite&&!s.phone?.active;
+export function knock(s){
+ if(!atDoor(s))return false;
+ advance(s,1,false);
+ const person=household(s.config,s.place).find(id=>{
+   const p=s.people[id];
+   const [,place,task]=activity(id,s.time,s);
+   return place===s.place&&!meetingAt(p,s.time)&&!/sleep|resting at home/i.test(task)&&
+      ![null,'bedroom','bath'].includes(actorRoom(s,id,s.time,s.place))&&p.anger<15;
+ });
+ if(!person){
+   add(s,'narrator','Your knock fades. No one answers the door.',{literal:true});
+   return true;
+ }
+ const p=s.people[person],name=cast[person].name;
+ if(!present(s).includes(person)){
+   p.visit={since:s.time,until:s.time+15,place:s.place,room:'main',task:'Answering the door',reason:'Heard a knock at home.'};
+   add(s,'narrator','Footsteps approach. '+name+' opens the door.',{literal:true});
+ }else add(s,'narrator',name+' is already at the door.',{literal:true});
+ s.last=person;delete s.awaitAddress;
+ memory(s,person,'I answered a knock at my front door and found '+(p.knownName||'a visitor')+' there.','private');
+ return true;
+}
+export function moveRoom(s,{room,title,description},companion=null){
  if(!s.config?.atlas||s.trip||s.invite||s.pendingCheck||s.phone?.active)return false;
  if(companion&&!present(s).includes(companion))return false;
- if(title)room=createRoom(s,title);
+ if(title)room=createRoom(s,title,description);
  if(!areas(s).some(([key])=>key===room))return false;
  if(room===areaKey(s))return false;
  const old=roomTitle(s);

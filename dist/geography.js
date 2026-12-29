@@ -165,6 +165,7 @@ export function makeAtlas(type,a,enabled){
 export function generateWorld(cfg,answers){
  const previous=cfg.atlas;
  const atlas=makeAtlas(cfg.preset,answers,cfg.magic);
+ if(previous?.roomEdits)atlas.roomEdits=Object.fromEntries(Object.entries(previous.roomEdits).filter(([key])=>key!=='veil'||cfg.magic));
  if(previous?.extra){
    atlas.extra={...previous.extra};
    for(const key of siteKeys(cfg)){
@@ -215,7 +216,7 @@ export function placeArt(cfg,key){
  const original=key;
  key=t.extra?.[key]?.kind||key;
  if(key==='veil')return 'arcanemarket';
- if(key==='home')return modern?jp?'japanhome':'cityhome':'realmhome';
+ if(key==='home'||key==='apartment')return modern?jp?'japanhome':'cityhome':'realmhome';
  if(key==='park')return modern?jp?'japanpark':'citypark':'realmpark';
  if(key==='work')return modern?/university/i.test(t.job)?'campus':'citywork':'realmwork';
  if(key==='landmark'){

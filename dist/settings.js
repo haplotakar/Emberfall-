@@ -1,3 +1,4 @@
+import {homeOf} from './residences.js';
 import {cast,ids,spots,begin,present,memory,observe} from './world.js';
 
 import {shieldBackground} from './identity.js';
@@ -89,7 +90,7 @@ export function blankConfig(type='fantasy'){
   return cfg;
 }
 export function dailyRoute(c,id='',cfg=null){
-  const home=c.resides?'home':null,base=c.base||'work';
+  const home=homeOf(cfg,id)||(c.resides?'home':null),base=c.base||'work';
   const route=[[0,home,'Resting at home'],[390,home,'Getting ready for the day'],[480,'docks','On the way to work'],
     [510,base,'Working as '+c.role.toLowerCase()],[720,base==='tavern'?'park':'tavern','Taking a lunch break'],
     [785,base,'Finishing up work'],[1020,c.resides?'market':'park','Out for a walk'],

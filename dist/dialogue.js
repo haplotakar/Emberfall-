@@ -1,3 +1,4 @@
+import {residence,homeContext} from './residences.js';
 import {cast,ids,adjust,clue,grant,add,note,memory,present,revealDebt,bond,day,clock,activity,spots} from './world.js';
 
 import {transfer} from './finance.js';
@@ -12,7 +13,7 @@ import {heritageReply,asksPlayerNature} from './heritage.js';
 import {selfAware,selfDescription,shieldBackground,knownRoots} from './identity.js';
 import {bankFor,searchBank,memoryTerms} from './recall.js';
 import {dialoguePins,sameMemory,speakerMemory} from './memory.js';
-import {areaKey,actorRoom,roomTitle,farewell} from './rooms.js';
+import {areaKey,actorRoom,roomTitle,roomNotes,farewell} from './rooms.js';
 import {playerIntent,planContext,planAnswer,meetingNow,playerTag,replyIntent} from './plans.js';
 import {holdConversation} from './world.js';
 import {perspective} from './perspective.js';
@@ -363,7 +364,8 @@ export function dialoguePrompt(s,r){
   return [{role:'system',content:instructions},
     {role:'user',content:JSON.stringify({
       characterCard:shieldBackground(s,r.id,identity),voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
-      neighborhood:s.config.atlas?Object.fromEntries(Object.entries(s.config.locations).filter(([k])=>k!=='home'&&k!=='veil')):undefined,
+      yourHome:homeContext(s.config,r.id),
+      neighborhood:s.config.atlas?Object.fromEntries(Object.entries(s.config.locations).filter(([k])=>k!=='home'&&k!=='veil'&&!residence(s.config,k))):undefined,
       magic:s.config.magic,laws:s.config.magic?s.config.laws:null,
       visiblePlayer:remote?undefined:{...seenForm(s,r.id),pronouns:s.config.player.pronouns,age:s.config.player.age},
       sharedHistory:c.history,
@@ -372,8 +374,10 @@ export function dialoguePrompt(s,r){
       scenePremise:!remote&&s.scene?.guests.includes(r.id)?s.scene.premise:undefined,
       romance:romantic?{pace:s.config.romance,stage:romanceStage(s,r.id),arc:arcOf(s,r.id).desc,arcDetails:s.scene?.arcNotes?.[r.id],dynamic:dynamics[s.scene?.dynamic||'organic'][1]}:'Platonic',
       day:day(s.time),time:clock(s.time),place:remote?(spots[location[1]]?.name||'Elsewhere'):s.trip?'In transit to '+spots[s.trip.to].name:spots[s.place].name,
+      proposedTrip:r.travelRequest?{askedBy:'player',to:r.travelRequest.site.name,when:'now',decision:'Answer in your own voice. You may accept, decline or suggest somewhere else. Neither person has moved.'}:undefined,
       travel:!remote&&s.trip?{from:spots[s.trip.from].name,destination:spots[s.trip.to].name,method:s.trip.mode,flyer:s.trip.flyer==='player'?'The player':s.trip.flyer===r.id?'You':undefined,minutesLeft:s.trip.due-s.time}:undefined,
       room:s.config.atlas&&!s.trip&&location[1]?roomTitle(s,location[1],actorRoom(s,r.id,s.time,location[1])):undefined,
+      roomDetails:!s.trip&&location[1]&&s.config.atlas?.roomEdits?.[location[1]]?roomNotes(s,location[1],actorRoom(s,r.id,s.time,location[1])):undefined,
       activity:location[2],yourDay,
       plansWithPlayer:plans,
       pinnedMemories:dialoguePins(p),commitments:s.config.atlas?socialNotes(s,r.id):undefined,

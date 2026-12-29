@@ -1,6 +1,7 @@
 // Extra fields are optional so earlier Emberfall saves keep working.
 import {planLimit} from './agenda.js';
-import {areas} from './rooms.js';
+import {residence} from './residences.js';
+import {areas,extraArea,templateId} from './rooms.js';
 import {siteTypes,siteLimit} from './discovery.js';
 import {occasions,outfitLimit,maxChanges} from './wardrobe.js';
 import {personCard,awarenessModes} from './identity.js';
@@ -16,6 +17,18 @@ export function validateExtras(s,valid){
  const c=s.config,places=placeKeys(c),stage=k=>places.includes(k);
  const actor=id=>member(c.cast,id)&&member(s.people,id),person=id=>id==='player'||actor(id);
  const sc=s.scene,phone=s.phone;
+ if(c.atlas?.roomEdits!=null){
+   const layouts=c.atlas.roomEdits;
+   valid(map(layouts)&&Object.keys(layouts).length<=places.length);
+   for(const [key,edits] of Object.entries(layouts)){
+     valid(stage(key)&&map(edits));
+     for(const [id,value] of Object.entries(edits)){
+       valid(extraArea(id)||templateId(id));
+       if(value===null)valid(id!=='main'&&templateId(id));
+       else valid(Array.isArray(value)&&value.length===2&&short(value[0],48)&&short(value[1],460));
+     }
+   }
+ }
  if(s.rooms!=null){
    valid(!!c.atlas&&map(s.rooms));
    for(const [place,list] of Object.entries(s.rooms)){
@@ -58,6 +71,7 @@ export function validateExtras(s,valid){
    for(const e of phone.book){
      valid(map(e)&&range(e.key,last+1,phone.serial)&&actor(e.id)&&range(e.time,0,s.time)&&short(e.text,2500)&&
        (e.tag==='text'?(e.who===e.id||e.who==='you'):e.tag==='call'&&e.who==='event'));
+     if(e.visitPlace!=null)valid(stage(e.visitPlace)&&e.tag==='text'&&e.who===e.id);
      if(e.unread!=null)valid(e.unread===true&&e.tag==='text'&&e.who===e.id);
      if(e.shown!=null)valid(e.tag==='text'&&Array.isArray(e.shown)&&e.shown.length<=64&&new Set(e.shown).size===e.shown.length&&e.shown.every(id=>actor(id)&&id!==e.id));
      last=e.key;
@@ -76,6 +90,7 @@ export function validateExtras(s,valid){
  if(c.placeImages!=null)valid(map(c.placeImages)&&Object.entries(c.placeImages).every(([k,image])=>stage(k)&&picture(image)));
  if(s.nature!=null)valid(map(s.nature)&&Object.entries(s.nature).every(([id,belief])=>person(id)&&member(awarenessModes,belief)));
  for(const card of [c.player,...Object.values(c.cast)]){
+   if(card.homeKey!=null)valid(card!==c.player&&typeof card.homeKey==='string'&&stage(card.homeKey)&&residence(c,card.homeKey)&&!card.resides);
    if(card.awareness!=null)valid(member(awarenessModes,card.awareness));
    if(card.guardian!=null)valid(typeof card.guardian==='boolean');
    if(card.roots!=null)valid(map(card.roots)&&Object.values(card.roots).every(x=>text(x,220)));
@@ -119,6 +134,7 @@ export function validateExtras(s,valid){
      valid(hasPhone(c)&&!!phone&&actor(row.peer)&&['text','call'].includes(row.channel)&&(row.who==='you'||row.who===row.peer)&&
        (row.channel==='text'?range(row.phoneKey,1,phone.serial)||row.who===row.peer&&!row.text&&row.delivery==='failed'&&row.phoneKey==null:row.phoneKey==null));
    }
+   if(row.visitPlace!=null)valid(stage(row.visitPlace)&&row.who===row.peer&&actor(row.who));
    if(row.placeOffer)valid(site(row.placeOffer)&&row.who!=='thought');
    if(row.shopOffer)valid(map(row.shopOffer)&&(!row.shopOffer.payer||['player','self'].includes(row.shopOffer.payer))&&person(row.shopOffer.id)&&short(row.shopOffer.name,60)&&text(row.shopOffer.detail,620)&&member(occasions,row.shopOffer.kind));
    if(row.outfit!=null)valid(isOutfit(['you','thought'].includes(row.who)?'player':row.who,row.outfit));

@@ -4,6 +4,7 @@ import {travelOptions,estimate,decide,stepTrip,propose,dragon} from './journey.j
 import {sceneFile,activate} from './settings.js';
 import {modernWorld} from './regions.js';
 import {travelTime} from './geography.js';
+import {residence} from './residences.js';
 import {registerSite,makeSite,siteLimit,siteKeys} from './discovery.js';
 
 export function routeView(s){
@@ -14,6 +15,7 @@ export function routeView(s){
  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 '+y+' 1536 337" preserveAspectRatio="xMidYMid slice"><image href="./art/routes.webp" width="1536" height="1024"/></svg>';
 }
 export function placeChip(s,r){
+ if(residence(s.config,r.visitPlace))return btn('places:'+r.visitPlace,'View '+s.config.locations[r.visitPlace],'pin','placeChip');
  if(!r.placeOffer||s.invite?.site.name===r.placeOffer.name)return '';
  const name=r.placeOffer.name;
  const found=Object.keys(s.config.locations||{}).find(k=>s.config.locations[k]===name);

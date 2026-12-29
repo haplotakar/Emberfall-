@@ -1,4 +1,5 @@
 import {areaKey,mentionedRoom,campusAt} from './rooms.js';
+import {homeReference} from './residences.js';
 import {fold} from './regions.js';
 import {placeAliases} from './geography.js';
 import {destination} from './discovery.js';
@@ -58,13 +59,18 @@ export function planTime(value,now,ongoing=false,days=0){
 }
 export const laterPlan=text=>/\b(?:tomorrow|tonight|later|this (?:evening|afternoon)|after (?:work|school|class|lunch)|next (?:day|week|month)|noon|midnight|midday|reschedule)\b/i.test(text)||planTime(text,0,false)!=null;
 
-export function planPlace(s,line,allowHere=true,previous=null){
+export function planPlace(s,line,allowHere=true,previous=null,id=null,who='player'){
  const cfg=s.config;
+ const address=homeReference(cfg,line,id,who);
+ if(address?.unmapped)return address;
+ if(address?.key)return {place:address.key,room:mentionedRoom(s,address.key,line)||'main'};
  const normalized=fold(line),words=' '+normalized+' ';
  const names=Object.entries(cfg.locations).filter(([k])=>k!=='veil'||cfg.magic).sort((a,b)=>b[1].length-a[1].length);
  const exact=names.find(([,name])=>fold(name)&&words.includes(' '+fold(name)+' '));
  let place=exact?.[0];
+ const here=allowHere&&cfg.atlas&&mentionedRoom(s,s.place,line);
  const titled=destination(cfg,String(line).replace(/\b(?:at|by|around|for|about)?\s*\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?\b/gi,' '));
+ if(!place&&here&&titled&&!titled.key&&mentionedRoom(s,s.place,titled.name)===here)return {place:s.place,room:here};
  if(!place&&titled&&!titled.key&&!/^(?:the )?(?:campus|university|college|school|science|meeting|lecture|dining|main|faculty|student) /i.test(titled.name)){
    // A new venue may be added via the normal discovery button. Don't silently
    // substitute another place, such as the default café, for a named one.
@@ -110,7 +116,7 @@ function meetingDetails(line){
 }
 const directPlan=/\b(?:our (?:plans?|date|meeting)|meet (?:up|me|you|there|at|in|by|tomorrow)|see (?:you|ya) (?:then|there|at|tomorrow)|be there|pick (?:you|me) up|i'll (?:come|join|wait|see you|meet)|count me in|it's a date|sounds like a plan|the invitation|that time|reschedule|let's meet)\b/;
 const topic=/\b(?:when|where|what time|what day|which (?:place|day|room|gate|time|entrance)|meet|come over|hang out|our plans?|still on|free (?:at|after)|how about|what about|is that (?:okay|good)|does that work)\b/;
-export function lineInfo(s,line,t,prev,remote=false){
+export function lineInfo(s,line,t,prev,remote=false,id=null,who='player'){
  const v=clean(line);
  const details=meetingDetails(line);
  const neg=/\b(?:do not|don'?t|didn'?t|won'?t|not|never|no need to|did you|are you going to)\s+(?:want to )?cancel\b/.test(v);
@@ -120,7 +126,7 @@ export function lineInfo(s,line,t,prev,remote=false){
  const asking=question.test(v)&&!modify;
  const explicit=asks.test(v)&&!asking&&(!/\b(?:class|meeting|work) (?:starts?|ends?|finishes?)\b/.test(v)||/\bmeet\b/.test(v));
  const time=planTime(details,t,!!prev||explicit,prev?.time!=null?Math.max(0,Math.floor(prev.time/1440)-Math.floor(t/1440)):prev?.nextDay||0);
- const specified=planPlace(s,details,!remote,prev);
+ const specified=planPlace(s,details,!remote,prev,id,who);
  const restates=(time!=null||specified.place)&&/\b(?:it is|works|is good|is perfect|sounds good|is fine)\b/.test(v);
  const direct=directPlan.test(v)||restates||modify&&(time!=null||specified.place);
  const answer=agree.test(v)||restates||/^(?:that |it )?works[.! ]*$/.test(v);

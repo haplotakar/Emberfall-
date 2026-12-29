@@ -1,5 +1,6 @@
 // Clock-driven outfit changes. This module never imports an image provider,
 // spends money or draws a picture. An outfit can always exist without art.
+import {homeOf} from './residences.js';
 import {personCard} from './identity.js';
 import {describeLook} from './appearance.js';
 import {modernWorld,fold} from './regions.js';
@@ -114,7 +115,8 @@ export function dressForDay(s,activity,report){
    if(s.attire?.[id]?.time!=null&&s.time-s.attire[id].time<30)continue;
    const player=id==='player',here=player?s.place:activity(id,s.time,s)[1],current=garment(s,id);
    if(current.kind==='swim')continue;
-   const atHome=here==='home'||!player&&!here;
+   const home=homeOf(s.config,id);
+   const atHome=player?here==='home':here===home||!here&&!home;
    const work=here==='work'||!player&&here===c.base&&/work|shift|duty/i.test(activity(id,s.time,s)[2]);
    const nightShift=!player&&c.routine==='late';
    let kind,why;

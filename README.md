@@ -10,7 +10,19 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
-## Dialogue and character editing in 0.3.10
+## Homes and editable rooms in 0.3.11
+
+1. In **Travel → Places & scenery → Home or apartment**, choose a type and select who lives there. Leave the name blank for a suggestion based on the residents. You can also add an empty place by giving it a name.
+2. Open the new place and choose **Rooms & areas**. Tap any room to change its name or description. **Add an area** creates a new room without moving anyone. Every generated place can have up to 24 extra areas.
+3. Choose **Travel here**. You arrive at the front door. **Knock** takes one game minute. A resident who is home and available can answer. **Ask to come in** can lead to a choice to walk inside with them.
+
+[See the Android screens and a worked example](docs/places/README.md)
+
+A character can share your home, live at a separate address with other people, or live off the map. Change **Edit character → Daily routine → Home address** to move them. Each character has one primary home. The original player address stays on the map. New residents follow their own schedules. Automatic strangers do not appear at added homes. Room controls are available for manual storytelling even when no one answers.
+
+The map keeps stable identifiers for homes and rooms. Renaming a place, a character or a room preserves its connections. Removing a room moves affected visits and appointments to the arrival area, which you can rename. Built-in rooms can be restored. Custom rooms created in 0.3.10 still work and become part of the map when you edit that place’s rooms. Separate saves keep their own maps.
+
+## Dialogue and character editing
 
 For a cloud character turn the last user message contains what the character actually heard or saw. A single reference block keeps the character card, context and relevant memories separate from the live conversation. The Android foreground worker and browser use the same format, including after a memory lookup. The in-person parser checks for a change of speaker before adding dialogue to the scene or anyone’s memory.
 
@@ -116,7 +128,7 @@ Use Node.js 24. No paid API call is required. The browser suites use Playwright 
 node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
 export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
-for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting release; do
+for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
@@ -126,6 +138,8 @@ To exercise browser storage compatibility, pass the extracted asset directories 
 With extracted older builds, `node test/upgrade.cjs DIR_02 DIR_03 DIR_031 DIR_035` also verifies saved scenes, wardrobe entries, wallet continuity and a synthetic credential at the Android origin.
 
 Append the 0.3.8 assets as a fifth directory to test loading an old invitation twice. The test checks the previous text history, clock, agreed time and actual location. The optional sixth directory takes 0.3.9 assets to check the current character voice, generation receipt, private thought filtering and continuity of the next question.
+
+The optional seventh directory is the extracted 0.3.10 build. The upgrade test loads a previous custom area, moves its resident to a separate home, and verifies the visit, time, and upcoming appointment after another save and import.
 
 To inspect model behavior without a network, run `node test/local-dialogue.mjs OUT` with an empty output directory. It writes synthetic call, text and in-room prompts for two character profiles. The host target in `android/CMakeLists.txt` accepts a locally supplied GGUF followed by the generated prompt files. The optional host target `contact-format-test` takes a GGUF path and checks valid and invalid local dialogue formats using its vocabulary only. `test/meeting.cjs` exercises two rejected replies followed by the player’s explicit retry, then verifies that moving to the right room completes the appointment. Set `LOCAL_MEETING_REPLY` to the path of a host call sample to replay that final reply with the local bridge. Save an individual host response under the prompt name with a `.answer` suffix and rerun the command to verify how the app would render it. The Android and browser transport comparison in `test/dialogue-wire.mjs` uses a host JSON implementation and a fake HTTPS connection. No API credentials are required.
 

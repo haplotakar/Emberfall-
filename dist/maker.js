@@ -1,5 +1,6 @@
 import {$,esc,ib,btn,icon,panel,close,toggle,area,field,sel,arr,choice,readFields,pickFile,toast} from './ui.js';
 import {closet} from './closet-ui.js';
+import {homeOf,residence,moveIn} from './residences.js';
 import {locationsPanel} from './environment.js';
 import {titleOf} from './discovery.js';
 import {awarenessModes,witnesses} from './identity.js';
@@ -40,7 +41,13 @@ const who=()=>editing==='player'?pc:cfg.cast[editing];
 const titleBy=(key)=>cfg.locations?.[key]||presets[cfg.preset].names[['tavern','market','docks'].indexOf(key)];
 const summary=(o)=>[speciesOf(o),o.role,o.pronouns].filter(Boolean).join(' · ');
 const sections=(k,name,body,open=false)=>'<details id="'+k+'" '+(open?'open':'')+'><summary>'+esc(name)+icon('down',15)+'</summary><div class="detailbody">'+body+'</div></details>';
-const read=obj=>readFields($('.pbody'),obj);
+const read=obj=>{
+  readFields($('.pbody'),obj);
+  if(Object.hasOwn(obj,'livingAt')){
+    const key=obj.livingAt;delete obj.livingAt;delete obj.homeKey;
+    Object.assign(obj,moveIn(obj,key));
+  }
+};
 const getChoices=(source)=>Object.fromEntries(Object.entries(source).map(([k,v])=>[k,Array.isArray(v)?v[0]:v]));
 const topbutton=(k,ico,label)=>ib('mk:'+k,ico,label);
 const choose=items=>items[Math.floor(Math.random()*items.length)];
@@ -150,7 +157,11 @@ function character(){
        sel('knows','Who else knows?',arr(witnesses),c.knows||'Nobody')+
        desc('A character who doesn’t know can discover clues in play. Other people may know before they do.'):'');
   const lineage=c.species!=='Human'||c.hidden?choice('mk:lineage','Origins & upbringing',c.roots?[c.roots.beginnings,c.roots.guardians].filter(Boolean).join(' · ')||'Edit childhood details':'Adoption, family secrets, memories and clues','journal',icon('chev',18)):'';
-  const routine=cfg.atlas?sel('base','Usual destination',Object.fromEntries(placeKeys(cfg).filter(k=>k!=='home').map(k=>[k,titleBy(k)])),c.base||'work')+sel('routine','Routine',{day:'Day shift',late:'Night shift',traveler:'Traveling',home:'At home'},c.routine||'day')+toggle('resides','Shares your home',c.resides||false,'Can be at home outside working hours.'):'';
+  const routine=cfg.atlas?
+    sel('livingAt','Home address',{'':'Off the map',home:'Shares your home · '+cfg.locations.home,...Object.fromEntries(placeKeys(cfg).filter(k=>residence(cfg,k)).map(k=>[k,titleBy(k)]))},homeOf(cfg,editing)||'')+
+    desc('Add a home or apartment in Places & scenery. This is where they go between commitments.')+
+    sel('base','Usual destination',Object.fromEntries(placeKeys(cfg).filter(k=>k!=='home'&&!residence(cfg,k)).map(k=>[k,titleBy(k)])),c.base||'work')+
+    sel('routine','Routine',{day:'Day shift',late:'Night shift',traveler:'Traveling',home:'At home'},c.routine||'day'):'';
   let body=(player&&!lock?stage(3,4):'')+profile+go('cardFiles','Import or save a character card','light','journal')+'<div class="gender" role="group" aria-label="Gender">'+genders.map(g=>go('gender:'+g,g,sexOf(c)===g?'selected':'')).join('')+'</div>'+
     field('name',player?'What should people call you?':'Name',c.name,'maxlength=42')+go('names','Generate names','secondary','dice')+
     columns(num('age','Age',c.age,18,99999),sel('species','Race',arr(origins),c.species))+(c.species==='Custom'?field('customSpecies','Custom race',c.customSpecies,'maxlength=48'):'');
@@ -192,7 +203,7 @@ function character(){
       const preview={...c};read(preview);
       $('[data-act="mk:funds"] small').textContent=fundsLabel(cfg,preview,false,null);
     };
-    for(const el of document.querySelectorAll('[data-field="role"],[data-field="resides"],[data-field="goal"]'))el.addEventListener('input',update);
+    for(const el of document.querySelectorAll('[data-field="role"],[data-field="livingAt"],[data-field="goal"]'))el.addEventListener('input',update);
   }
 }
 let incomingCard=null;

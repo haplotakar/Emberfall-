@@ -1,8 +1,9 @@
 import {$,esc,btn,ib,choice,icon,panel,close,toast,area,sel,field,toggle,readFields,pickFile,arr} from './ui.js';
 import {planLink,plansAction} from './plans-ui.js';
 import {restoreTextPlans} from './plans.js';
-import {areaKey,areas,roomTitle} from './rooms.js';
-import {moveRoom,useModel} from './world.js';
+import {residence,homeOf,householdLabel} from './residences.js';
+import {areaKey,areas,roomTitle,reconcileRooms} from './rooms.js';
+import {moveRoom,useModel,atDoor} from './world.js';
 import {characters,replyDetails} from './cast-ui.js';
 import {connected,hasPhone,canUsePhone,canShow,phoneContact,dial,answerCall,endCall,readThread} from './phone.js';
 import {phoneHome,openMessages,reviewMessage,attached,attach,detach} from './phone-ui.js';
@@ -226,7 +227,7 @@ async function finishTurn(result,manual=false){
   if(result.requests.length){
     // Save each speaker's own prompt. A mixed turn can have a local reply
     // and a private text. Each generation receives only its own prompt.
-    const packed=r=>({id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
+    const packed=r=>({id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,travelRequest:r.travelRequest,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
     const first=result.requests[0],second=result.requests.find(r=>r!==first&&r.channel==='text');
     const r=second&&!sessionAI?second:first;
     s.lastReply=packed(r);
@@ -302,7 +303,8 @@ async function browseRouter(){
    modelNote($('[data-field=model]').value);
    const selectedModel=$('[data-field=model]').value;
    const query=chatModels.find(m=>m.id===selectedModel)?.name.split(' ')[0]||'';
-   root.innerHTML='<input class="searchbox" id="modelSearch" value="'+esc(query)+'" placeholder="Search '+list.length+' models…" aria-label="Search OpenRouter models">'+
+   const warning=(exactCydonia({id:selectedModel})||selectedModel===cydonia)&&!list.some(exactCydonia)?minor('Cydonia v4.3 Absolute Heresy isn’t listed. Check the version before you connect.'):'';
+   root.innerHTML=warning+'<input class="searchbox" id="modelSearch" value="'+esc(query)+'" placeholder="Search '+list.length+' models…" aria-label="Search OpenRouter models">'+
     '<div class="choices" id="modelHits"></div>'+minor('Prices are listed by OpenRouter. The catalog check sends no message, story or key.');
    const search=$('#modelSearch');
    const update=()=>{const results=findModels(list,search.value);
@@ -329,6 +331,7 @@ function who(id){
     (canUsePhone(s)?'<div class="pairs">'+btn('sms:'+id,'Text','message','secondary')+btn('dial:'+id,'Call','phone','secondary')+'</div>':'')+
     (here&&sessionAI&&!connected(s)&&!s.trip&&!s.invite?choice('lead:'+id,'Give them a turn','Let '+c.name+' react or take the lead. Uses one AI reply.','spark',arrow):'')+
     (sessionAI&&canUsePhone(s)?choice('lead:'+id+':text','Get a text','Let '+c.name+' write first. Uses one private AI reply.','message',arrow):'')+
+    (s.config.atlas?choice('address:'+id,'Home',homeOf(s.config,id)?s.config.locations[homeOf(s.config,id)]:'Add a home or apartment','pin',arrow):'')+
     choice('wardrobe:'+id,'Wardrobe',garment(s,id).name,'bag',arrow)+
     (illustration(c)?choice('art:'+id,'Full illustration','View character artwork.','eye',arrow):'')+
     (s.config.magic?hintLine('Mana   '+p.mana.toLocaleString()+' / '+c.maxMana.toLocaleString()+' MP'):'')+
@@ -391,9 +394,13 @@ function openWardrobe(id,shop=false,offer=null,outfit=null){
     s.config=cfg;activate(cfg);delete s.lastReply;undo=null;await commit();draw(false);
   }});
 }
-function openPlaces(key=''){
-  locationsPanel(s.config,{s,back:travelPanel,save:async cfg=>{
-    s.config=cfg;activate(cfg);delete s.lastReply;undo=null;await commit();draw(false);
+function openPlaces(key='',residentId='',editRooms=false){
+  locationsPanel(s.config,{s,residentId,editRooms,back:travelPanel,save:async cfg=>{
+    const prior=s.config;
+    s.config=cfg;activate(cfg);
+    for(const id of ids)if(homeOf(prior,id)!==homeOf(cfg,id)||prior.cast[id].base!==cfg.cast[id].base)planDay(s,cast,id);
+    reconcileRooms(s);
+    delete s.lastReply;undo=null;await commit();draw(false);
   }},key);
 }
 function areaPanel(id=null){
@@ -406,17 +413,18 @@ function areaPanel(id=null){
     choice(id?'road:inside:'+id+':'+key:'walkRoom:'+key,name,description,'',arrow)).join('');
   panel('Explore here','<h3>'+esc(title)+'</h3>'+minor(group)+
     (together&&!id?'<details class="walkWith"><summary>Invite someone along</summary>'+together+'</details>':'')+
-    destinations, id?'':btn('newRoom','Add an area','plus','secondary'),id?'rooms':'travel');
+    destinations,id?'':btn('editRooms','Edit rooms','edit','secondary')+btn('newRoom','Add an area','plus','secondary'),id?'rooms':'travel');
 }
 function travelPanel(){
   const c=s.config,t=c.atlas;
   panel('Travel',(t?'<h3>'+esc(t.region)+'</h3>'+minor(t.season+' · '+travelMode(c)+' · Day '+day(s.time)+' · '+clock(s.time)):'')+
+    (atDoor(s)&&!present(s).some(id=>homeOf(c,id)===s.place)?choice('knock','Knock on the door','See if someone answers.','pin',arrow):'')+
     (t?choice('rooms','Explore here',roomTitle(s)+' · '+spots[s.place].name,'pin',arrow):'')+
     choice('places','Places & scenery','Add a destination or create location artwork.','pin',arrow)+
     (present(s).length?choice('travelWith','Travel together','Ask someone nearby to join you.','group',arrow):'')+
     '<div class="cards mapcards">'+Object.entries(spots).map(([k,spot])=>{
       const cost=journey(s.place,k,c),label=s.place===k?'You are here':cost+' min · '+clock(s.time+cost);
-      return '<button data-act="go:'+k+'" class="card '+(s.place===k?'selected':'')+'">'+pic(c,k)+'<strong>'+esc(spot.name)+'</strong>'+minor(label)+'</button>';
+      return '<button data-act="go:'+k+'" class="card '+(s.place===k?'selected':'')+'">'+pic(c,k)+'<strong>'+esc(spot.name)+'</strong>'+(residence(c,k)?minor(householdLabel(c,k)):'')+minor(label)+'</button>';
     }).join('')+'</div>'+(t?minor('Venues and travel times are fictional.'+(t.known?' The local landmark uses a real name.':'')):''),'','actions',true);
 }
 function worldFacts(){
@@ -530,7 +538,7 @@ async function route(key){
   if(a==='studio')return studioAction(k,key.split(':')[2]);
   if(a==='hangup'&&busy&&connected(s)?.mode==='call'){ending=true;controller?.abort();return;}
   if(busy&&a!=='close')return toast('Finish or stop the current reply first.');
-  if(s&&connected(s)&&['go','walkRoom','newRoom','saveRoom','meet','travel','travelWith','road','wait','rest','until','waitFor','to','whisper','roll','work','magic','spell','dice','item','buy','give','dial','healer','confide','nature','reviewBuy','wardrobe','author','change','playerEdit','tip','shopOutfit','closet','places','sites'].includes(a))return toast('Finish your call first.');
+  if(s&&connected(s)&&['go','walkRoom','newRoom','saveRoom','meet','travel','travelWith','road','wait','rest','until','waitFor','to','whisper','roll','work','magic','spell','dice','item','buy','give','dial','healer','confide','nature','reviewBuy','wardrobe','author','change','playerEdit','tip','shopOutfit','closet','places','sites','address','knock','editRooms'].includes(a))return toast('Finish your call first.');
   if((s?.trip||s?.invite)&&['go','planEdit','savePlan','planCancel','dropPlan','rooms','walkRoom','newRoom','saveRoom','wait','until','waitFor','rest','work','item','give','buy','meet','author','change','playerEdit','magic','spell','healer','confide','nature','roll','dice','actions','travel','scene','startScene'].includes(a)){close();$('#story').scrollTop=$('#story').scrollHeight;return toast(s.invite?'Choose Yes or No on the invitation.':'Finish this journey first.');}
   if(s?.pendingCheck&&!['home','worlds','selectScene','saves','load','rollCheck','manualRoll','enterRoll','cancelRoll','close','art','who','player','mind','help','nearby','journal','notes','export'].includes(a)){close();return toast('Roll the die or cancel the action first.');}
   switch(a){
@@ -574,7 +582,9 @@ async function route(key){
       settingsPanel();toast(ok?'Old image download removed.':'Could not finish removing the download.');return;
     }
     case 'sites':return sitesAction(k,key.split(':')[2]);
-    case 'places':return openPlaces();
+    case 'address':if(s.config.cast[k])return homeOf(s.config,k)?openPlaces(homeOf(s.config,k)):openPlaces('',k);break;
+    case 'knock':return doIt('Knock on the door');
+    case 'places':return openPlaces(k||'');
     case 'travelWith':return panel('Travel together',present(s).map(id=>choice('road:together:'+id,cast[id].name,'Choose a destination','',portrait(dressed(s,id)))).join(''),'','travel');
     case 'road':return roadAction(s,key,storyChoice,k=>openPlaces(k));
     case 'trial':return trialAction(k,sessionAI,forgetKey,s?.config);
@@ -642,7 +652,7 @@ async function route(key){
           }
           delete s.lastReply;
           s.config=cfg;s.name=cfg.player.name;s.mana=Math.min(k?s.mana:cfg.player.mana,cfg.player.maxMana);activate(cfg);
-          if(k&&cfg.atlas&&['goal','base','routine','resides'].some(f=>before[f]!==after[f]))planDay(s,cast,k);
+          if(k&&cfg.atlas&&['goal','base','routine','resides','homeKey'].some(f=>before[f]!==after[f]))planDay(s,cast,k);
         }
         else if(a==='author'){undo=s;s=newState;target=s.last;mode='say';close();draw();await commit(undo);return;}
         else {newState.world=uid();newState.id=uid();s=newState;$('#input').value='';$('#input').style.height='';lastHidden=null;}
@@ -701,15 +711,17 @@ async function route(key){
     case 'spell':return doIt(({light:'Cast light',form:s.transformed?'Shift back':'Transform',fire:'Breathe fire',heal:'Cast healing',fireball:'Cast fireball'})[k]);
     case 'rooms':return areaPanel(k);
     case 'walkRoom':return storyChoice(next=>moveRoom(next,{room:k}));
+    case 'editRooms':return openPlaces(s.place,'',true);
     case 'newRoom':return panel('Add an area',minor('Create a room or another area inside '+spots[s.place].name+'. It stays in this story.')+
-      field('newArea','Area name','','maxlength=48 placeholder="Room 302"'),foot('saveRoom','Create & enter','pin'),'rooms');
+      field('newArea','Area name','','maxlength=48 placeholder="Room 302"')+area('newAreaNotes','What can you see or hear?','','Optional',460),foot('saveRoom','Create & enter','pin'),'rooms');
     case 'saveRoom':{
       const title=$('[data-field=newArea]').value.trim();
       if(!title)return toast('Enter an area name.');
-      return storyChoice(next=>moveRoom(next,{title}));
+      const description=$('[data-field=newAreaNotes]').value;
+      return storyChoice(next=>moveRoom(next,{title,description}));
     }
     case 'travel':travelPanel();break;
-    case 'go':if(k===s.place){close();return;}return doIt((s.config.atlas?'Go to ':'Walk to ')+spots[k].name);
+    case 'go':if(k===s.place){close();return;}return s.config.atlas?send({text:'Go to '+spots[k].name,mode:'do',routeKey:k}):doIt('Walk to '+spots[k].name);
     case 'wait':waitPanel();break;
     case 'until':if($('[data-field=until]').value)return doIt('Wait until '+$('[data-field=until]').value);break;
     case 'waitFor':return doIt('Wait '+k+' minutes');

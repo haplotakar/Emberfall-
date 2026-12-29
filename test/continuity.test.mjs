@@ -161,7 +161,7 @@ test('Separate college rooms control audiences, distant addresses and background
  until(s,750);assert.ok(s.people[b].life.encounters.length);assert.ok(!s.log.some(m=>m.ambient));
  let moved=act(s,'I go to Room 302');assert.match(roomTitle(moved),/Room 302/);
  moved=act(moved,'Go to the lecture hall');assert.equal(areaKey(moved),'lecture');
- moved=act(recover(moved),'Go to room 302');assert.equal(moved.rooms.work.length,1);assert.equal(roomTitle(moved),'Room 302');
+ moved=act(recover(moved),'Go to room 302');assert.equal(areas(moved,'work').filter(([,name])=>name==='Room 302').length,1);assert.equal(roomTitle(moved),'Room 302');
  moved=act(moved,'Go to the park');assert.equal(moved.place,'park');assert.equal(areaKey(moved),'main');
  assert.equal(present(moved).includes(k),false);assert.equal(present(moved).includes(b),false);
 });

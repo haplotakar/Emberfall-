@@ -1,4 +1,5 @@
 // Attach people only at an actual encounter. No hidden starter population or AI call.
+import {residence} from './residences.js';
 import {makePerson,cast,ids,spots,add,present,observe,memory,note,activity} from './world.js';
 import {proposeFromOpening} from './plans.js';
 import {conflicts} from './agenda.js';
@@ -38,8 +39,8 @@ const networks={
 };
 const own=(obj,key)=>Object.hasOwn(obj,key)?obj[key]:undefined;
 export const nextId=cfg=>{let n=0;while(cfg.cast['guest'+n])n++;return 'guest'+n;};
-export const sharesHome=cfg=>!!cfg.atlas?.household&&!/live alone|by myself|nobody|no one|alone|myself only/i.test(cfg.atlas.household);
-export const canMeet=s=>!!s.config.atlas&&s.config.encounters!=='off'&&ids.length<64;
+export const sharesHome=cfg=>Object.values(cfg.cast||{}).some(c=>c.resides)||!!cfg.atlas?.household&&!/live alone|by myself|nobody|no one|alone|myself only/i.test(cfg.atlas.household);
+export const canMeet=s=>!!s.config.atlas&&!residence(s.config,s.place)&&s.config.encounters!=='off'&&ids.length<64;
 const peopleFor=(t,magic)=>{
  const k=t.folk||'';
  if(!magic||/only human/i.test(k)||!k)return ['Human'];

@@ -1,5 +1,6 @@
 // An in-world conversation has one remote participant. Physical visits,
 // bystanders and the in-person conversation target remain independent.
+import {homeReference,homeOf} from './residences.js';
 import {modernWorld} from './regions.js';
 import {cast,activity,add,memory,adjust,spots,advance,present} from './world.js';
 import {bankFor} from './recall.js';
@@ -29,6 +30,7 @@ function record(s,id,who,text,tag){
 }
 export function markPhone(s,row,id,channel){
  row.channel=channel;row.peer=id;row.literal=true;
+ if(channel==='call')refreshText(s,row);
  if(channel==='text'&&row.text){
    row.phoneKey=record(s,id,row.who,row.text,'text');
    refreshText(s,row);
@@ -36,9 +38,18 @@ export function markPhone(s,row,id,channel){
  return row;
 }
 export function refreshText(s,row){
+ // Keep a received invitation tied to the address at send time. Opening the
+ // map is always optional and never moves the caller or creates a companion.
+ delete row.visitPlace;
+ if(row.peer&&row.who===row.peer&&row.text&&/\b(come over|drop by|stop by|swing by|visit me|come (?:to|by)|meet me|meet (?:at|in)|join me|see you at|come round|want to (?:come|visit)|at (?:my place|mine))\b/i.test(row.text)&&
+    !/\b(?:can['’]?t|don['’]?t|cannot|do not|not|never|won['’]?t|didn['’]?t|wish|yesterday|last night|remember when)\b/i.test(row.text)){
+   const ref=homeReference(s.config,row.text,row.peer,'npc');
+   if(ref?.key&&homeOf(s.config,row.peer)===ref.key&&ref.key!=='home')row.visitPlace=ref.key;
+ }
  if(!row.phoneKey)return;
  const entry=s.phone?.book.find(e=>e.id===row.peer&&e.who===row.who&&e.key===row.phoneKey);
  if(entry){entry.text=row.text;entry.source=row.source;entry.time=row.time;
+   if(row.visitPlace)entry.visitPlace=row.visitPlace;else delete entry.visitPlace;
    if(row.planChange)entry.planChange=row.planChange;else delete entry.planChange;}
 }
 const event=(s,text)=>add(s,'event',text,{literal:true});

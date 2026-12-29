@@ -2,6 +2,7 @@
 // dialogue. Choose a concrete answer when the world actually knows one.
 import {cast,spots,activity,clock,day} from './world.js';
 import {actorRoom,locationLabel,roomTitle,farewell} from './rooms.js';
+import {homeOf} from './residences.js';
 import {shieldBackground} from './identity.js';
 import {activePlans} from './agenda.js';
 import {recentDialogue} from './conversation.js';
@@ -20,6 +21,11 @@ export function characterLine(s,id,input,medium=null){
    return choices.find(choice=>!history.some(h=>h.content.includes(choice)))||choices[(p.topics.other||s.turn)%choices.length];
  };
  const plans=activePlans(p,s.time);
+ const home=homeOf(s.config,id);
+ if(home&&p.anger<15&&p.relation!=='stranger'&&/\b(?:where (?:do you live|is your (?:home|place|apartment|house))|what(?:'s| is) your address)\b/.test(text)){
+    if(home==='home')return dry?'The same place you do, last I checked.':'We live together, remember?';
+    return pick('I live at '+spots[home].name+'.',spots[home].name+'. Why, were you thinking of stopping by?');
+ }
  if(farewell(text))return pick(
    plans.length?'See you at '+clock(plans[0].time)+'.':null,
    formal?'Take care on your way back.':dry?'Try to stay out of trouble. At least until I’m there.':upbeat?'See you! I’m glad we got to talk.':terse?'See you. Be safe.':call?'I’ll let you go. It was good hearing your voice.':'I’m glad we had a minute together. Take care.',

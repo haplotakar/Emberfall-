@@ -2,11 +2,13 @@
 // suggestion on the map. Never inspect player thoughts, keys or model notes.
 import {modernWorld,countryInfo,fold} from './regions.js';
 export const siteLimit=64;
-export const siteTypes={tavern:'Café or gathering place',market:'Shop or market',park:'Nature or open space',work:'Workplace or school',docks:'Transport hub',landmark:'Landmark'};
+export const siteTypes={home:'Home',apartment:'Apartment',tavern:'Café or gathering place',market:'Shop or market',park:'Nature or open space',work:'Workplace or school',docks:'Transport hub',landmark:'Landmark'};
 export const siteKeys=cfg=>Object.keys(cfg.atlas?.extra||{}).filter(key=>/^site[1-9]\d?$/.test(key));
 export const titleOf=(cfg,key)=>siteTypes[cfg.atlas?.extra?.[key]?.kind]||'Discovered place';
 const words={
- tavern:'cafe|coffee shop|teahouse|tea house|tavern|lounge|diner|pub|inn|bar|restaurant|eatery|ramen|bistro|bakery|guildhouse',
+ tavern:'cafe|coffee house|coffee shop|teahouse|tea house|tavern|lounge|diner|pub|inn|bar|restaurant|eatery|ramen|bistro|bakery|guildhouse',
+ apartment:'apartment|apartments|flat|penthouse|condo|condominium|apartment building',
+ home:'home|house|villa|residence|manor|cottage|cabin|townhouse|bungalow',
  market:'shop|market|mall|store|arcade|bazaar|emporium|bookshop|bookstore|florist|boutique|apothecary|pharmacy|plaza',
  park:'pool|lagoon|garden|gardens|river|park|beach|forest|orchard|falls|waterfall|lake|cove|meadow|wood|woods|grove|mountain|trail|springs|hill|pond|glade|island|valley|cliffs|bay|cavern|cave|canyon|pass|peak',
  work:'university|school|studio|campus|academy|hospital|clinic|workshop|forge|infirmary|lab|laboratory',
@@ -25,6 +27,8 @@ export function placeName(cfg,name){
 export function describeSite(cfg,name,kind){
  const modern=modernWorld(cfg.preset);
  const notes={
+   home:modern?'A short path leads up to a sheltered front door. A pair of planters sits by the steps.':'A stone path winds past a low garden wall to a wooden door with an iron knocker.',
+   apartment:modern?'A row of numbered doors lines a quiet hallway. The elevator chimes softly around the corner.':'A narrow staircase leads to a private door on a shared landing. Light spills through the high window.',
    tavern:modern?'Sunlight stripes the window seats. A cup clinks against a saucer at the counter.':'A small hearth warms the room. A hand-drawn map hangs above a table for two.',
    park:modern?'The breeze carries the sound of a distant street. A narrow path turns out of sight.':'A trail winds past wildflowers. Beyond the trees, a pool catches the color of the sky.',
    market:modern?'A row of small displays faces the street. Someone is opening the shutters.':'Bright lengths of cloth ripple above stalls crowded with local wares.',
@@ -86,7 +90,7 @@ export function destination(cfg,visible){
    for(const m of plain.replace(/\b(To|At|Near|Visit|Try|From|Into|Past|See|Find|By|Called|Outside|On|Through|Named|Like|Behind|Beside|Is|Towards?)\s/g,x=>x.toLowerCase()).matchAll(title)){
      if(signals.some(([,re])=>re.test(fold(m[1])))||m[1].includes(' ')&&/\b(?:called|named|visit|to|at|near)\b/i.test(m[0]))candidates.push(m[1]);
    }
-   const titled=plain.match(/(?<![\p{L}\p{N}])(?:The )?((?:\p{Lu}[\p{L}\p{M}'’\-]*\s+){1,3}(?:Café|Cafe|Station|Library|Shrine|Park|Diner|Lake|Inn|Market|Gardens|Tower|Forest|Cove|Pier|Fort|Bridge|Garden|Tavern|Bookshop|Arcade|Ruins|Castle|Grove|Temple|Academy|Pool|Falls|Observatory|Bakery|Beach|Lagoon|House|Hall|Village|Sanctuary))(?![\p{L}0-9])/u);
+   const titled=plain.match(/(?<![\p{L}\p{N}])(?:The )?((?:\p{Lu}[\p{L}\p{M}'’\-]*\s+){1,3}(?:Café|Cafe|Station|Library|Shrine|Park|Diner|Lake|Inn|Market|Gardens|Tower|Forest|Cove|Pier|Fort|Bridge|Garden|Tavern|Bookshop|Arcade|Ruins|Castle|Grove|Temple|Academy|Pool|Falls|Observatory|Bakery|Beach|Lagoon|House|Apartment|Home|Cottage|Villa|Condo|Hall|Village|Sanctuary))(?![\p{L}0-9])/u);
    if(titled)candidates.push(titled[1]);
    for(const label of candidates){
      const name=clean(label.replace(/^the\s+/i,''));

@@ -1,6 +1,7 @@
 import {$,ib,btn,choice,icon,esc,panel,toast,area,sel} from './ui.js';
 import {cast,clock,day,present} from './world.js';
 import {dressed} from './wardrobe.js';
+import {residence} from './residences.js';
 import {planChip} from './plans-ui.js';
 import {backendName} from './conversation.js';
 import {hasPhone,phoneContact,connected,canUsePhone,thread,messageByKey,unreadCount,canShow,openingIdea} from './phone.js';
@@ -86,10 +87,11 @@ export function phoneHome(s,tab='messages'){
 }
 function bubble(s,row,highlight){
  if(row.tag==='call')return '<div class="callRecord">'+icon('phone',15)+esc(row.text)+' · '+esc(clock(row.time))+'</div>';
+ const visit=residence(s.config,row.visitPlace)?btn('places:'+row.visitPlace,'View '+s.config.locations[row.visitPlace],'pin','placeChip'):'';
  const own=row.who==='you',shown=row.shown?.map(id=>cast[id].name).join(', ');
  const show=canUsePhone(s)?'<button type="button" class="revealBtn" data-act="showText:'+row.key+'" aria-label="Show message from '+esc(own?'you':cast[row.id].name)+' at '+esc(clock(row.time))+'">'+icon('eye',15)+' Show</button>':'';
  return '<div class="smsLine'+(own?' sent':'')+(highlight?' highlighted':'')+'" id="sms-'+row.key+'">'+
-   '<div class="smsWords">'+esc(row.text)+'</div>'+planChip(row)+'<div class="smsMeta"><time>'+esc(clock(row.time))+'</time>'+(row.source?btn('smsReceipt:'+row.key,backendName(row.source.backend),'','viaModel'):'')+show+'</div>'+
+   '<div class="smsWords">'+esc(row.text)+'</div>'+planChip(row)+visit+'<div class="smsMeta"><time>'+esc(clock(row.time))+'</time>'+(row.source?btn('smsReceipt:'+row.key,backendName(row.source.backend),'','viaModel'):'')+show+'</div>'+
    (shown?'<small class="sharedWith">Shown to '+esc(shown)+'</small>':'')+'</div>';
 }
 export function openMessages(s,id,key=0){

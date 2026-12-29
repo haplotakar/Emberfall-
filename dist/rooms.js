@@ -1,4 +1,5 @@
 import {fold,modernWorld} from './regions.js';
+import {residence,homeOf} from './residences.js';
 import {meetingAt} from './agenda.js';
 
 // The same keys always resolve to the same rooms, even after a reload.
@@ -51,33 +52,92 @@ const indoors={
  outdoor:[main,['path','Footpath','A narrow path bends out of sight.','path|trail'],['lookout','Overlook','The view opens out in front of you.','lookout|viewpoint']],
  library:[main,reading,['study','Study room','A lamp casts a warm circle on the desk.','private study|quiet room'],['desk','Lending desk','A basket holds the day’s returns.','front desk|counter']]
 };
+const frontDoor=[
+ ['main','Front door','A doormat lies just outside the closed door.','entrance|door|front step|doorway|porch|outside|landing'],
+ ['living','Living room','Two cushions sit at one end of the sofa. A book lies face down on the low table.','lounge|front room|inside|sitting room'],
+ ['kitchen','Kitchen','Light falls across a drying rack beside the sink.','dining room'],
+ ['bedroom','Bedroom','A bedside lamp casts a small circle of warm light.','bed room'],
+ ['bath','Bathroom','A mirror hangs above the washbasin.','bath|shower|washroom']
+];
+const balcony=['balcony','Balcony','There’s just room for two chairs beside the railing.','terrace'];
+const yard=['yard','Back garden','A narrow path winds between the fence and the flower beds.','backyard|yard|garden|back yard'];
 export const areaKey=s=>s.room||'main';
-export const campusAt=(cfg,key)=>!!cfg.atlas&&/\b(university|college|campus|academy|school|classmate|lectures?)\b/i.test(
+export const campusAt=(cfg,key)=>!!cfg.atlas&&!residence(cfg,key)&&/\b(university|college|campus|academy|school|classmate|lectures?)\b/i.test(
  [cfg.locations[key],key==='work'?cfg.atlas.job:'',key==='work'?cfg.atlas.occupation:''].join(' '))&&!/university (?:street|station|district|park)/i.test(cfg.locations[key]);
-export function areas(s,key=s.place){
- const cfg=s.config;
+export function roomDefaults(cfg,key){
  if(!cfg?.atlas||!key)return [main];
  const name=cfg.locations[key]||'';
  let type=cfg.atlas.extra?.[key]?.kind||key;
- if(campusAt(cfg,key))return campus.concat(s.rooms?.[key]||[]);
+ if(residence(cfg,key))return frontDoor.concat([type==='apartment'?balcony:yard]);
+ if(campusAt(cfg,key))return campus;
  if(/\b(library|archives)\b/i.test(name))type='library';
  else if(type==='work'&&(!modernWorld(cfg.preset)||/\bguild\b/i.test(name)))type='guild';
  else if(type==='landmark'&&/\b(gardens?|park|gyoen|grove|forest|falls|lake|beach|trail|cliff|ruins|riverside)\b/i.test(name))type='outdoor';
  else if(type==='park'&&/\b(beach|sea|cliff|woods|coast|forest|shore)\b/i.test(name))type='outdoor';
- return (indoors[type]||indoors.landmark).concat(s.rooms?.[key]||[]);
+ return indoors[type]||indoors.landmark;
+}
+export const roomLimit=24;
+export const extraArea=id=>/^area[1-9]\d?$/.test(id)&&Number(id.slice(4))<=roomLimit;
+const templates=new Set([main,...campus,...Object.values(indoors).flat(),...frontDoor,balcony,yard].map(([id])=>id));
+export const templateId=id=>templates.has(id);
+// Old scenes hold their extra areas on the scene itself. On the first edit,
+// fold them into the map so an independent new scene also gets the rooms.
+function changesFor(s,key){
+ return s.config?.atlas?.roomEdits?.[key]??Object.fromEntries((s.rooms?.[key]||[]).map(([id,title,desc])=>[id,[title,desc]]));
+}
+export function areas(s,key=s.place){
+ const base=roomDefaults(s.config,key);
+ if(!s.config?.atlas?.roomEdits?.[key]&&!s.rooms?.[key])return base;
+ const edits=changesFor(s,key),list=[];
+ for(const row of base){
+   const [id,title,,alias]=row,change=edits[id];
+   if(change===null&&id!=='main')continue;
+   list.push(change?[id,change[0],change[1],[title,alias].filter(Boolean).join('|')]:row);
+ }
+ for(const [id,value] of Object.entries(edits))if(extraArea(id)&&value)list.push([id,...value]);
+ return list;
+}
+export function roomNotes(s,key=s.place,room=areaKey(s)){
+ return areas(s,key).find(([id])=>id===room)?.[2]||'';
 }
 export const roomTitle=(s,key=s.place,room=areaKey(s))=>areas(s,key).find(([id])=>id===room)?.[1]||'Entrance';
 export const locationLabel=(s,key=s.place,room=areaKey(s))=>[s.config.locations?.[key]||key,s.config.atlas?roomTitle(s,key,room):''].filter(Boolean).join(' · ');
-export function createRoom(s,name){
- if(!s.config.atlas)throw Error('Choose a place on the world map.');
- const title=String(name||'').trim().replace(/\s+/g,' ');
- if(!fold(title)||title.length>48)throw Error('Give this area a name of 1 to 48 characters.');
- if(areas(s).some(([,label,,alias])=>[label,...(alias||'').split('|')].some(a=>fold(a)===fold(title))))throw Error('There is already an area with that name.');
- s.rooms??={};const rooms=s.rooms[s.place]??=[];
- if(rooms.length>=24)throw Error('This place already has 24 added areas.');
- const key='area'+(rooms.length+1);
- rooms.push([key,title,'You step into '+title+'. The sounds from the previous area recede.']);
- return key;
+// Return a new map for every edit. Other scenes, rewinds and abandoned
+// setup drafts must not pick up this edit through a shared object.
+export function editRoom(s,key,room,change){
+ const cfg=s.config;
+ if(!cfg.atlas||!cfg.locations?.[key])throw Error('Choose a place on the world map.');
+ const current=areas(s,key),base=roomDefaults(cfg,key),edits={...changesFor(s,key)};
+ const standard=base.find(([id])=>id===room);
+ if(!room){
+   let n=1;while(n<=roomLimit&&Object.hasOwn(edits,'area'+n))n++;
+   if(n>roomLimit)throw Error('This place already has 24 added areas.');
+   if(!change?.title)throw Error('Give this area a name.');
+   room='area'+n;
+ }else if(!standard&&!current.some(([k])=>k===room))throw Error('Choose a room here.');
+ if(change===null){
+   if(room==='main')throw Error('Keep an arrival area. You can rename it.');
+   if(standard)edits[room]=null;
+   else delete edits[room];
+ }else{
+   if(change==='restore'&&!standard)throw Error('This area has no original version.');
+   const title=change==='restore'?standard[1]:String(change.title||'').trim().replace(/\s+/g,' ');
+   if(!fold(title)||title.length>48||/sk-or-/i.test(title))throw Error('Give this area a name of 1 to 48 characters.');
+   if(current.some(([id,label,,alias])=>id!==room&&[label,...(alias||'').split('|')].some(a=>fold(a)===fold(title))))throw Error('There is already an area with that name.');
+   if(change==='restore')delete edits[room];
+   else{
+     const desc=String(change.description||'').trim()||standard?.[2]||'You step into '+title+'. The sounds from the previous area recede.';
+     if(desc.length>460||/sk-or-/i.test(desc))throw Error('Use a description of up to 460 characters.');
+     edits[room]=[title,desc];
+   }
+ }
+ const atlas={...cfg.atlas,roomEdits:{...cfg.atlas.roomEdits,[key]:edits}};
+ return {cfg:{...cfg,atlas},room};
+}
+export function createRoom(s,name,description=''){
+ const next=editRoom(s,s.place,null,{title:name,description});
+ s.config=next.cfg;reconcileRooms(s);
+ return next.room;
 }
 export function mentionedRoom(s,key,line){
  const phrase=' '+fold(line)+' ';
@@ -107,7 +167,7 @@ export function roomMove(s,line){
  if(dest.length<=48&&/^(?:(?:room|classroom|lecture hall|lab|studio|office|floor)\s*#?\s*[A-Z]?\d{1,4}[A-Z]?|[\p{L}0-9 &'’.-]{1,34}\s+(?:club ?room|classroom|hallway|locker room|room|lab|lecture hall|office|workshop|studio))$/iu.test(dest))return {title:dest.replace(/^\p{L}/u,l=>l.toUpperCase())};
 }
 // An actor has a position of their own. No code here consults the player's room.
-export function actorRoom(s,id,t,place){
+function preferredRoom(s,id,t,place){
  if(!place||!s.config?.atlas)return 'main';
  const p=s.people[id],a=meetingAt(p,t);
  if(a)return a.room||'main';
@@ -116,6 +176,12 @@ export function actorRoom(s,id,t,place){
  const sc=s.scene;
  if(sc&&t>=sc.since&&t<sc.until&&sc.guests.includes(id)&&sc.place===place)return 'main';
  if(p.life?.meeting&&p.life.meeting.time<=t&&t<p.life.meeting.time+30)return 'main';
+ if(residence(s.config,place)&&homeOf(s.config,id)===place){
+   const m=t%1440,c=s.config.cast[id],late=c.routine==='late';
+   if(late?m>=150&&m<645:m<390||m>=1380)return 'bedroom';
+   if(m>=390&&m<480||m>=720&&m<780||m>=1110&&m<1180)return 'kitchen';
+   return 'living';
+ }
  if(campusAt(s.config,place)&&/student|classmate|lecturer|teacher|professor|scholar|pupil/i.test(s.config.cast[id]?.role)){
    const m=t%1440;
    if(m>=720&&m<785)return 'cafe';
@@ -124,8 +190,38 @@ export function actorRoom(s,id,t,place){
  }
  return 'main';
 }
+export function actorRoom(s,id,t,place){
+ const room=preferredRoom(s,id,t,place);
+ if(room==='main'||!s.config?.atlas?.roomEdits?.[place])return room;
+ if(areas(s,place).some(([key])=>key===room))return room;
+ // A deleted bedroom doesn't put a sleeping resident out on the doorstep.
+ return residence(s.config,place)?areas(s,place).find(([key])=>key!=='main')?.[0]||null:'main';
+}
 export function farewell(input){
  const text=String(input).normalize('NFKC').toLowerCase().replaceAll('’',"'");
  if(/\b(?:don'?t|didn'?t|can't|never|without|hate|say your|why|if|when|before|after|not|remember|talk about)\b.{0,32}\b(?:bye|good ?bye|farewell|good ?night|leave|see you)\b/.test(text))return false;
  return /(?:^|[.!*,“"\s])(?:bye(?:[ -]bye)?|good[ -]?bye|farewell|good ?night|see (?:you|ya) (?:later|around|tomorrow|soon)|catch you later|gotta go|i (?:have|need) to go|i(?:'ll| will) see you later|(?:i )?wave(?:s)? (?:goodbye|bye)|i walk away)(?:$|[.!*,…”"\s])/i.test(text)&&!/\b(?:can|could|when will|will|may|might|did|do|want to) (?:i |we )?see (?:you|ya)\b/.test(text);
+}
+
+// Editing a place can retire built-in rooms. Preserve user-created areas and
+// existing commitments. Move only invalid room references to the entrance.
+export function reconcileRooms(s){
+ if(s.rooms){
+   for(const key of Object.keys(s.rooms))if(s.config.atlas?.roomEdits?.[key])delete s.rooms[key];
+   if(!Object.keys(s.rooms).length)delete s.rooms;
+ }
+ const repair=item=>{
+   if(item?.room&&!areas(s,item.place).some(([k])=>k===item.room))item.room='main';
+ };
+ repair(s);
+ for(const person of Object.values(s.people)){
+   repair(person.visit);repair(person.proposal);
+   if(person.lastRoom&&person.lastPlace&&!areas(s,person.lastPlace).some(([k])=>k===person.lastRoom))person.lastRoom='main';
+   for(const plan of person.arrangements||[])repair(plan);
+ }
+ if(s.invite?.site.room){
+   const site=s.invite.site;
+   if(!areas(s,site.key).some(([k])=>k===site.room)||site.room===areaKey(s))delete s.invite;
+   else site.name=roomTitle(s,site.key,site.room);
+ }else if(s.invite?.site.key)s.invite.site.name=s.config.locations[s.invite.site.key];
 }

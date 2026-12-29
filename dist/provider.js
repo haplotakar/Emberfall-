@@ -167,8 +167,8 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null){
     if(!row.phoneKey)markPhone(s,row,r.id,'text');
   }
   if(!r.fixed||r.beforeDecision)replyIntent(s,r,row,!first);
-  if(row.channel==='text')refreshText(s,row);
-  notePlace(s,row,!r.departed&&!r.enRoute&&!row.channel&&!row.shownKey);
+  if(row.channel)refreshText(s,row);
+  notePlace(s,row,!r.departed&&!r.enRoute&&!row.channel&&!row.shownKey,r.travelRequest);
   for(const id of r.witnesses){
     const p=s.people[id];
     if(first){

@@ -24,7 +24,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
  const click=k=>p.locator('[data-act="'+k+'"]:visible').last().click();
  const field=k=>p.locator('[data-field="'+k+'"]');
  const snapshot=()=>p.evaluate(async()=>{const db=await import('./store.js');return db.loadStory(await db.getPref('active'));});
- await click('ai');await click('models');
+ await click('ai');await field('model').fill('thedrummer/cydonia-24b-v4.3-absolute-heresy');await click('models');
  await p.locator('#modelHits button').first().waitFor();assert.match(await p.locator('#modelList').innerText(),/isn’t listed/);
  await shot(p,'OpenRouter');await click('routerModel:0');assert.equal(await field('model').inputValue(),'thedrummer/cydonia-24b-v4.1');
  await field('key').fill('FAKE_CREDENTIAL');await click('cloud');

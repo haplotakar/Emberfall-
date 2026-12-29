@@ -48,9 +48,9 @@ const full=q=>!!q?.place&&Number.isInteger(q.time)&&!q.unmapped;
 function applyLine(s,id,text,who,channel,t=s.time){
  if(!text||!s.people[id]||!s.config.locations)return;
  const p=s.people[id],q=currentProposal(p,t),open=activePlans(p,t);
- if(!q&&!open.length&&!laterPlan(text)&&!/\b(?:meet|date|plans?|how about|pick (?:me|you) up|lunch|dinner|coffee|breakfast|hang out|catch up|study together)\b/i.test(text))return;
- let f=lineInfo(s,text,t,q,!!channel);
- if(!q&&open.length&&f.modify)f=lineInfo(s,text,t,open[0],!!channel);
+ if(!q&&!open.length&&!laterPlan(text)&&!/\b(?:meet|date|plans?|how about|pick (?:me|you) up|lunch|dinner|coffee|breakfast|hang out|come over|catch up|study together)\b/i.test(text))return;
+ let f=lineInfo(s,text,t,q,!!channel,id,who);
+ if(!q&&open.length&&f.modify)f=lineInfo(s,text,t,open[0],!!channel,id,who);
  // Once the subject changes a bare yes/no belongs to the new subject.
  // Keep the tentative entry for an explicit confirmation or the journal.
  if(q&&f.paused){

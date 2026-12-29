@@ -64,6 +64,12 @@ The calendar recognizes common English phrases. For unusual wording, a place you
 
 ## Rooms and goodbyes
 
+To edit a place from anywhere, open **Travel → Places & scenery**, choose a place, and tap **Rooms & areas**. While you’re there, you can also tap the room beside Travel and choose **Edit rooms**.
+
+- Tap a room to change its name or describe what someone there could see or hear. Other rooms keep their own descriptions. A renamed kitchen still works as a kitchen for the resident’s routine.
+- **Add an area** in the editor adds a room without moving anyone. Each place can have up to 24 extra areas.
+- Renaming keeps meetings in the same room. Removing a room moves anyone there and its appointments to the arrival area. You can rename the arrival area and restore removed built-in rooms. Removing a custom room deletes its description.
+
 Tap the area beside the location title. At a college you can move between the entrance, lecture hall, library, cafeteria and other rooms. Choose **Add an area** to create a specific place like the pottery studio. You can also type **\\*I go to Room 302.\\*** as an action. Invite a companion if you want to go together.
 
 Say goodbye to end the exchange. A character you left has their own schedule and may cross paths with you again. To deliberately meet someone new, seek out a person at a plausible location or create one in **Characters**. Looking around can simply describe the room.
@@ -83,6 +89,16 @@ When someone passes as another species, choose whether they know, have doubts or
 Tap your character or a companion’s portrait to investigate unusual signs. Follow the clue when you’re ready to learn the truth. A character who already knows may choose to confide in you privately if there is enough trust. Discovery is specific to the current timeline. Character editors and the memory director can reveal spoilers.
 
 **Design appearance → Face & eyes** has 32 color options. Tap Teal or Deep teal, or type your own description such as “teal with gold flecks” or “left eye lavender, right eye teal.” The same details are available to every race and used in portrait prompts.
+
+## Homes and apartments
+
+1. Choose **Travel → Places & scenery → Home or apartment**, then **Home** or **Apartment**. You can also use **Add your own** and choose the kind there.
+2. Check the residents. To create a shared apartment, check both roommates. Leave the name blank to use the suggested one, or type a name like **Hillside 402**. You can create a named place before you have a cast.
+3. Tap **Add to map**. Choose **Rooms & areas** to set up the interior or **Residents** to change who lives there. Your own home stays separate.
+4. To move one character later, choose **Edit character → Daily routine → Home address**. Choose **Off the map**, **Shares your home** or a specific address. The new address guides routines and stays connected if you rename the character.
+5. Use **Travel here** to visit. At the front door, **Knock** costs a minute. No one may answer if they are asleep or out. If someone answers, try **Ask to come in**. You choose whether to go with them. For a story where you already have a key, you can also enter manually using **Explore here**.
+
+A character can text “Come over to my place” and you can open their address from the message. A call works the same way after you hang up. Asking “Can we go to your apartment?” in person gives them a chance to reply. The travel card waits for your decision. Use the full character name when two people share a first name. English invitation recognition is approximate. You can always use the map or **Journal → Plans**.
 
 ## Places and journeys
 

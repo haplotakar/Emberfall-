@@ -1,4 +1,5 @@
 import {startingMoney} from './finance.js';
+import {homeOf} from './residences.js';
 import {seedOf} from './names.js';
 import {modernWorld} from './regions.js';
 import {campusAt} from './rooms.js';
@@ -26,7 +27,7 @@ export function planDay(s,cast,only=null){
     const best=priorities.sort((a,b)=>b[1]-a[1])[0];
     if(s.config?.atlas){
       if(best[0]==='duty'){best[2]=c.base||'work';best[3]='Finishing work';best[4]='There is work to finish before evening.';}
-      if(best[0]==='rest'&&c.resides)best[2]='home';
+      if(best[0]==='rest')best[2]=homeOf(s.config,id);
       const pick=(seedOf(id)+dayIndex)%4;
       const student=campusAt(s.config,c.base||'work')&&/student|classmate|pupil|scholar/i.test(c.role);
       if(best[0]==='duty'&&student){best[3]='Studying in the library';best[4]='Catching up on coursework.';}

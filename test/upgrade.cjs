@@ -1,10 +1,10 @@
 // Verify previous release assets and new assets share a database and key origin.
-// Supply extracted 0.2, 0.3, 0.3.1 and optionally 0.3.5, 0.3.8 then 0.3.9 in that order.
+// Supply extracted 0.2, 0.3, 0.3.1 and optionally 0.3.5, 0.3.8, 0.3.9, then 0.3.10 in that order.
 const {webview,errors}=require('./mobile.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 (async()=>{
  const dirs=process.argv.slice(2);
- assert.ok([3,4,5,6].includes(dirs.length),'Pass three to six directories of previous release assets.');
+ assert.ok([3,4,5,6,7].includes(dirs.length),'Pass three to seven directories of previous release assets.');
  const {page:p,browser}=await webview(undefined,false);
  p.setDefaultTimeout(110000);
  const origin='https://appassets.androidplatform.net/';
@@ -96,6 +96,23 @@ const assert=require('node:assert/strict'),path=require('node:path');
      return {id:s.id,time:s.time};
    });
  }
+ let beforeRooms;
+ if(dirs[6]){
+   await old(6);
+   beforeRooms=await p.evaluate(async()=>{
+     const {blankConfig,extraPerson}=await import('./settings.js'),{fillWorld,generateWorld}=await import('./geography.js');
+     const {sceneDefaults,buildScene}=await import('./scenes.js'),db=await import('./store.js');
+     const {moveRoom}=await import('./world.js'),{book}=await import('./plans.js');
+     const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',job:'University studies as an adult',people:'Nobody yet'}));
+     cfg.title='Before room editing';cfg.player.name='Ren';cfg.encounters='off';
+     const id='guest0';cfg.cast[id]={...extraPerson(0),name:'Kaede Ito',role:'Student',relation:'friend',base:'work',resides:true};
+     const s=buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',title:'Open studio',time:'11:00',place:'work',guests:[id]});
+     if(!moveRoom(s,{title:'Pottery studio'},id))throw Error('Could not set up original room.');
+     if(book(s,id,{time:s.time+180,place:'work',room:'area1',title:'Glazing'}).error)throw Error('Original plan failed.');
+     s.savedAt=Date.now();await db.save(s);
+     return {id:s.id,time:s.time};
+   });
+ }
  await p.unroute(origin+'**',serve);await p.reload();
  await p.locator('#welcome .enterWorld').first().waitFor();
  assert.equal(await p.locator('#welcome .enterWorld').filter({hasText:'Archived city'}).count(),1);
@@ -145,6 +162,22 @@ const assert=require('node:assert/strict'),path=require('node:path');
    assert.deepEqual(saved,{time:studio.time,style:'One thought per line',source:{backend:'openrouter',model:'example/old',id:'gen-previous'},
        original:'Red clay or white?',latest:'Why that one?',previous:'“Red. I kept a piece of the first one.”',private:false});
    console.log('0.3.9 retained its receipt, voice, last reply and clock. The new turn only sent visible input.');
+ }
+ if(beforeRooms){
+   const saved=await p.evaluate(async id=>{
+     const db=await import('./store.js'),{editRoom,roomTitle,reconcileRooms}=await import('./rooms.js');
+     const {registerSite,makeSite}=await import('./discovery.js'),{setHousehold,homeOf}=await import('./residences.js');
+     let s=db.readSave(JSON.stringify(await db.loadStory(id)));
+     if(roomTitle(s)!=='Pottery studio'||homeOf(s.config,'guest0')!=='home')throw Error('Original room or household disappeared.');
+     s.config=editRoom(s,'work','area1',{title:'Art studio',description:'Soft clay on the wheel.'}).cfg;
+     reconcileRooms(s);
+     const apartment=registerSite(s.config,makeSite(s.config,'Ito 203','apartment'));
+     s.config=setHousehold(apartment.cfg,apartment.key,['guest0']);
+     await db.save(s);s=db.readSave(JSON.stringify(await db.loadStory(id)));
+     return [s.time,roomTitle(s),s.room,s.people.guest0.visit.room,s.people.guest0.arrangements[0].room,homeOf(s.config,'guest0'),homeOf(s.config,'player')];
+   },beforeRooms.id);
+   assert.deepEqual(saved,[beforeRooms.time,'Art studio','area1','area1','area1','site1','home']);
+   console.log('0.3.10 extra room, visit, appointment and shared address survived an edit, move, export and reload.');
  }
  if(garden){
    for(let load=1;load<=2;load++){

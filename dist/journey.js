@@ -1,5 +1,6 @@
 // The simulation owns consent, time, costs and arrival. A model may suggest
 // a place in a line, but it can never accept a trip or move the party.
+import {homeReference,homeOf} from './residences.js';
 import {prepareForTrip} from './clothing.js';
 import {activate,canonical} from './settings.js';
 import {add,advance,arrival,cast,clue,memory,note,present,spots} from './world.js';
@@ -9,10 +10,10 @@ import {modernWorld} from './regions.js';
 import {selfAware,visibleToPlayer,natureName,personCard} from './identity.js';
 import {spellCost,mayCast} from './magic.js';
 import {targetOf,talk,dialoguePrompt,answer} from './dialogue.js';
-import {roadside,moveRoom,leaveCompany} from './world.js';
+import {roadside,moveRoom,leaveCompany,atDoor} from './world.js';
 import {audible} from './performance.js';
 import {laterPlan} from './plan-language.js';
-import {areaKey,mentionedRoom,roomTitle} from './rooms.js';
+import {areaKey,mentionedRoom,roomTitle,areas} from './rooms.js';
 const flight='Dragon flight';
 const isFlight=v=>/\b(?:dragon(?:s|'s)?|draconic|wyvern)\b/i.test(v);
 export function dragon(s,id,preferred){
@@ -63,7 +64,7 @@ function suggestedMode(s,id,line){
  if(custom&&!isFlight(custom)&&/\b(?:carpet|broom(?:stick)?|sled|scooter|board|balloon|skates?|blimp|griffin|gryphon|pegasus|unicorn|helicopter|plane|raft|shuttle|spaceship|rocket)\b/.test(custom))return 'By '+custom;
  return defaultMode(s,id);
 }
-const askRe=/\b(?:let'?s|shall we|could we|can we|should we|why don'?t we|how about|what (?:if we|about)|would (?:you|ya)|will you|want (?:us )?to|wanna|would (?:you|ya) like|care to|join me|come (?:along|with me)|take (?:you|me|us)|follow me|walk (?:me|with)|show (?:me|you)|come to|go with|go together|together|accompany|invite|meet me|how about we|with (?:you|me|guest\d+|elara|marcus|nia|darius)|(?:can|could) (?:you|i) (?:take|drive|walk|fly|bring|show|escort|accompany|join)|(?:ask|invite) \w+ (?:if|to|whether))\b/i;
+const askRe=/\b(?:let'?s|shall we|could we|can we|should we|why don'?t we|how about|what (?:if we|about)|would (?:you|ya)|will you|want (?:us )?to|wanna|would (?:you|ya) like|care to|join me|come (?:along|with me)|take (?:you|me|us)|follow me|walk (?:me|with)|show (?:me|you)|come (?:to|over)|go with|go together|together|accompany|invite|meet me|how about we|with (?:you|me|guest\d+|elara|marcus|nia|darius)|(?:can|could) (?:you|i) (?:take|drive|walk|fly|bring|show|escort|accompany|join)|(?:ask|invite) \w+ (?:if|to|whether))\b/i;
 const moveRe=/\b(?:go|going|head|walk|meet|travel|drive|visit|try|take|join|come|ride|run|fly|sail|stop by|grab|stroll|see|show|follow|bring|accompany|check out|leave|return|explore|hang out|have|jump|hop|catch|meet up|eat|shop|picnic|lunch|dinner|coffee|drinks?|tea|date|out|to|at|how about|what about)\b/i;
 const noRe=/\b(?:don'?t|do not|won'?t|can'?t|wouldn'?t|refuse|decline|never|not (?:now|going|today|yet)|didn'?t|avoid|went|used to|yesterday|remember when|already|came back|returned|last (?:night|week)|next (?:week|month)|tomorrow|sometime|maybe later)\b/i;
 const surpriseRe=/\b(?:where (?:should|shall|can|could|do|would|will) (?:we|you)|where to|you (?:choose|pick) (?:a place|our next|where)|go somewhere|take me somewhere|(?:know|recommend|suggest) (?:any |a |some )?(?:nice |good |fun |new |quiet |special )?(?:places?|spots?|somewhere)|show me (?:around|your favorite))\b/i;
@@ -75,10 +76,20 @@ function invitation(s,text,site){
    /\b(?:follow me|race you|fancy a|meet me|join me|come along|come with|walk me|let'?s|how about|what about)\b/i.test(line)||
    site&&/\b(?:meet|walk|ride|fly|go|drive|travel|eat|come|head|stop by|run|visit|leave) (?:with me |together )?(?:over |out )?(?:to|at) [^?]{1,70}\?/i.test(line));
 }
-function findSite(s,line){
- const exact=destination(s.config,line);
+function inside(s,id,line){
+ if(!atDoor(s)||homeOf(s.config,id)!==s.place||!/\b(?:come (?:on )?in(?:side)?|go (?:on )?in(?:side)?|step (?:on )?in(?:side)?|head (?:on )?in(?:side)?|let (?:me|you) in)\b/i.test(line))return;
+ const list=areas(s),room=(mentionedRoom(s,s.place,line)||'living');
+ // A host can invite someone into shared space. Never pick a private
+ // bedroom or a bathroom in response to a generic "come in".
+ const dest=list.find(([k])=>k===room&&k!=='main')||list.find(([k])=>k==='kitchen');
+ if(dest)return {key:s.place,room:dest[0],name:dest[1]};
+}
+function findSite(s,line,id,who='player'){
+ const ref=homeReference(s.config,line,id,who);
+ if(ref?.unmapped)return null;
+ const exact=ref||destination(s.config,line);
  const room=s.config.atlas&&mentionedRoom(s,s.place,line);
- if(room&&(!exact||exact.key===s.place))return {key:s.place,room,name:roomTitle(s,s.place,room)};
+ if(room&&(!exact||exact.key===s.place||!exact.key&&mentionedRoom(s,s.place,exact.name)===room))return {key:s.place,room,name:roomTitle(s,s.place,room)};
  if(exact)return exact;
  const a=canonical(line);
  const key=Object.keys(spots).find(k=>new RegExp('\\b'+k+'\\b').test(a))||Object.keys(spots).find(k=>spots[k].aliases.test(a));
@@ -91,16 +102,30 @@ export function propose(s,id,site,source='player',line=''){
  s.last=id;
  return true;
 }
-export function notePlace(s,row,reply=true){
+const declinedTrip=line=>/\b(?:no(?! problem\b| worries\b)|not (?:now|yet|today|tonight|going|ready|sure|a good)|never|maybe|later|another time|rather (?:stay|not)|stay here|(?:wo|ca|could|would|do|did|should|is)n['’]?t(?! wait)|do not|can ?not|too (?:busy|late|tired)|only if|what if|wish i could)\b/i.test(line);
+const acceptedTrip=line=>/\b(?:yes|yeah|yep|sure|okay|ok|of course|all right|alright|gladly|absolutely|definitely|certainly|why not|i['’]d love to|let['’]?s|sounds (?:great|good|lovely|fun)|lead the way|after you|right behind you|i['’]m in|follow me|come (?:on )?in(?:side)?)\b/i.test(line);
+export function notePlace(s,row,reply=true,request=null){
  if(!row||row.who==='thought'||!s.config.atlas&&!reply)return;
  delete row.placeOffer;
+ if(s.invite?.id===row.who&&s.invite.row===s.log.indexOf(row))delete s.invite;
  const speech=audible(row);
- const site=destination(s.config,speech);
+ const own=row.who==='you';
+ const ref=homeReference(s.config,speech,own?row.peer||row.target:row.who,own?'player':'npc');
+ if(ref?.unmapped)return;
+ let site=ref||destination(s.config,speech);
+ if(site&&!site.key&&s.config.atlas&&mentionedRoom(s,s.place,site.name)&&!row.channel)site=null;
  if(site&&!site.key)row.placeOffer=site;
  if(!reply||!cast[row.who]||s.trip||s.pendingCheck)return;
- if(s.invite?.source==='npc'&&s.invite.id===row.who&&s.invite.row===s.log.indexOf(row))delete s.invite;
- if(s.invite||!invitation(s,speech,site))return;
- if(propose(s,row.who,site||findSite(s,speech),'npc',speech))s.invite.row=s.log.indexOf(row);
+ if(s.invite||!speech||declinedTrip(speech)||laterPlan(speech))return;
+ const door=inside(s,row.who,speech);
+ const suggestion=door||(invitation(s,speech,site)?site||findSite(s,speech,row.who,'npc'):null);
+ if(suggestion){
+   if(propose(s,row.who,suggestion,'npc',speech))s.invite.row=s.log.indexOf(row);
+   return;
+ }
+ if(request&&acceptedTrip(speech)&&propose(s,row.who,request.site,'player',speech)){
+   s.invite.row=s.log.indexOf(row);s.invite.mode=request.mode;
+ }
 }
 export function inviteTurn(s,row,target,requests){
  const text=row.text;
@@ -109,9 +134,13 @@ export function inviteTurn(s,row,target,requests){
  const canonicalText=canonical(text).replaceAll('*',''),id=targetOf(s,canonicalText,target);
  if(!present(s).includes(id))return false;
  const suggestion=surpriseRe.test(text)&&!noRe.test(text.replaceAll('’',"'"));
- const asked=invitation(s,text,row.placeOffer);
+ // In AI mode a question is not an agreement to go to a random venue.
+ // Wait for the speaker's actual invitation before offering a route.
+ if(suggestion&&requests.viaModel)return false;
+ const door=inside(s,id,text);
+ const asked=invitation(s,text,row.placeOffer)||door&&/\b(?:can|could|shall|may|want|like|let['’]?s)\b/i.test(text)&&!declinedTrip(text);
  if(!asked&&!suggestion)return false;
- let site=findSite(s,text);
+ let site=door||findSite(s,text,id);
  if(!site&&suggestion){
    site=offerSite(s.config,(s.roadCount||0)+s.turn);
    if(!site){
@@ -120,6 +149,15 @@ export function inviteTurn(s,row,target,requests){
    }
  }
  if(!site)return false;
+ if(requests.viaModel){
+   // Ask for the character's own decision. Store only the player's proposal
+   // until a reply arrives, including after an Android pause or a retry.
+   answer(s,id,text,'',requests,{action:row.action});
+   const r=requests.at(-1);
+   r.travelRequest={site,mode:suggestedMode(s,id,text)};
+   r.prompt=dialoguePrompt(s,r);
+   return true;
+ }
  const source=suggestion?'npc':'player';
  let reply;
  if(site.key===s.place&&(!site.room||site.room===areaKey(s)))reply='“We’re here already. Want to take a look around?”';

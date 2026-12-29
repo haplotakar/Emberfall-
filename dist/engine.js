@@ -1,6 +1,7 @@
 import {laterPlan} from './plan-language.js';
 import {roomMove,farewell,areaKey} from './rooms.js';
-import {moveRoom,partWays,useModel} from './world.js';
+import {homeReference,homeOf} from './residences.js';
+import {moveRoom,partWays,useModel,atDoor,knock} from './world.js';
 import {clothingTurn,prepareForTrip} from './clothing.js';
 import {onRoad,inviteTurn,notePlace} from './journey.js';
 import {investigate} from './heritage.js';
@@ -217,7 +218,7 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
 
 // Apply a complete turn to a copy. A failed or interrupted AI request never has
 // to run the clock, inventory changes, or random checks a second time.
-export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null},random=Math.random,viaModel=false){
+export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null,routeKey=null},random=Math.random,viaModel=false){
   activate(prev.config);
   if(sms){
     if(!canUsePhone(prev)||!validText(prev.config,sms))throw Error('That text can’t be sent right now.');
@@ -275,6 +276,20 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   s.turn++;
   const userRow=add(s,'you',visible,{action,segments:parsed.segments,target:target&&present(s).includes(target)?target:null});
   if(s.trip){onRoad(s,userRow,requests);return finish();}
+  // A tap on a map card already names an exact place. Don't reinterpret
+  // labels such as "Garden House" or "May's flat" as movement dialogue.
+  if(routeKey&&action&&s.config.atlas&&Object.hasOwn(spots,routeKey)){
+    prepareForTrip(s,['player'],routeKey,s.config.atlas.transport);
+    travel(s,routeKey,()=>meet(s,visible,false));return finish();
+  }
+  if(action&&atDoor(s)&&/^(?:i )?(?:knock(?:s|ed|ing)?(?: (?:on|at) (?:the |her |his |their )?(?:front )?door)?|ring (?:the )?(?:door ?bell|buzzer))\b/i.test(a)){
+    knock(s);
+    if(mixed&&present(s).includes(s.last)){
+      talk(s,s.last,parsed.spoken.join(' '),requests);
+      for(const r of requests){r.prompt=dialoguePrompt(s,r);notePlace(s,r.row);}
+    }
+    return finish();
+  }
   // A movement command addresses the origin only if words precede the
   // movement. Never carry its audience across a doorway.
   const moving=action&&roomMove(s,parsed.actions.join(' '));
@@ -324,7 +339,12 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
       add(s,'roll','d'+sides+'   ·   You rolled '+die,{die,sides,rolledOn:s.turn});return finish();
     }
     const directed=Object.keys(spots).find(k=>new RegExp('(?:^|\\s)'+k+'(?:$|\\s|[,.!?])').test(a));
-    const to=directed||Object.keys(spots).find(k=>spots[k].aliases.test(a));
+    const ref=homeReference(s.config,parsed.actions.join(' '),targetOf(s,canonical(visible),target));
+    if(ref?.unmapped&&/\b(walk|head|return|visit|go|travel|move|run|enter|ride|fly|teleport)\b/.test(a)&&!laterPlan(visible)){
+      add(s,'event','Choose a home in Places & scenery and assign the resident. Use their full name if two people share a name.',{literal:true});
+      return finish();
+    }
+    const to=ref?.key||directed||Object.keys(spots).find(k=>spots[k].aliases.test(a));
     if(to&&to!==s.place&&!laterPlan(visible)&&/\b(walk|head|return|visit|go|travel|move|run|back|enter|step|ride|fly|make my way|leave|teleport)\b/.test(a)){
       speakBeforeLeaving();
       prepareForTrip(s,['player'],to,s.config.atlas?.transport);
@@ -377,6 +397,14 @@ export function suggestions(s){
   if(s.trip||s.invite||connected(s))return [];
   const here=present(s),q=s.quest,tips=[];
   const tip=(label,text,icon='chat',mode='do',target=null)=>tips.push({label,text,icon,mode,target});
+  if(atDoor(s)){
+    const host=here.find(id=>homeOf(s.config,id)===s.place);
+    if(!host)tip('Knock','Knock on the door','pin');
+    else tip('Ask to come in','May I come in?','chat','say',host);
+    if(!here.length)tip('Wait 5 minutes','Wait 5 minutes','hourglass');
+    tip('Look around','Look around','eye');
+    return [...tips,...questMoves(s)].slice(0,3);
+  }
   const taker=here.find(id=>['elara','darius'].includes(id));
   if(!q.resolved){
     if(s.bag.receipt&&taker)tip('Show receipt','Show the receipt to '+cast[taker].name,'scroll','do',taker);

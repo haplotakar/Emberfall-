@@ -1,3 +1,4 @@
+import {keepExperience,keepImportant} from './memory.js';
 import {interaction} from './life.js';
 import {appointment,meetEnd} from './social.js';
 import {travelMode,travelTime,localNotes} from './geography.js';
@@ -62,13 +63,12 @@ export function note(s,text) {
 export function memory(s,id,text,kind='witnessed',place=s.place) {
   let p=s.people[id];
   const m={time:s.time,text,kind,place};
-  p.memories.push(m);
+  const card=s.config?.cast?.[id];
+  keepExperience(p,m,card);
   p.important||=[];
   if(kind==='private'||kind==='important'||/promis|secret|my name is|call me|true nature|debt|received|receipt|paid|transform|confess|fallen for|forgive|apolog|died|love you|remember this|birthday|allergic|favorite|favourite|my family|marry|owe you|dating/i.test(text)){
-    p.important.push(m);
-    if(p.important.length>500)p.important.shift();
+    keepImportant(p,m,card);
   }
-  if(p.memories.length>90)p.memories.shift();
 }
 export function makePerson(){return {trust:28,affection:0,anger:0,memories:[],important:[],topics:{},seen:false,met:false};}
 export function begin(includeDemo=!!cast.elara) {

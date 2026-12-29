@@ -29,7 +29,9 @@ Serve the static `dist` directory over HTTPS or locally with `python3 -m http.se
 
 In generated worlds, people make plans, meet and repay small loans in local currency. A rotating partner schedule gives even quiet residents a chance to talk. Appointments yield to private visits. An absent resident never learns the location of a private visit from a missed meeting. Background events run entirely in the rules engine. The original scripted interactions remain available in older campaign saves.
 
-Open **Character memory** for a searchable director view. A resident retains up to 90 recent and 500 significant memories. Up to five pins persist independently. Only the active speaker’s pins are added to a model request. The narrator, character replies and game outcomes are kept distinct.
+Open **Character memory** for a searchable director view. Supporting characters have room for 90 recent entries, 500 important entries, 600 older entries and 5 pins. The **Main character** switch raises these to 500 recent, 2,000 important, 4,000 older and 20 pins. The categories overlap. Labels are local to a world and changes preserve existing records.
+
+Before a model reply, the engine ranks memories using keywords and synonyms from the speaker’s own history. The model can request one follow-up search. A local model can do this automatically. The OpenRouter control is in **Settings → Character dialogue** and a follow-up can incur another API charge. The Android foreground service handles both passes if the WebView is closed. The local search snapshot is held in memory only. An AI request includes the speaker’s selected context and matching entries. Search results are bounded. Models can miss information or hallucinate.
 
 ## Providers and privacy
 
@@ -37,7 +39,8 @@ Worlds, scenes, setup drafts and checkpoints are stored locally in IndexedDB. Br
 
 * OpenRouter dialogue uses a speaker’s card, relevant memories, visible context and game outcomes. Private thought segments are excluded from the dialogue payload. Treat other written material as potentially visible to a provider when using cloud features. No model can guarantee perfect characterization.
 * Use the live catalog to check the exact model you want. The Cydonia 24B v4.1 preset is an explicit choice. The availability of a different v4.3 fine-tune depends on the provider listing.
-* **Settings → Try a portrait** has an editable full-body example and checks Krea 2 prices before ordering one picture. Character editors also support OpenRouter Images, Gemini, OpenAI Images and copying a prompt for ChatGPT. API usage is billed by the selected provider. A ChatGPT subscription does not supply an API key. Reference images are optional and reset when switching models. Content rules depend on the provider. Romance and consensual adult text settings do not guarantee a provider will accept a request.
+* **Settings → Art style** sets the default for new images. Soft cel shōjo is initially selected. Custom lets you save an art direction separately from the character. **Settings → Try a portrait** previews the exact Krea prompt from a disposable example or a copy of a current character. It checks prices before requesting one picture. Character editors also support OpenRouter Images, Gemini, OpenAI Images and copying a prompt for ChatGPT. API usage is billed by the selected provider. A ChatGPT subscription does not supply an API key. Reference images are optional and reset when switching models. Content rules depend on the provider. Romance and consensual adult text settings do not guarantee a provider will accept a request.
+* **Import or save a character card** in the character editor reads and writes Emberfall character JSON files. A file includes the design, optional true form and embedded artwork. Relationships, life events, scene history, pins and credentials are excluded.
 * Android stores remembered API keys using AES-GCM and Android Keystore. A saved secret is resolved by native code. Browsers offer opt-in encryption with a non-exportable Web Crypto key in IndexedDB. Only remember keys in a trusted browser. Code running on the same origin can use browser credentials. Use a dedicated, spending-limited key, remove it with **Forget key**, and revoke it through the provider when appropriate. Credentials are excluded from story exports. Never put credentials or signing files in Git.
 
 ## Build an Android APK
@@ -61,7 +64,7 @@ Use Node.js 24. No paid API call is required. The browser suites use Playwright 
 node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
 export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
-for suite in home wizard neighborhood draft interaction keys pictures reference studio memory dice release; do
+for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory dice release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
@@ -74,7 +77,7 @@ To exercise browser storage compatibility, pass the extracted asset directories 
 
 * `dist/app.js`, `home.js`, `maker.js` and `screen.js` implement navigation, creation and play.
 * `dist/engine.js`, `world.js`, `life.js`, `adventure.js`, `romance.js` and `magic.js` resolve turns, character schedules and outcomes.
-* `dist/dialogue.js`, `provider.js`, `router.js`, `credentials.js` and `studio.js` implement prompts, provider calls, credentials and portrait jobs.
+* `dist/dialogue.js`, `memory.js`, `recall.js`, `provider.js`, `portrait-card.js`, `art-direction.js`, `card-file.js`, `router.js`, `credentials.js` and `studio.js` implement prompts, provider calls, credentials and portrait jobs.
 * `android/` contains the native host, foreground services and C++ bridges.
 
 Original source is released under the repository’s [Apache 2.0 license](LICENSE). See [notices](dist/notices) for third-party components and GeoNames credits, [fonts](dist/fonts) for font licenses and the respective upstream model cards for model terms. Geographic data is derived from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

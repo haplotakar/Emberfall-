@@ -1,21 +1,44 @@
 // A player can keep a handful of a particular character’s actual recollections
 // past the rolling history limit. No search or pin reads the player's transcript.
-export const pinLimit=5;
+const supporting=Object.freeze({recent:90,important:500,pins:5,older:600});
+const leading=Object.freeze({recent:500,important:2000,pins:20,older:4000});
+export const memoryLimits=card=>card?.mainCharacter?leading:supporting;
+export const pinLimit=supporting.pins;
+export function keepExperience(p,m,card){
+ const limits=memoryLimits(card);
+ p.memories.push(m);
+ if(p.memories.length<=limits.recent)return;
+ // Keep old entries outside the live prompt. Demoting a character does not
+ // immediately discard any of their history or pins.
+ p.older||=[];
+ p.older.push(p.memories.shift());
+ if(p.older.length>limits.older)p.older.shift();
+}
+export function keepImportant(p,m,card){
+ p.important||=[];p.important.push(m);
+ if(p.important.length>memoryLimits(card).important)p.important.shift();
+}
+export function preservePins(p,wasMain,isMain){
+ if(wasMain&&!isMain&&p.pins?.length>pinLimit)p.carriedPins=p.pins.length;
+ if(isMain)delete p.carriedPins;
+}
 const key=m=>m.time+'|'+m.text;
 export const sameMemory=(a,b)=>key(a)===key(b);
 export function remembered(p){
  const keep=new Set((p.pins||[]).map(key)),important=new Set((p.important||[]).map(key));
+ const archived=new Set((p.older||[]).map(key));
  const items=new Map();
- for(const m of [...(p.pins||[]),...(p.important||[]),...p.memories]){
-   items.set(key(m),{m,pinned:keep.has(key(m)),important:important.has(key(m))||m.kind==='important'});
+ for(const m of [...(p.pins||[]),...(p.important||[]),...(p.older||[]),...p.memories]){
+   items.set(key(m),{m,archived:archived.has(key(m)),pinned:keep.has(key(m)),important:important.has(key(m))||m.kind==='important'});
  }
  return Array.from(items.values()).reverse().sort((a,b)=>b.m.time-a.m.time);
 }
-export function togglePin(p,m){
+export function togglePin(p,m,card){
+ const limit=memoryLimits(card).pins;
  const notes=p.pins||[],index=notes.findIndex(item=>sameMemory(item,m));
- if(index>=0){p.pins=notes.filter((_,i)=>i!==index);return false;}
- if(notes.length>=pinLimit)throw Error('Unpin a memory first. Each person can keep up to '+pinLimit+' pinned moments.');
- if(![...p.memories,...(p.important||[])].some(saved=>sameMemory(saved,m)))throw Error('That person doesn’t remember this.');
+ if(index>=0){p.pins=notes.filter((_,i)=>i!==index);if(p.carriedPins)p.carriedPins=p.pins.length>pinLimit?p.pins.length:undefined;return false;}
+ if(notes.length>=limit)throw Error('Unpin a memory first. Each person can keep up to '+limit+' pinned moments.');
+ if(![...p.memories,...(p.important||[]),...(p.older||[])].some(saved=>sameMemory(saved,m)))throw Error('That person doesn’t remember this.');
  p.pins=[...notes,{time:m.time,text:m.text,place:m.place,kind:m.kind,literal:m.literal===true}];
  return true;
 }

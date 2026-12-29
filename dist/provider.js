@@ -1,8 +1,11 @@
 import {openers,toneLine} from './scenes.js';
 import {localOpening} from './geography.js';
+import {cardPortrait,kreaPayload,directionText,defaultStyle} from './portrait-card.js';
 import {pictureLook} from './appearance.js';
 import {presets} from './settings.js';
 import {cast} from './world.js';
+import {askMemory,finishMemory,recallRequest,isLookupOutput,noRecall,localIndex,memoryContext,searchBank} from './recall.js';
+import {keepImportant} from './memory.js';
 import {eligible} from './romance.js';
 
 export const native=()=>globalThis.EmberNative;
@@ -60,7 +63,7 @@ async function call(session,messages,signal){
     return result;
   }finally{clearTimeout(timer);}
 }
-async function waitForReply(key,signal){
+async function waitForReply(key,signal,lookup){
   while(true){
     if(signal?.aborted){native().abortReply(key);throw new Error('Stopped');}
     const value=native().readReply(key);
@@ -68,6 +71,7 @@ async function waitForReply(key,signal){
     if(value!=='pending'){
       const result=JSON.parse(value);
       if(result.error)throw new Error(result.error);
+      if(Number.isInteger(result.matches)&&result.matches>=0)lookup?.(result.matches);
       return result.text;
     }
     await new Promise(resolve=>setTimeout(resolve,600));
@@ -101,18 +105,40 @@ export async function respond(session,s,r,signal,key,resuming=false){
     messages[1].content=JSON.stringify({...JSON.parse(messages[1].content),avoidRepeating:previous.slice(0,540)});
   }
   if(signal.aborted)throw new Error('Stopped');
-  let raw;
-  if(key&&native()?.startReply){
-    if(!resuming){
-      const error=native().startReply(key,messages[0].content,messages[1].content,session.type==='cloud'?session.model:'',session.key||'');
-      if(error)throw Error(error);
-    }
-    raw=await waitForReply(key,signal);
+  let raw,matches=null;
+  const bridge=key&&native()?.startReply?native():null;
+  if(bridge&&resuming){
+    // The foreground service owns both passes, including while the WebView
+    // was closed. Only collect its completed reply. Never re-bill on resume.
+    raw=await waitForReply(key,signal,n=>{matches=n;});
   }else{
     if(resuming)throw new Error('Generation was interrupted.');
-    raw=await call(session,messages,signal);
+    const allowed=session?.memoryCheck===true&&(!bridge||!!bridge.startCharacterReply);
+    const {body,remaining}=memoryContext(s,r,JSON.parse(messages[1].content),allowed);
+    const instructions=messages[0].content;
+    if(remaining.length)messages[0].content+=' '+askMemory;
+    else messages[0].content+=' If you cannot remember a detail, ask for a reminder instead of inventing it.';
+    messages[1].content=JSON.stringify(body);
+    if(bridge){
+      const args=[key,messages[0].content,messages[1].content,session.type==='cloud'?session.model:'',session.key||''];
+      const error=remaining.length?bridge.startCharacterReply(...args,localIndex(remaining)):bridge.startReply(...args);
+      if(error)throw Error(error);
+      raw=await waitForReply(key,signal,n=>{matches=n;});
+    }else{
+      raw=await call(session,messages,signal);
+      const query=recallRequest(raw);
+      if(query&&remaining.length){
+        if(signal.aborted)throw Error('Stopped');
+        const memories=searchBank(remaining,query);
+        matches=memories.length;
+        const checked={...body,memoryLookup:{result:matches?'found':'no_match',memories}};
+        raw=await call(session,[{role:'system',content:instructions+' '+finishMemory},
+           {role:'user',content:JSON.stringify(checked)}],signal);
+      }
+    }
   }
-  const text=speakerText(raw,s,r.id);
+  const text=isLookupOutput(raw)?noRecall:speakerText(raw,s,r.id);
+  if(matches!==null&&!signal.aborted)s.people[r.id].lastRecall={time:s.time,matches};
   if(signal.aborted)return;
   replaceLine(s,r,text);
 }
@@ -129,7 +155,7 @@ export function replaceLine(s,r,text){
     }
     if(rec){p.important=p.important.filter(m=>!(m.text===before&&m.time===rec.time));rec.text=cast[r.id].name+': '+text.slice(0,620);rec.literal=true;}
     if(rec&&(rec.kind==='private'||/promise|swear|secret|confess|forgiv|love you/i.test(text))){
-      p.important.push(rec);if(p.important.length>500)p.important.shift();
+      keepImportant(p,rec,s.config.cast[id]);
     }
   }
 }
@@ -139,7 +165,7 @@ export async function storyDraft(session,cfg,sc){
   return (await call(session,[{role:'system',content:'Write an atmospheric opening paragraph for an interactive anime RPG. No headings. Never decide the player’s actions, words, thoughts or feelings. Use only the supplied cast. Under 95 words.'},{role:'user',content:JSON.stringify({seed,lore:cfg.lore,setting:cfg.title,guests:sc.guests.map(id=>cfg.cast[id].name),location:cfg.locations?.[sc.place]||presets[cfg.preset].names[['tavern','market','docks'].indexOf(sc.place)]})}])).trim().slice(0,1200);
 }
 export function imagePayload(o){
-  const body={model:o.model,prompt:o.prompt,aspect_ratio:o.framing==='full'?'2:3':'1:1',response_format:'b64_json'};
+  const body=/^krea\/krea-2-medium(?:-turbo)?$/.test(o.model)?kreaPayload(o.model,o.prompt,o.framing):{model:o.model,prompt:o.prompt,aspect_ratio:o.framing==='full'?'2:3':'1:1',response_format:'b64_json'};
   if(o.reference){
     if(!o.reference.startsWith('data:image/jpeg;base64,')||o.reference.length>1600000)throw Error('Check the portrait reference.');
     body.input_references=[{type:'image_url',image_url:{url:o.reference}}];
@@ -197,21 +223,29 @@ export function illustration(person){
   return person.portrait==='ribbon'?'./art/ribbon-traveler.webp':person.illustration||'';
 }
 
-export const portraitPrompt=(cfg,c,full=false,local=false,trueForm=false)=>local?[
+// A portrait uses only the visible part of one card. Story state, private
+// memories, relationships and unrevealed traits stay on the device.
+export function portraitFields(c,trueForm=false){
+ return {name:c.name,age:c.age,gender:c.gender,pronouns:c.pronouns,
+   species:c.hidden&&!trueForm?c.form:c.customSpecies||c.species,
+   role:c.role,appearance:pictureLook(c,trueForm),personality:(c.personality||'').slice(0,290)};
+}
+function illustratedCard(cfg,c,full,trueForm,style){
+ const card=portraitFields(c,trueForm);
+ return cardPortrait(card,card.appearance,presets[cfg.preset].title,full,card.species,directionText(style));
+}
+export const portraitPrompt=(cfg,c,full=false,local=false,trueForm=false,style=defaultStyle)=>local?[
  full?'solo, full body, head to toe, feet visible':'solo, headshot, head and shoulders, centered portrait',
  'adult '+(c.pronouns==='He / him'?'man':c.pronouns==='She / her'?'woman':'person')+', age '+c.age,
- c.hidden&&!trueForm?c.form:c.customSpecies||c.species,pictureLook(c,trueForm),c.role,
- 'fully dressed, shoujo anime, clean lineart, cel shading, expressive eyes, soft rim light, detailed illustration'
-].filter(Boolean).join(', '):[
- 'Shōjo anime character portrait, crisp clean line art, modern cel shading, expressive eyes, soft pastel rim light, vivid natural colors.',
- full?'One fully clothed adult, full body, include feet, vertical 2:3 composition. No text, frame or watermark.':'Single fully clothed adult, centered head and shoulders, facing the viewer, square image. No text, frame or watermark.',
- c.name+', age '+c.age+', '+c.pronouns+', '+(c.hidden&&!trueForm?c.form:(c.customSpecies||c.species))+'.',
- pictureLook(c,trueForm),c.role,c.personality?'Expression and personality: '+c.personality.slice(0,290):'',
- 'Setting: '+presets[cfg.preset].title+'.'
-].filter(Boolean).join('\n');
+ c.hidden&&!trueForm?c.form:c.customSpecies||c.species,
+ style?.mode==='custom'?directionText(style):(style?.mode||style)==='classic'?'fully dressed, shoujo anime, clean lineart, cel shading, expressive eyes, soft rim light, detailed illustration':
+ (style?.mode||style)==='soft'?'fully dressed, shoujo anime, detailed irises, dark pupils, two white eye catchlights, delicate lashes, fine crisp lineart, modern soft cel shading, softly shaded skin, crisp fabric shadows, warm rim light, painted landscape':
+ 'fully dressed, shoujo anime, sparkling gradient irises, delicate eyelashes, natural gesture, fine lineart, soft cel shading, warm afternoon light, painterly background',
+ pictureLook(c,trueForm),c.role
+].filter(Boolean).join(', '):illustratedCard(cfg,c,full,trueForm,style);
 export async function apiPortrait(o){
   const prompt='Original portrait, one clothed adult only. No nudity, no sexual imagery. '+o.prompt;
-  if(o.provider==='openrouter')return generateImage({...o,prompt});
+  if(o.provider==='openrouter')return generateImage(o);
   const gemini=o.provider==='gemini';
   const url=gemini?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(o.model)+':generateContent':'https://api.openai.com/v1/images/generations';
   const response=await fetch(url,{method:'POST',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(150000),

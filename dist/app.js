@@ -1,9 +1,12 @@
-import {$,esc,btn,ib,choice,icon,panel,close,toast,area,sel,field,readFields,pickFile,arr} from './ui.js';
+import {$,esc,btn,ib,choice,icon,panel,close,toast,area,sel,field,toggle,readFields,pickFile,arr} from './ui.js';
 import {cast,ids,items,spots,add,advance,awayMinutes,activity,clock,day,journey,bond,present,observe,note,arrival} from './world.js';
 import {formatMoney} from './regions.js';
 import {memoryPanel} from './memory-panel.js';
 import {travelMode,encounterModes,placeTitles} from './geography.js';
 import {canMeet,sharesHome} from './encounters.js';
+import {bindKeyboard} from './keyboard.js';
+import {preservePins} from './memory.js';
+import {preferredArt,artChoices,stylePanel} from './art-direction.js';
 import {trialAction,trialPanel} from './tryart.js';
 import {startStudio,studioAction} from './studio.js';
 import {cydonia,exactCydonia,checkCatalog,rate,findModels,validModel} from './router.js';
@@ -70,8 +73,8 @@ async function resume(){
   try{
     const model=localStorage.getItem('openrouter.model');
     if(localStorage.getItem('dialogue.backend')==='openrouter'&&hasKey('openrouter')&&validModel(model)){
-      sessionAI={type:'cloud',model,key:await savedCredential('openrouter'),saved:true};
-    }else if(native()?.hasModel()&&localStorage.getItem('useLocal')==='1')sessionAI={type:'local'};
+      sessionAI={type:'cloud',model,key:await savedCredential('openrouter'),saved:true,memoryCheck:localStorage.getItem('dialogue.memoryCheck')==='1'};
+    }else if(native()?.hasModel()&&localStorage.getItem('useLocal')==='1')sessionAI={type:'local',memoryCheck:true};
   }catch{toast('Could not restore dialogue. Check your key in Settings.');}
   await welcome();
 }
@@ -176,6 +179,7 @@ function ai(){
     '<div id="modelList" hidden></div>'+field('model','Model ID',sessionAI?.model||localStorage.getItem('openrouter.model')||'openrouter/free','maxlength=180 autocomplete="off" autocapitalize="off"')+
     '<small id="modelNote">The v4.1 preset is distinct from v4.3 Absolute Heresy. Search to check availability.</small>'+
     keyControls('openrouter')+
+    toggle('memoryCheck','Let the model ask for older memories',sessionAI?.type==='cloud'?!!sessionAI.memoryCheck:localStorage.getItem('dialogue.memoryCheck')!=='0','One extra OpenRouter call may be billed if a character asks to look something up. The initial search on your phone is always free.')+
     minor('Private thoughts stay on this device. Whispers go only to the target speaker.'),foot('cloud','Connect OpenRouter','spark'),'settings');
 }
 let publicModels=[];
@@ -289,7 +293,8 @@ function waitPanel(){
 }
 function settingsPanel(){
   const common=choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
-    choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+choice('help','How to play','Chat, actions, secrets and time.','help',arrow)+
+    choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+
+    choice('artStyle','Art style',artChoices[preferredArt().mode]+' · Customize new portraits.','edit',arrow)+choice('help','How to play','Chat, actions, secrets and time.','help',arrow)+
     (native()?choice('notices','Notifications','Get progress and completion notifications for replies and portraits.','chat',arrow):'');
   if(!s)return panel('Settings',common+managedKeys(),foot('close','Done','check'));
   panel('Settings',common+
@@ -312,7 +317,7 @@ function help(){
    '<h3>Your world</h3><p>Tap the globe for Select scene or Exit world. Every scene keeps its own progress. The book holds your journal. Tap HP and MP to see your character, or the time to wait. The plus menu has abilities, travel and dice.</p>'+
    '<p>Talk and act to advance the clock. Reading and typing cost no game time. A new scene can carry your memories forward or start fresh.</p>'+
    '<h3>Checks and dice</h3><p>The narrator asks before a risky action. Roll on screen or enter your own d20. The game adds your bonus. You can switch to automatic checks or story mode in Settings.</p>'+
-   '<h3>Character memory</h3><p>Open a character profile and tap Character memory. Search by name, place or phrase. Pin up to five moments per person to keep those memories in their dialogue context. Connected models receive that speaker’s pins.</p>'+
+   '<h3>Character memory</h3><p>Open a character profile and tap Character memory. Search by name, place or phrase. Pin five moments per person or twenty for a main character. The engine searches the speaker’s own memories on each AI turn. You can also let the model request one deeper search in Character dialogue. A cloud follow-up may cost extra.</p>'+
    '<h3>Dialogue</h3><p>Built-in responses understand a limited set of topics and actions. For open-ended writing, select the sparkle beside Think and connect a model. Game rules still decide rolls and outcomes.</p>'+
    '<h3>Try another reply</h3><p>Tap the circular arrow next to the latest reply to hear another version. Your costs, clock and dice stay the same. Under + choose Rewind to revisit a previous turn in a separate save.</p>'+
    (native()?'<p>After sending, you can leave Emberfall. Allow reply notifications under Settings. If Android force-stops the app, reopen it to recover the turn. You can retry an interrupted reply.</p>':'')+
@@ -352,7 +357,7 @@ async function route(key){
   if(busy&&a!=='close')return toast('Finish or stop the current reply first.');
   if(s?.pendingCheck&&!['home','worlds','selectScene','saves','load','rollCheck','manualRoll','enterRoll','cancelRoll','close','art','who','player','mind','help','nearby','journal','notes','export'].includes(a)){close();return toast('Roll the die or cancel the action first.');}
   switch(a){
-    case 'trial':return trialAction(k,sessionAI,forgetKey);
+    case 'trial':return trialAction(k,sessionAI,forgetKey,s?.config);
     case 'home':return goHome();
     case 'retryHome':return welcome();
     case 'selectScene':return pickScene(s.id);
@@ -394,6 +399,7 @@ async function route(key){
         if(cfg){
           if(k&&cfg.cast[k]){
             const p=s.people[k],c=cfg.cast[k];
+            preservePins(p,s.config.cast[k].mainCharacter,c.mainCharacter);
             if(p.relation!==c.relation){
               p.relation=c.relation;p.trust=relations[c.relation][1];p.affection=relations[c.relation][2];p.dating=c.relation==='partner';p.rejected=false;p.confessed=false;
             }
@@ -456,6 +462,7 @@ async function route(key){
     case 'journal':journal();break;
     case 'notes':s.notes=$('[data-field=notes]').value;await commit();close();break;
     case 'settings':settingsPanel();break;
+    case 'artStyle':return stylePanel();
     case 'saveSettings':
       s.config={...s.config,dice:$('[data-field=dice]').value,animateDice:$('[data-field=animation]').value==='on'};
       if(s.config.atlas)s.config.encounters=$('[data-field=encounters]').value;
@@ -474,11 +481,12 @@ async function route(key){
       }
       const credential=await chooseKey('openrouter',o);
       localStorage.setItem('openrouter.model',o.model);
+      localStorage.setItem('dialogue.memoryCheck',o.memoryCheck?'1':'0');
       selectBackend(credential.saved?'openrouter':'builtin');
-      sessionAI={type:'cloud',model:o.model,...credential};close();draw(false);
+      sessionAI={type:'cloud',model:o.model,...credential,memoryCheck:o.memoryCheck};close();draw(false);
       toast(credential.saved?'OpenRouter enabled. Key saved on this device.':'OpenRouter enabled for this session.');break;
     }
-    case 'local':selectBackend('local');sessionAI={type:'local'};close();draw(false);toast('Local dialogue enabled. The first response may take a while.');break;
+    case 'local':selectBackend('local');sessionAI={type:'local',memoryCheck:true};close();draw(false);toast('Local dialogue enabled. The first response may take a while.');break;
     case 'useShared':if(shared){applyPicture(k==='player'?s.config.player:s.config.cast[k],shared);shared=null;await commit();draw(false);close();}break;
     case 'builtin':selectBackend('builtin');sessionAI=null;native()?.unload();close();draw(false);toast('Built-in dialogue enabled.');break;
     case 'chatDownload':panel('Stheno 8B',minor('4.92 GB · Llama 3 Stheno v3.2, Q4_K_M by bartowski. For personal, noncommercial use. Comes from Hugging Face. Wi-Fi recommended. Keep the app open during download.')+btn('license','Model card & license','','light'),foot('installChat','Download model','drop'),'ai');break;
@@ -539,6 +547,7 @@ function openPortraitLink(){
   trialPanel();
 }
 window.addEventListener('hashchange',openPortraitLink);
+bindKeyboard();
 resume().then(openPortraitLink).finally(startStudio);
 
 function doIt(text,id=null){return send({text,mode:'do',target:id});}
@@ -550,7 +559,7 @@ async function load(copy){
   close();draw();await commit();
 }
 window.onModelChange=(ok,info)=>{
-  if(ok){selectBackend('local');sessionAI={type:'local'};close();draw(false);toast('Local model ready.');}
+  if(ok){selectBackend('local');sessionAI={type:'local',memoryCheck:true};close();draw(false);toast('Local model ready.');}
   else panel('Local model',minor(info),foot('ai','Back'));
 };
 window.nativeNote=msg=>toast(msg);

@@ -16,16 +16,17 @@ public final class ReplyService extends Service {
     private static final String CHANNEL="fableweave_dialogue";
     private static final int WORK=11,READY=12;
     private static final class Job {
-        final String id,sys,event,model,key;
+        final String id,sys,event,model,key,memories;
+        int matches=-1;
         volatile boolean cancelled;
         volatile HttpURLConnection request;
-        Job(String i,String s,String e,String m,String k){id=i;sys=s;event=e;model=m;key=k;}
+        Job(String i,String s,String e,String m,String k,String records){id=i;sys=s;event=e;model=m;key=k;memories=records;}
     }
     private static final ConcurrentHashMap<String,Job> jobs=new ConcurrentHashMap<>();
     static boolean active(){return !jobs.isEmpty();}
-    static void enqueue(Context c,String id,String sys,String event,String model,String key){
+    static void enqueue(Context c,String id,String sys,String event,String model,String key,String memories){
         if(!id.matches("[a-zA-Z0-9_-]{1,80}"))return;
-        Job j=new Job(id,sys,event,model,key);
+        Job j=new Job(id,sys,event,model,key,memories);
         if(jobs.putIfAbsent(id,j)!=null)return;
         try{
             c.startForegroundService(new Intent(c,ReplyService.class).putExtra("jobId",id));
@@ -54,7 +55,7 @@ public final class ReplyService extends Service {
     static void finish(Context c,Job j,String text,String error){
         if(!j.cancelled){
             try{
-                String json=new JSONObject().put("text",text).put("error",error).toString();
+                String json=new JSONObject().put("text",text).put("error",error).put("matches",j.matches).toString();
                 c.getSharedPreferences("answers",MODE_PRIVATE).edit().putString(j.id,json).commit();
             }catch(Exception ignored){}
         }
@@ -94,12 +95,13 @@ public final class ReplyService extends Service {
             String text="",err="";
             try{
                 if(!j.cancelled){
-                    if(j.model.isEmpty()){
-                        if(!Main.available)throw new IOException("Local AI is unavailable.");
-                        File file=new File(getFilesDir(),"chat.gguf");
-                        if(!file.exists())throw new IOException("No local model installed.");
-                        text=new String(Main.localReply(bytes(file.getPath()),bytes(j.sys),bytes(j.event)),StandardCharsets.UTF_8);
-                    }else text=remote(j);
+                    text=infer(j,j.sys,j.event);
+                    String query=j.memories.isEmpty()?"":Recall.query(text);
+                    if(!j.cancelled&&!query.isEmpty()){
+                        Recall recall=new Recall(j.memories,j.sys,j.event,query);
+                        j.matches=recall.count;
+                        if(!j.cancelled)text=infer(j,recall.system,recall.event);
+                    }
                     if(text.trim().isEmpty())throw new IOException("Empty reply.");
                 }
             }catch(Main.ProviderFailure e){err=e.getMessage();}
@@ -115,7 +117,15 @@ public final class ReplyService extends Service {
         return START_NOT_STICKY;
     }
     private static byte[] bytes(String str){return str.getBytes(StandardCharsets.UTF_8);}
-    static String remote(Job j)throws Exception{
+    private String infer(Job j,String sys,String event)throws Exception{
+        if(j.cancelled)throw new InterruptedIOException();
+        if(!j.model.isEmpty())return remote(j,sys,event);
+        if(!Main.available)throw new IOException("Local AI is unavailable.");
+        File file=new File(getFilesDir(),"chat.gguf");
+        if(!file.exists())throw new IOException("No local model installed.");
+        return new String(Main.localReply(bytes(file.getPath()),bytes(sys),bytes(event)),StandardCharsets.UTF_8);
+    }
+    static String remote(Job j,String sys,String event)throws Exception{
         HttpURLConnection conn=(HttpURLConnection)new URL("https://openrouter.ai/api/v1/chat/completions").openConnection();
         j.request=conn;
         try{
@@ -124,11 +134,12 @@ public final class ReplyService extends Service {
             conn.setRequestProperty("Content-Type","application/json");
             conn.setRequestProperty("Authorization","Bearer "+j.key);
             JSONArray messages=new JSONArray()
-                .put(new JSONObject().put("role","system").put("content",j.sys))
-                .put(new JSONObject().put("role","user").put("content",j.event));
+                .put(new JSONObject().put("role","system").put("content",sys))
+                .put(new JSONObject().put("role","user").put("content",event));
             JSONObject data=new JSONObject().put("model",j.model).put("messages",messages).put("temperature",.82).put("max_tokens",350);
             byte[] payload=bytes(data.toString());
             conn.setFixedLengthStreamingMode(payload.length);
+            if(j.cancelled)throw new InterruptedIOException();
             try(OutputStream out=conn.getOutputStream()){out.write(payload);}
             int status=conn.getResponseCode();
             if(status!=200)throw new Main.ProviderFailure(status);

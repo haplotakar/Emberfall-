@@ -19,13 +19,28 @@ Open the globe for **Select scene** or **Exit world**. At the welcome screen, se
 
 Tap someone’s portrait, then **Character memory**. This is a director view of that person’s day. You can see plans, relationships, money, energy and memories. Reading them here does not teach your player character anything.
 
-Search a name, place, phrase or day. Use **Private** for things only that listener was told and **Overheard** for conversations they witnessed. Pin up to five moments per person using the bookmark. A pin stays in that person’s future dialogue context, including when you choose an online model. Unpinning removes this priority. The original moment may still be remembered. Private thoughts never become character memories.
+Search by name, place, phrase or day. Use **Private** for things told to that listener, **Overheard** for conversations they witnessed and **Older** for previous entries. Use the bookmark to keep a moment available for dialogue. Unpinning removes its priority.
+
+In **Edit character**, turn on **Main character** for a companion you want to remember more. You can change this later. Changing the label preserves the memories already saved.
+
+| Character | Recent entries | Important entries | Older entries | Pins |
+| --- | ---: | ---: | ---: | ---: |
+| Supporting | 90 | 500 | 600 | 5 |
+| Main | 500 | 2,000 | 4,000 | 20 |
+
+These lists can overlap. Older memories from before the update can only be searched if the previous version kept them. Important moments include private conversations, promises and confessions. Only the speaker’s own records are searched. A new timeline has its own history.
+
+The engine checks the words in your message against the character’s memories before an AI reply. A local model can also ask for one more search. In **Settings → Character dialogue**, choose **Let the model ask for older memories** when connecting OpenRouter to allow the same feature online. That second call can cost credits. A missing match leaves the character free to ask for a reminder. Wording matters and a model may miss a clue or remember it incorrectly. Pin essential facts.
 
 Characters can make plans, miss a meeting, cover a task or repay a loan while you are elsewhere. Try asking **“Any plans for later?”** or **“How was your day?”** In a generated world, asking about another resident draws on the speaker’s previous encounters. The simulation never spends API credits on these background events.
 
 ## Portraits
 
-In **Settings → Try a portrait**, edit the description, check the current price and tap Generate once when ready. The ribbon traveler is an illustration prompt and never joins a world automatically. To use a finished image, open a character’s portrait picker and choose the studio or import the saved illustration. You can adjust its chat crop without changing the full artwork.
+Open **Settings → Art style**. The default, **Soft cel shōjo**, combines luminous irises and white catchlights with soft skin shadows and crisp fabric folds. Choose **Custom** to change the overall style, eyes, shading, lighting or extra details. You can start blank or adapt the existing art direction. Check the preview and tap **Save as default**. It stays on this device. Existing artwork will stay as it is.
+
+Open **Settings → Try a portrait**. Test with Liora, or choose a character from your current world. Edit the copy and review the exact prompt. Check the current Krea 2 price and tap Generate once when ready. The test never changes your cast. To use a finished picture, open a character’s portrait picker and choose the studio or import the saved illustration.
+
+To bring in an Emberfall character file, choose **Add a character** during setup, or **Nearby → Create a character** during play. Tap **Import or save a character card → Open a character file**. Review the artwork, tap **Use this card**, choose the relationship and save. A card carries a design, artwork, maximum mana and voice. The full game backup also carries memories, relationships and private thoughts. Keep both types of file private.
 
 For a portrait based on a specific character, open their editor, choose their portrait, then **Generate an AI portrait**. Review the description and framing. If you want the model to see an existing picture, enable the reference switch for that request. A provider can charge for reference inputs. Krea’s style guidance can change facial details. Use the same image for a consistent chat portrait.
 

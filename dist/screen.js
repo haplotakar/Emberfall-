@@ -1,4 +1,5 @@
 import {$,esc,btn,ib,icon} from './ui.js';
+import {transcriptRendered} from './keyboard.js';
 import {cast,spots,items,day,clock,present,activity,hint} from './world.js';
 import {themeText,sceneFile,portraitKeys,avatarFile,activate} from './settings.js';
 import {suggestions,interpret} from './engine.js';
@@ -49,12 +50,22 @@ export function refresh(s,mode,target,busy,ai,scroll=true){
   const story=$('#story'),old=story.scrollTop;
   story.innerHTML=s.log.map((r,i)=>busy&&s.lastReply?.index===i?'':message(r,s)).join('')+(busy?'<div class="event typing">Writing a reply…</div>':askRoll(s));
   $('#app').classList.toggle('awaiting',!!s.pendingCheck);
-  if(scroll)story.scrollTop=story.scrollHeight;else story.scrollTop=old;
   $('#suggestions').innerHTML=suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('');
   setMode(mode,target,ai);
   $('#send').innerHTML=icon(busy?'close':'send',21);
   $('#send').setAttribute('aria-label',busy?'Skip AI reply':'Send');
   $('#app').classList.toggle('busy',busy);
+  // The composer and suggestions change the remaining height on phones.
+  // Scroll after they have rendered, and once fonts settle if still reading
+  // the same last message. Never pull the player back from older dialogue.
+  story.scrollTop=scroll?story.scrollHeight:old;
+  transcriptRendered(scroll);
+  if(scroll&&document.fonts?.status==='loading'){
+    const row=story.lastElementChild,top=story.scrollTop;
+    document.fonts.ready.then(()=>{
+      if(story.lastElementChild===row&&Math.abs(story.scrollTop-top)<2)story.scrollTop=story.scrollHeight;
+    });
+  }
 }
 export function setMode(mode,target,ai){
   $('#modes').innerHTML=['say','do','think'].map(key=>btn('mode:'+key,key[0].toUpperCase()+key.slice(1),key==='say'?'chat':key,'mode '+(mode===key?'active':''),'aria-pressed="'+(key===mode)+'"')).join('')+'<span class="spacer"></span>'+ib('ai','spark',ai?'AI dialogue on':'Dialogue settings',ai?'on':'')+ib('actions','plus','More actions');

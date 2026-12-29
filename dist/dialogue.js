@@ -4,6 +4,7 @@ import {canonical,themeText,core,relations} from './settings.js';
 import {romanticReply,relationGreeting,groupReaction} from './scenes.js';
 import {arcOf,eligible,romanceStage,vibeOf,dynamics} from './romance.js';
 import {seenForm} from './magic.js';
+import {bankFor,searchBank,memoryTerms} from './recall.js';
 import {dialoguePins,sameMemory} from './memory.js';
 import {socialAnswer,socialNotes} from './social.js';
 const lines={
@@ -198,8 +199,9 @@ export function talk(s,id,raw,requests,action=false){
     }
     if(/my name|remember me/.test(a))return p.knownName?'“Of course, '+p.knownName+'. Did you think I’d forget?”':'“I don’t think you’ve told me your name yet.”';
     if(/\b(what did i (?:say|tell)|remember what|what were we talking|what was i saying)\b/.test(a)){
-      const prev=[...(p.important||[]),...p.memories].filter(m=>m.text.startsWith('Traveler said: ')).at(-1);
-      fixed=true;return prev?'“I remember you saying, ‘'+prev.text.slice(15,155)+'’.”':'“I haven’t heard you say anything before this.”';
+      const prior=bankFor(p).filter(m=>m.text.startsWith('Traveler said: '));
+      const prev=memoryTerms(a).length?searchBank(prior,a,1)[0]:prior[0];
+      return prev?'“I remember you saying, ‘'+prev.text.slice(15,155)+'’.”':prior.length?'“I can’t quite place that. Can you remind me?”':'“I haven’t heard you say anything before this.”';
     }
     if(/what am i|my true (form|nature)|my identity|what species|what do i look like|know my secret/.test(a)){
       fixed=true;return '“'+(p.knowsForm||s.transformed?'You’re '+seenForm(s,id).nature+'. I remember.':'You look like '+seenForm(s,id).nature+' to me. Why?')+'”';

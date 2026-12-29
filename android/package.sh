@@ -9,8 +9,8 @@ mkdir -p "$out" "$out/classes" "$out/sign" "$out/dex" "$out/lib/arm64-v8a"
 if [ ! -f "$out/sign/Sign.class" ] || [ "$project/android/Sign.java" -nt "$out/sign/Sign.class" ]; then
   java -jar ecj.jar -1.8 -proc:none -bootclasspath "$cp" -cp apksig.jar -d "$out/sign" "$project/android/Sign.java"
 fi
-if [ ! -f "$out/dex/classes.dex" ] || [ "$project/android/Main.java" -nt "$out/dex/classes.dex" ] || [ "$project/android/KeyVault.java" -nt "$out/dex/classes.dex" ] || [ "$project/android/ReplyService.java" -nt "$out/dex/classes.dex" ] || [ "$project/android/Models.java" -nt "$out/dex/classes.dex" ] || [ "$project/android/PortraitService.java" -nt "$out/dex/classes.dex" ];then
-  java -jar ecj.jar -1.8 -nowarn -proc:none -bootclasspath "$cp" -d "$out/classes" "$project/android/Main.java" "$project/android/KeyVault.java" "$project/android/Models.java" "$project/android/ReplyService.java" "$project/android/PortraitService.java"
+if [ ! -f "$out/dex/classes.dex" ] || [ "$project/android/Main.java" -nt "$out/dex/classes.dex" ] || [ "$project/android/KeyVault.java" -nt "$out/dex/classes.dex" ] || [ "$project/android/Recall.java" -nt "$out/dex/classes.dex" ] || [ "$project/android/ReplyService.java" -nt "$out/dex/classes.dex" ] || [ "$project/android/Models.java" -nt "$out/dex/classes.dex" ] || [ "$project/android/PortraitService.java" -nt "$out/dex/classes.dex" ];then
+  java -jar ecj.jar -1.8 -nowarn -proc:none -bootclasspath "$cp" -d "$out/classes" "$project/android/Main.java" "$project/android/KeyVault.java" "$project/android/Models.java" "$project/android/Recall.java" "$project/android/ReplyService.java" "$project/android/PortraitService.java"
   java -cp r8.jar com.android.tools.r8.D8 --release --min-api 28 --lib "$sdk" --output "$out/dex" "$out"/classes/app/fableweave/*.class
 fi
 if [ -z "${BUILD_KEYPASS:-}" ]; then

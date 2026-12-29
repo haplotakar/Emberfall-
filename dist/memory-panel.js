@@ -4,12 +4,12 @@ import {portrait} from './screen.js';
 import {romanceStage} from './romance.js';
 import {fold,formatMoney} from './regions.js';
 import {socialNotes} from './social.js';
-import {remembered,togglePin,pinLimit} from './memory.js';
+import {remembered,togglePin,memoryLimits} from './memory.js';
 
 export function memoryPanel(s,id,commit){
  const c=cast[id],p=s.people[id],l=p.life;
  const [,now,task,why]=activity(id,s.time,s);
- const commitments=socialNotes(s,id);
+ const commitments=socialNotes(s,id),limits=memoryLimits(c);
  const location=now?spots[now].name:'Away';
  const lines=Object.entries(l.contacts).sort(([,a],[,b])=>b-a);
  const heading='<div class="recollectTitle">'+portrait(c)+'<div><b>'+esc(location)+'</b><small>'+esc(task)+'</small></div></div>';
@@ -19,8 +19,10 @@ export function memoryPanel(s,id,commit){
     '<small>Trust '+esc(p.trust)+' · Affection '+esc(p.affection)+' · Anger '+esc(p.anger)+'</small>'+
     '<small>Energy '+esc(l.energy)+' · Savings '+esc(formatMoney(s.config,l.money))+'</small>'+
     (lines.length?'<h3>Connections</h3>'+lines.map(([k,n])=>'<small>'+esc(cast[k].name)+' · '+esc(n)+' trust</small>').join(''):'')+'</details>';
- const filters={any:'All',pinned:'Pinned',important:'Important',private:'Private',overheard:'Overheard'};
+ const filters={any:'All',pinned:'Pinned',important:'Important',private:'Private',overheard:'Overheard',archived:'Older'};
  panel(c.name+' · Memory',heading+
+    '<small class="memoryCapacity">'+(c.mainCharacter?'Main character':'Supporting character')+' · '+limits.recent+' recent · '+limits.important.toLocaleString('en-US')+' important · '+limits.older.toLocaleString('en-US')+' older</small>'+
+    (p.lastRecall?'<small>Last AI memory search · '+(p.lastRecall.matches?p.lastRecall.matches+' possible matches':'no match')+' · Day '+day(p.lastRecall.time)+'</small>':'')+
     '<small>Director view. Your character won’t learn these details by reading them here.</small>'+
     (commitments.length?'<div class="hint"><b>Plans and promises</b>'+commitments.map(line=>'<div>'+esc(line)+'</div>').join('')+'</div>':'')+
     details+'<div class="recallTools"><h3>Recollections</h3><small>Pins keep a memory in this person’s dialogue, including requests sent to a connected model.</small>'+
@@ -32,14 +34,14 @@ export function memoryPanel(s,id,commit){
  const place=m=>m.place&&spots[m.place]?.name||'';
  function render(){
    const query=fold(search.value),all=remembered(p).sort((a,b)=>Number(b.pinned)-Number(a.pinned));
-   rows=all.filter(({m,pinned,important})=>(scope==='any'||(scope==='pinned'?pinned:scope==='important'?important:scope===m.kind))&&
+   rows=all.filter(({m,pinned,important,archived})=>(scope==='any'||(scope==='pinned'?pinned:scope==='important'?important:scope==='archived'?archived:scope===m.kind))&&
      (!query||fold([m.text,place(m),'Day '+day(m.time),clock(m.time)].join(' ')).includes(query)));
    for(const b of rail.children){
      const on=b.dataset.scope===scope;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));
    }
-   $('#recallCount').textContent=rows.length+' '+(rows.length===1?'memory':'memories')+' · '+(p.pins?.length||0)+' of '+pinLimit+' pinned';
+   $('#recallCount').textContent=rows.length+' '+(rows.length===1?'memory':'memories')+' · '+(p.pins?.length||0)+' of '+limits.pins+' pinned';
    results.innerHTML=rows.slice(0,limit).map(({m,pinned,important},i)=>{
-     const labels=['Day '+day(m.time),clock(m.time),{private:'Private',overheard:'Overheard',important:'Important',witnessed:important?'Important':'Witnessed'}[m.kind]||'Remembered'].filter(Boolean);
+     const labels=['Day '+day(m.time),clock(m.time),{private:'Private',overheard:'Overheard',archived:'Older',important:'Important',witnessed:important?'Important':'Witnessed'}[m.kind]||'Remembered'].filter(Boolean);
      return '<article class="recollection'+(pinned?' isKept':'')+'"><div><small>'+esc(labels.join(' · '))+'</small><p>'+esc(m.text)+'</p>'+
        (place(m)?'<small class="recallWhere">'+icon('pin',14)+esc(place(m))+'</small>':'')+'</div>'+
        '<button type="button" class="ib" data-remember="'+i+'" aria-label="'+(pinned?'Unpin memory':'Pin memory')+'" aria-pressed="'+pinned+'">'+icon('bookmark',20)+'</button></article>';
@@ -52,7 +54,7 @@ export function memoryPanel(s,id,commit){
    if(e.target.closest('#moreRecall')){limit+=20;render();return;}
    const b=e.target.closest('[data-remember]');if(!b)return;
    try{
-     const m=rows[+b.dataset.remember].m,added=togglePin(p,m);
+     const m=rows[+b.dataset.remember].m,added=togglePin(p,m,c);
      render();
      const index=rows.findIndex(r=>r.m.time===m.time&&r.m.text===m.text);
      results.querySelector('[data-remember="'+index+'"]')?.focus({preventScroll:true});

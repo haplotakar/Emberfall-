@@ -394,3 +394,46 @@ body.intro #studioBadge{left:14px;right:auto}
 .recollection.isKept .ib svg{fill:currentColor}
 .recollection .recallWhere{display:flex;gap:6px;font-size:.82rem;color:#b1bdd2}
 .recallWhere svg{flex:none}
+
+#trialFields{border:0;padding:0;margin:0;min-width:0;display:grid;gap:13px;overflow-wrap:anywhere}
+#trialFields details .field{margin-bottom:12px}
+#trialFields [data-field=artLook]{min-height:155px}
+#trialFields [data-field=artBrief]{min-height:285px;line-height:1.55;font-size:15px}
+#trialFields #restoreCard{margin-bottom:12px;width:100%}
+#trialCard .linepair>.field{min-width:0;flex:1}
+.trialSummary{white-space:pre-line;color:var(--muted);font-size:15px;line-height:1.55}
+.trialSummary.problem{color:#ffc181}
+#styleHelp{margin-top:-6px}
+.tryart.customCard{background:linear-gradient(115deg,#212b3c,#342636)}
+.tryart.customCard small{width:100%}
+.tryart h3{overflow-wrap:anywhere}
+
+.styleControl,#styleParts{display:grid;gap:12px;min-width:0}
+#styleParts[hidden],#undoStyle[hidden],#styleResult:empty{display:none}
+#styleHelp{margin-top:-5px}
+.styleControl #styleWords{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;padding-bottom:13px;line-height:1.55}
+.styleControl #styleParts .field{margin:0}
+.styleControl #styleParts textarea{line-height:1.45}
+.styleControl #styleResult{color:var(--gold)}
+.styleControl .linepair button{flex:1;min-width:0;padding:9px 7px}
+.styleControl summary{min-height:46px}
+#styleParts textarea{min-height:122px}
+#styleParts [data-art="1"],#styleParts [data-art="2"]{min-height:160px}
+
+/* On-screen keyboard. The last reply and the input share the visible area. */
+#app.typingView{position:fixed;inset-inline:0;top:var(--typing-top,0);height:var(--typing-height,100dvh);padding-bottom:0}
+.typingView #hero,.typingView>header,.typingView #suggestions{display:none}
+.typingView #deck{padding:4px 0 6px}
+.typingView #story{padding:10px 1px 0 0}
+.typingView .message{margin-bottom:12px}
+.typingView #input{max-height:min(90px,calc(var(--typing-height) * .19))}
+.typingView.shortTyping #side{display:none}
+.typingView.shortTyping .columns{display:flex;flex-direction:column}
+.typingView.shortTyping main{flex:1}
+.typingView.shortTyping #composer{padding:2px 6px 4px}
+.typingView.shortTyping .mode,.typingView.shortTyping .modes .ib{height:30px;min-height:30px}
+.typingView.shortTyping .inputline{padding-top:1px}
+.typingView.shortTyping #input{min-height:38px;padding:7px 5px}
+.typingView.shortTyping #send{width:40px;height:40px}
+.typingView.shortTyping #target button{min-height:25px}
+.typingView.shortTyping .message{margin-bottom:8px}

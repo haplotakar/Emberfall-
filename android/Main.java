@@ -19,7 +19,7 @@ import org.json.JSONObject;
 
 public class Main extends Activity {
     static final String ORIGIN="https://appassets.androidplatform.net/";
-    static final int PICK=10,EXPORT=11,MODEL=12,PICTURE=13;
+    static final int PICK=10,EXPORT=11,MODEL=12,PICTURE=13,CARD=14;
     // Native models share one large working set. Network calls can proceed while it is busy.
     static final ExecutorService modelThread=Executors.newSingleThreadExecutor();
     static final ExecutorService cloudReplies=Executors.newSingleThreadExecutor();
@@ -54,7 +54,7 @@ public class Main extends Activity {
     private ValueCallback<Uri[]> openResult;
     private String backup,exportPicture;
     private Uri pending;
-    private boolean ready;
+    private boolean ready,keyboardVisible;
     private File model;
     private volatile boolean importing=false;
     @Override public void onCreate(Bundle saved){
@@ -69,7 +69,13 @@ public class Main extends Activity {
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v,ins)->{
                 Insets i=ins.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
-                v.setPadding(i.left,i.top,i.right,i.bottom);return WindowInsets.CONSUMED;
+                v.setPadding(i.left,i.top,i.right,i.bottom);
+                boolean visible=ins.isVisible(WindowInsets.Type.ime());
+                if(visible!=keyboardVisible){
+                    keyboardVisible=visible;
+                    web.post(()->js("window.onEmberKeyboard?.("+visible+")"));
+                }
+                return WindowInsets.CONSUMED;
             });
             root.requestApplyInsets();
         }
@@ -155,11 +161,11 @@ public class Main extends Activity {
         if(uri!=null&&!"content".equals(uri.getScheme()))uri=null;
         final Uri doc=uri;
         if(req==PICK&&openResult!=null){openResult.onReceiveValue(doc==null?null:new Uri[]{doc});openResult=null;}
-        if(req==EXPORT){
+        if(req==EXPORT||req==CARD){
             String value=backup;backup=null;
             if(doc!=null&&value!=null)io.execute(()->{
-                try(OutputStream out=getContentResolver().openOutputStream(doc,"wt")){out.write(bytes(value));out.flush();notifyUser("Backup saved.");}
-                catch(Exception e){notifyUser("Backup failed. Choose a different folder.");}
+                try(OutputStream out=getContentResolver().openOutputStream(doc,"wt")){out.write(bytes(value));out.flush();notifyUser(req==CARD?"Character card saved.":"Backup saved.");}
+                catch(Exception e){notifyUser(req==CARD?"Could not save the character card.":"Backup failed. Choose a different folder.");}
             });
         }
         if(req==PICTURE){
@@ -221,12 +227,16 @@ public class Main extends Activity {
         @JavascriptInterface public boolean saveApiKey(String provider,String key){return KeyVault.save(Main.this,provider,key);}
         @JavascriptInterface public boolean forgetApiKey(String provider){return KeyVault.forget(Main.this,provider);}
         @JavascriptInterface public String startReply(String id,String sys,String event,String model,String key){
+            return startCharacterReply(id,sys,event,model,key,"");
+        }
+        @JavascriptInterface public String startCharacterReply(String id,String sys,String event,String model,String key,String memories){
+            if(memories==null||memories.length()>9000000)return "Character memory is too large for this request.";
             if(model==null||key==null)return "Missing dialogue settings.";
             if(!model.isEmpty()&&key.isEmpty()){
                 key=KeyVault.take(Main.this,"openrouter");
                 if(key.isEmpty())return "Enter your OpenRouter key again in Character dialogue.";
             }
-            ReplyService.enqueue(Main.this,id,sys,event,model,key);
+            ReplyService.enqueue(Main.this,id,sys,event,model,key,memories);
             return "";
         }
         @JavascriptInterface public String readReply(String id){return ReplyService.poll(Main.this,id);}
@@ -266,6 +276,13 @@ public class Main extends Activity {
             if(id==null||!id.matches("[a-zA-Z0-9_-]{1,80}"))return;
             exportPicture=id;runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("image/png").putExtra(Intent.EXTRA_TITLE,"Emberfall-portrait.png"),PICTURE));
+        }
+        @JavascriptInterface public void exportCard(String data){
+            if(data.length()>12000000){notifyUser("Choose a smaller portrait for this card.");return;}
+            backup=data;
+            runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+                .putExtra(Intent.EXTRA_TITLE,"Emberfall-character.json"),CARD));
         }
         @JavascriptInterface public void exportSave(String data){
             if(data.length()>25000000){notifyUser("Save is too large to export.");return;}

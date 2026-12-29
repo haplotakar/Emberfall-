@@ -229,7 +229,9 @@ public final class PortraitService extends Service {
                     .put("imageConfig",new JSONObject().put("aspectRatio",ratio)));
         }else if(openai)post.put("model",j.model).put("n",1).put("prompt",prompt).put("size",j.full?"1024x1536":"1024x1024").put("quality","medium");
         else {
-            post.put("model",j.model).put("prompt",prompt).put("aspect_ratio",ratio).put("response_format","b64_json");
+            post.put("model",j.model).put("prompt",j.prompt).put("aspect_ratio",ratio);
+            if(j.model.equals("krea/krea-2-medium")||j.model.equals("krea/krea-2-medium-turbo"))post.put("resolution","1K");
+            else post.put("response_format","b64_json");
             if(!j.reference.isEmpty()){
                 JSONObject ref=new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",j.reference));
                 post.put("input_references",new JSONArray().put(ref));

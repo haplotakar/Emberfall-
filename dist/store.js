@@ -24,9 +24,9 @@ export async function save(s,prior=null){
   s.id||=uid();s.world||=uid();
   const db=await openDB(),tr=db.transaction(['scenes','library','memories','prefs'],'readwrite');
   const people={};
-  for(const [id,{memories,important,...rest}] of Object.entries(s.people)){
+  for(const [id,{memories,important,older,...rest}] of Object.entries(s.people)){
     people[id]=rest;
-    tr.objectStore('memories').put({memories,important:important||[]},[s.id,id]);
+    tr.objectStore('memories').put({memories,important:important||[],older:older||[]},[s.id,id]);
   }
   tr.objectStore('scenes').put({...s,people},s.id);
   if(prior&&prior.id===s.id){
@@ -62,7 +62,7 @@ export function exportSave(s){
   setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 }
 
-import {pinLimit} from './memory.js';
+import {memoryLimits,pinLimit} from './memory.js';
 import {activate,presets,relations,portraitKeys,core,sceneFile} from './settings.js';
 import {items,spots,present} from './world.js';
 import {dere,routes,dynamics} from './romance.js';
@@ -114,7 +114,10 @@ export function readSave(raw){
     const p=people[k];valid(p&&Number.isFinite(p.mana)&&Number.isFinite(v.maxMana)&&Array.isArray(p.memories)&&Array.isArray(p.important)&&p.life&&p.life.contacts&&Array.isArray(p.life.plans)&&Array.isArray(p.life.facts)&&p.topics&&Object.hasOwn(relations,p.relation));
     valid((!p.lastPlace||okPlace(p.lastPlace))&&(!p.visit||okPlace(p.visit.place))&&p.life.plans.every(plan=>!plan.loc||okPlace(plan.loc)));
     valid((sc.arcs[k]===undefined||Object.hasOwn(routes,sc.arcs[k]))&&Object.keys(p.life.contacts).every(z=>keys.includes(z)));
-    if(p.pins)valid(Array.isArray(p.pins)&&p.pins.length<=pinLimit&&p.pins.every(m=>
+    valid(v.mainCharacter===undefined||typeof v.mainCharacter==='boolean');
+    if(p.carriedPins!=null)valid(!v.mainCharacter&&p.carriedPins===p.pins?.length&&p.carriedPins>pinLimit&&p.carriedPins<=20);
+    if(p.older)valid(Array.isArray(p.older)&&p.older.length<=4000&&p.older.every(m=>typeof m.text==='string'&&Number.isSafeInteger(m.time)));
+    if(p.pins)valid(Array.isArray(p.pins)&&p.pins.length<=Math.max(memoryLimits(v).pins,p.carriedPins||0)&&p.pins.every(m=>
       typeof m.text==='string'&&m.text.length<=4000&&Number.isSafeInteger(m.time)&&(!m.place||okPlace(m.place))&&typeof m.kind==='string'));
     const {meeting:e,loan,encounters}=p.life;
     if(e){

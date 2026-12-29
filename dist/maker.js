@@ -1,4 +1,6 @@
 import {$,esc,ib,btn,icon,panel,close,toggle,area,field,sel,arr,choice,readFields,pickFile,toast} from './ui.js';
+import {openCharacter,useCharacter,writeCharacter} from './card-file.js';
+import {preferredArt,styleControls,bindStyle,styleProblem} from './art-direction.js';
 import {portrait,pic} from './screen.js';
 import {setPref,uid} from './store.js';
 import {appearanceQuestions,completeLook,applyLook,clearHeritage} from './appearance.js';
@@ -45,7 +47,7 @@ function err(message){
   el.textContent=message;el.scrollIntoView({block:'nearest'});
 }
 export function wizard(action,s,finish,draft=null){
-  original=s;context=draft?.context||action;editing='player';portraitDraft=null;formArt=false;sourcePicture='';nameStyle='world';nameFormat='given';
+  original=s;incomingCard=null;artStyle=preferredArt();context=draft?.context||action;editing='player';portraitDraft=null;formArt=false;sourcePicture='';nameStyle='world';nameFormat='given';
   drafting=['create','clone'].includes(context);
   callback=async(story,updated)=>{
     const completed=drafting;drafting=false;clearTimeout(draftTimer);
@@ -128,7 +130,7 @@ function character(){
   const formFields=toggle('hidden',player?'Keep my true nature secret':'Disguised in everyday life',c.hidden,player?'Only people who know or see you change will know.':'The everyday portrait uses the visible form.')+
     (c.hidden?field('form',player?'What do you pass as?':'What do people see?',c.form,'maxlength=60'):'');
   const routine=cfg.atlas?sel('base','Usual destination',Object.fromEntries(placeKeys(cfg).filter(k=>k!=='home').map(k=>[k,titleBy(k)])),c.base||'work')+sel('routine','Routine',{day:'Day shift',late:'Night shift',traveler:'Traveling',home:'At home'},c.routine||'day')+toggle('resides','Shares your home',c.resides||false,'Can be at home outside working hours.'):'';
-  let body=(player&&!lock?stage(3,4):'')+profile+'<div class="gender" role="group" aria-label="Gender">'+genders.map(g=>go('gender:'+g,g,sexOf(c)===g?'selected':'')).join('')+'</div>'+
+  let body=(player&&!lock?stage(3,4):'')+profile+go('cardFiles','Import or save a character card','light','journal')+'<div class="gender" role="group" aria-label="Gender">'+genders.map(g=>go('gender:'+g,g,sexOf(c)===g?'selected':'')).join('')+'</div>'+
     field('name',player?'What should people call you?':'Name',c.name,'maxlength=42')+go('names','Generate names','secondary','dice')+
     columns(num('age','Age',c.age,18,99999),sel('species','Race',arr(origins),c.species))+(c.species==='Custom'?field('customSpecies','Custom race',c.customSpecies,'maxlength=48'):'');
   if(player){
@@ -141,7 +143,8 @@ function character(){
       '<div class="pills">'+['Start over','Find a way home','Seek adventure','Make friends','Protect someone'].map(g=>go('goal:'+g,g,pc.goal===g?'active':'')).join('')+'</div>'+
       field('goal','What do you want?',c.goal,'maxlength=180');
   }else{
-    body+=field('role','Role',c.role,'maxlength=48')+go('askCast','Explore their background','secondary','journal')+formFields+appearance+
+    body+=field('role','Role',c.role,'maxlength=48')+
+      toggle('mainCharacter','Main character',!!c.mainCharacter,'Remember 500 recent and 2,000 important moments, plus 20 pins and a longer searchable history.')+go('askCast','Explore their background','secondary','journal')+formFields+appearance+
       (c.species!=='Human'||c.hidden?area('trueLook','True form',c.trueLook,'Their natural features…',3000):'')+
       sel('relation','How do you know each other?',getChoices(relations),c.relation)+desc(relations[c.relation][3])+
       go('askHistory','Answer relationship questions','light')+area('history','Your shared history',c.history,'A memory you both have, a favor or an old grudge…')+
@@ -153,6 +156,50 @@ function character(){
       (mana?sections('pools','Mana pool · '+c.maxMana.toLocaleString()+' MP',mana):'');
   }
   main(player?'Your character':'Edit character',body,player?lock?'savePlayer':'cast':'doneChar',player?lock?'Save character':'Meet your cast':'Save character',player?lock?'':'rules':context.startsWith('change:')||context==='author'?'':'castBack',go('random','Randomize','secondary','dice'));
+}
+let incomingCard=null;
+function filesPanel(){
+ pageId='cardFiles';incomingCard=null;
+ const c=who();
+ panel('Character card',
+    '<h3>Bring a character into this world</h3>'+
+    desc('Open an Emberfall character JSON file. You can review their description and artwork first.')+
+    go('importCard','Open a character file','primary','bag')+
+    '<h3>Take a copy with you</h3>'+
+    desc('A character file includes their identity, appearance, true form, artwork and maximum mana. Cast files also include personality and voice. Conversations, memories, relationships and API keys stay here.')+
+    go('exportCard','Save character file','secondary','journal')+
+    (c.name?'<div class="preview">'+portrait(c,'large')+esc(c.name)+'</div>':''),'','mk:editBack');
+}
+function chooseCard(){
+ const source=$('[data-act="mk:importCard"]');
+ pickFile('.json,application/json',async file=>{
+   if(!source?.isConnected||source.disabled)return;
+   source.disabled=true;
+   try{
+     const c=await openCharacter(file,receivePic);
+     if(!source.isConnected)return;
+     incomingCard=c;
+     const player=editing==='player';
+     panel('Review character',
+       '<div class="preview">'+portrait(c,'large')+'<strong>'+esc(c.name)+'</strong></div>'+
+       '<small>'+esc([c.age,c.gender,speciesOf(c),!player?c.role:''].filter(Boolean).join(' · '))+'</small>'+
+       '<p>'+esc(c.appearance)+'</p>'+
+       (player?'':desc([c.dere,c.style+' voice',c.personality].filter(Boolean).join(' · ')))+
+       (illustration(c)?'<details><summary>Full illustration'+icon('down')+'</summary><img class="fullart" src="'+esc(illustration(c))+'" alt="Full character artwork"></details>':'')+
+       noteText('This replaces the design and artwork in the editor. Existing memories and relationships stay with this world. Review the character before saving.'),
+       go('applyCard','Use this card','primary','check'),'mk:cardFiles');
+   }catch(e){if(source.isConnected)err(e.message);}
+   finally{source.disabled=false;}
+ });
+}
+function saveCardFile(){
+ const text=writeCharacter(who());
+ if(native()?.exportCard)return native().exportCard(text);
+ if(native()?.exportSave)return native().exportSave(text);
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+ link.download='Emberfall-'+who().name.replace(/[^\p{L}\p{N}_ -]/gu,'').slice(0,42)+'-card.json';
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 }
 function addPerson(){
   const n=nextId(cfg);editing=n;portraitDraft=null;formArt=false;
@@ -181,7 +228,7 @@ function portraits(){
     go('generate','Generate an AI portrait','secondary','spark')+desc('Create from the description using ChatGPT, an API'+(native()?' or an offline model.':'.')),'editBack','Done','editBack');
 }
 let generator=native()?'local':'chatgpt',pendingImage=null,framing='head';
-let imageChoices=portraitModels;
+let imageChoices=portraitModels,artStyle=preferredArt();
 const modelPrefs={gemini:'gemini-3.1-flash-image',openai:'gpt-image-1',openrouter:defaultImage};
 const savedModel=p=>modelPrefs[p]&&localStorage.getItem('portraitModel.'+p)||modelPrefs[p];
 function imageOptions(selected){
@@ -222,7 +269,7 @@ async function refreshImageModels(){
     status.textContent=models.length+' image models available. '+(models.some(m=>m.id===model)?'Your selection is listed.':'Your current model ID is not listed. Pick an available model.');
   }catch{if(root.isConnected)status.textContent='Could not load the catalog. Your selection has not changed.';}
 }
-const suggested=()=>portraitPrompt(cfg,who(),framing==='full',generator==='local',formArt);
+const suggested=()=>portraitPrompt(cfg,who(),framing==='full',generator==='local',formArt,artStyle);
 const providers={chatgpt:'ChatGPT account · copy prompt',gemini:'Gemini · Nano Banana 2',openai:'OpenAI Images API',openrouter:'OpenRouter Images',...(native()?{local:'Offline · MeinaPastel V2'}:{})};
 function genPanel(){
   pageId='generate';const c=who(),gpt=generator==='chatgpt',local=generator==='local',has=local&&native().hasArt();
@@ -231,7 +278,9 @@ function genPanel(){
     sel('provider','How should it be made?',providers,generator)+
     (c.hidden?sel('formArt','Which appearance?',{everyday:'Everyday · '+c.form,true:'True form · '+speciesOf(c)},formArt?'true':'everyday'):'')+
     sel('framing','Framing',{head:'Square portrait',full:'Full body · taller image'},framing)+
-    area('prompt','Portrait prompt',portraitDraft??suggested(),'Describe one adult character.',1700)+
+    styleControls('portraitStyle',artStyle)+
+    area('prompt','Portrait prompt',portraitDraft??suggested(),'Describe one adult character.',4000)+
+    go('refreshPrompt','Rebuild from character card','light','refresh')+
     (gpt?noteText('Copy the prompt, paste it into ChatGPT and create the image. Save the result and import it here.'+(native()?' Or share the image to Emberfall.':''))+go('upload','Import the finished image','secondary','bag'):
       local?(has?sel('steps','Rendering steps',{10:'Quick · 10',18:'Standard · 18',28:'Fine · 28'},18)+desc('On-device drawing can be slow and use considerable battery. You can switch apps or turn the screen off. Use the studio to review your picture.')+go('removeArt','Remove downloaded model','light'):
         noteText('MeinaPastel V2 · 2.13 GB. A one-time download to this phone. Wi-Fi recommended. Model by Meina, CreativeML Open RAIL-M. No portrait prompt leaves the phone.')+go('artInfo','Model information & license','light')):
@@ -242,6 +291,14 @@ function genPanel(){
       keyControls(generator,true)+
       noteText('Sends your prompt to this provider and may use paid credits.'+(generator==='openrouter'?' Saved OpenRouter keys are shared with dialogue.':''))),
     go(gpt?'chatgpt':local?has?'paint':'getArt':'makeImage',gpt?'Copy & open ChatGPT':local?has?'Draw on this device':'Download · 2.13 GB':'Generate using credits','primary','spark'),'mk:portraits');
+  bindStyle('portraitStyle',next=>{
+    const prompt=$('[data-field=prompt]'),edited=prompt.value!==suggested();
+    artStyle=next;
+    if(edited){
+      portraitDraft=prompt.value;
+      if(!styleProblem(next))$('#styleResult').textContent='Your prompt edits are intact. Tap Rebuild from character card to apply the new style.';
+    }else{portraitDraft=null;prompt.value=suggested();}
+  });
 }
 function portraitResult(photo){
   pendingImage=photo;pageId='review';
@@ -257,6 +314,7 @@ function portraitResult(photo){
 }
 function runArt(){
   const o={};read(o);portraitDraft=o.prompt;
+  if(styleProblem(artStyle))return err(styleProblem(artStyle));
   if(!o.prompt)return err('Add a portrait description first.');
   if(native()?.newPicture){
     saveSetup();pageId='portraits';
@@ -436,10 +494,19 @@ async function executeAction(key,session,forgetKey){
         if(!(cfg.atlas&&sc.newRomance!==false)&&sc.romance!=='off'&&['harem','reverse','poly'].includes(sc.dynamic)&&sc.focus.length<2)return err('Choose at least two potential love interests.');
         const story=buildScene(cfg,sc,sc.follow?original:null);await callback(story);break;
       }
+      case 'cardFiles':if(pageId==='character')saveCharacter();filesPanel();break;
+      case 'importCard':chooseCard();break;
+      case 'exportCard':saveCardFile();break;
+      case 'applyCard':{
+        if(!incomingCard)return filesPanel();
+        useCharacter(who(),incomingCard,editing==='player');
+        incomingCard=null;portraitDraft=null;formArt=false;
+        character();break;
+      }
       case 'portraits':if(pageId==='character'){saveCharacter();portraitDraft=null;}portraits();break;
       case 'viewArt':panel(who().name,'<img class="fullart" alt="Character illustration" src="'+esc(illustration(who()))+'">','','mk:portraits');break;
       case 'pick':who().portrait=v;delete who().illustration;keep(portraits);break;
-      case 'editBack':character();break;
+      case 'editBack':incomingCard=null;character();break;
       case 'upload':pickFile('image/*',async file=>{try{portraitResult(await portraitFromFile(file));}catch(e){err(e.message);}});break;
       case 'generate':genPanel();break;
       case 'pause':native().pauseDownload();break;
@@ -451,6 +518,7 @@ async function executeAction(key,session,forgetKey){
       case 'artInfo':if(native())native().modelInfo(true);break;
       case 'keepImage':applyPicture(who(),pendingImage);pendingImage=null;character();break;
       case 'chatgpt':{
+        if(styleProblem(artStyle))return err(styleProblem(artStyle));
         const prompt=$('[data-field=prompt]').value.trim();portraitDraft=prompt;
         if(native())native().openGPT(prompt);
         else {
@@ -459,12 +527,14 @@ async function executeAction(key,session,forgetKey){
           try{if(!copying)throw Error();await copying;}catch{err('Select the portrait prompt and copy it manually. Clipboard access was blocked.');}
         }break;
       }
+      case 'refreshPrompt':portraitDraft=null;$('[data-field=prompt]').value=suggested();return;
       case 'imageModels':return refreshImageModels();
       case 'imagePrice':return showImagePrice();
       case 'forgetKey':{
         portraitDraft=$('[data-field=prompt]').value;await forgetKey(generator);genPanel();break;
       }
       case 'makeImage':{
+        if(styleProblem(artStyle))return err(styleProblem(artStyle));
         const o={};read(o);if((!o.key&&!hasKey(o.provider))||!o.prompt||!o.model)return err('Enter the description, API key and model.');
         if(o.provider==='openrouter'&&(!validModel(o.model)||o.model.endsWith(':batch')))return err('Choose an image model that can reply directly.');
         if(!Object.hasOwn(modelPrefs,o.provider))return err('Choose an image provider.');
@@ -516,6 +586,7 @@ document.addEventListener('change',e=>{
     if(pick){pick.value=imageChoices.some(m=>m.id===model)?model:'custom';updateReference(model);}
     return;
   }
+
   if(pageId==='generate'&&['provider','framing','formArt'].includes(key)){
     const prompt=$('[data-field=prompt]').value;
     portraitDraft=prompt===suggested()?null:prompt;

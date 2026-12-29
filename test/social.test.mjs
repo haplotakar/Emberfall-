@@ -148,7 +148,7 @@ test('Pinning is per character, survives memory trimming, excludes thoughts, and
  assert.doesNotMatch(entry.text,/thinking_446/);
  assert.equal(togglePin(p,entry),true);
  assert.throws(()=>togglePin(p,{time:1,text:'invented',kind:'private'}));
- for(let i=0;i<125;i++){
+ for(let i=0;i<725;i++){
    for(const id of ['guest0','guest1'])memory(s,id,'Background conversation '+i,'witnessed');
  }
  s=recover(s);

@@ -25,7 +25,7 @@ import {preservePins,renameVoice} from './memory.js';
 import {preferredArt,artChoices,stylePanel} from './art-direction.js';
 import {trialAction,trialPanel} from './tryart.js';
 import {startStudio,studioAction} from './studio.js';
-import {cydonia,exactCydonia,checkCatalog,rate,findModels,validModel} from './router.js';
+import {chatModels,cydonia,exactCydonia,checkCatalog,rate,findModels,validModel} from './router.js';
 import {sexOf} from './names.js';
 import {currency,presets,diceModes,activate,themeText,sceneFile,relations,skills,defaultConfig} from './settings.js';
 import {buildScene,sceneDefaults} from './scenes.js';
@@ -257,6 +257,7 @@ const minor=txt=>'<small>'+esc(txt)+'</small>';
 const modeLabel=()=>!sessionAI?'Built-in responses':sessionAI.type==='local'?'Local AI':sessionAI.model;
 function ai(){
   const installed=native()?.hasModel(),model=installed?native().modelName():'';
+  const activeModel=sessionAI?.model||localStorage.getItem('openrouter.model')||'openrouter/free';
   panel('Character dialogue','<p>Now using <b>'+esc(modeLabel())+'</b></p>'+
     (!sessionAI&&hasKey('openrouter')?hintLine('Your OpenRouter key is saved. Choose a chat model and tap Connect OpenRouter to use it for replies.'):'')+
     choice('builtin','Built-in responses','Offline story rules and scripted replies. No model or key required.','feather',!sessionAI?icon('check'):'')+
@@ -264,19 +265,29 @@ function ai(){
       (!installed?btn('chatDownload','Download Stheno · 4.92 GB','drop','secondary'):'')+
       (installed?btn('pickmodel','Replace model','','secondary')+btn('removeModel','Remove model from app','','light'):'')+minor('Use a trusted, single-file GGUF. Try a 4-bit Llama 3 model. Model data stays on this device.',''):'')+
     '<hr><h3>OpenRouter</h3>'+minor('Shares the speaker’s character card, relevant memories and visible events. Requests may cost credits. A saved OpenRouter key also works for portraits.')+
-    '<div class="pills modelchoices">'+btn('chooseCydonia','Cydonia 24B v4.1','spark')+btn('models','Search live models','search')+'</div>'+
-    '<div id="modelList" hidden></div>'+field('model','Model ID',sessionAI?.model||localStorage.getItem('openrouter.model')||'openrouter/free','maxlength=180 autocomplete="off" autocapitalize="off"')+
-    '<small id="modelNote">The v4.1 preset is distinct from v4.3 Absolute Heresy. Search to check availability.</small>'+
+    '<div class="pills modelchoices" role="group" aria-label="Chat models">'+
+    chatModels.map((v,i)=>btn(v.id===cydonia?'chooseCydonia':'chatPreset:'+i,v.name,'','','data-chat="'+i+'" aria-pressed="'+(v.id===activeModel)+'"')).join('')+
+    btn('models','Search live models & prices','search')+'</div>'+
+    '<div id="modelList" hidden></div>'+field('model','Model ID',activeModel,'maxlength=180 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"')+
+    '<small id="modelNote" aria-live="polite"></small>'+
     keyControls('openrouter')+
     toggle('memoryCheck','Let the model ask for older memories',sessionAI?.type==='cloud'?!!sessionAI.memoryCheck:localStorage.getItem('dialogue.memoryCheck')!=='0','One extra OpenRouter call may be billed if a character asks to look something up. The initial search on your phone is always free.')+
     minor('Scene thoughts stay on this device. Texts and calls use the selected speaker’s context. Speaking and texting together can generate two separately billed replies.'),foot('cloud','Connect OpenRouter','spark'),'settings');
+  modelNote(activeModel);
+  $('[data-field=model]').addEventListener('input',e=>modelNote(e.target.value));
+}
+function modelNote(id){
+ const preset=chatModels.find(m=>m.id===id);
+ const live=publicModels.find(m=>m.id===id);
+ const prices=live?rate(live):preset?'Paid. Search the catalog to check rates.':'Check the model and price before connecting.';
+ $('#modelNote').textContent=[preset?.note,prices].filter(Boolean).join(' ');
+ for(const chip of document.querySelectorAll('[data-chat]'))chip.setAttribute('aria-pressed',String(chatModels[+chip.dataset.chat]?.id===id));
 }
 let publicModels=[];
 function pickRouter(id){
  const model=$('[data-field=model]');if(!model)return;
  model.value=id;
- const info=publicModels.find(m=>m.id===id);
- $('#modelNote').textContent=info?rate(info):id===cydonia?'Cydonia 24B v4.1 · paid. Search live models for current rates.':'Check the model and price before connecting.';
+ modelNote(id);
  $('#modelList').hidden=true;model.scrollIntoView({block:'nearest'});
 }
 async function browseRouter(){
@@ -288,15 +299,17 @@ async function browseRouter(){
    const list=await checkCatalog();
    if(!root.isConnected)return;
    publicModels=list;
-   root.innerHTML=hintLine(list.some(exactCydonia)?'Cydonia v4.3 Absolute Heresy appears in the catalog. Choose its exact listing below.':'Cydonia v4.3 Absolute Heresy isn’t listed right now. Choose another version explicitly to use it.')+
-    '<input class="searchbox" id="modelSearch" value="Cydonia" placeholder="Search '+list.length+' models…" aria-label="Search OpenRouter models">'+
+   modelNote($('[data-field=model]').value);
+   const selectedModel=$('[data-field=model]').value;
+   const query=chatModels.find(m=>m.id===selectedModel)?.name.split(' ')[0]||'';
+   root.innerHTML='<input class="searchbox" id="modelSearch" value="'+esc(query)+'" placeholder="Search '+list.length+' models…" aria-label="Search OpenRouter models">'+
     '<div class="choices" id="modelHits"></div>'+minor('Prices are listed by OpenRouter. The catalog check sends no message, story or key.');
    const search=$('#modelSearch');
    const update=()=>{const results=findModels(list,search.value);
     $('#modelHits').innerHTML=results.slice(0,12).map(m=>choice('routerModel:'+list.indexOf(m),m.name,m.id+' · '+rate(m),'',icon('chev',15))).join('')||minor('No matches. Try a different search.');
     if(results.length>12)$('#modelHits').insertAdjacentHTML('beforeend',minor('Showing the first 12. Type more to narrow the list.'));
    };
-   search.addEventListener('input',update);update();
+   search.addEventListener('input',update);search.addEventListener('focus',()=>search.select());update();
  }catch(e){if(root.isConnected)root.innerHTML=minor('Couldn’t check the live catalog. Check your connection or use a known model ID.');}
 }
 function natureChoice(id){
@@ -713,6 +726,7 @@ async function route(key){
       s.away=$('[data-field=away]').value;await commit();close();break;
     case 'ai':ai();break;
     case 'chooseCydonia':return pickRouter(cydonia);
+    case 'chatPreset':if(chatModels[+k])pickRouter(chatModels[+k].id);return;
     case 'models':return browseRouter();
     case 'routerModel':if(publicModels[+k])pickRouter(publicModels[+k].id);return;
     case 'forgetKey':await forgetKey(k);ai();draw(false);break;

@@ -2,6 +2,13 @@
 export const routerCatalog='https://openrouter.ai/api/v1/models';
 export const imageCatalog='https://openrouter.ai/api/v1/images/models';
 export const cydonia='thedrummer/cydonia-24b-v4.1';
+// Presets only fill the picker. A provider change always needs Connect.
+export const chatModels=[
+  {name:'Aion 3.5 Mini',id:'aion-labs/aion-3.5-mini',note:'Designed for character roleplay and storytelling.'},
+  {name:'Skyfall 36B v2',id:'thedrummer/skyfall-36b-v2',note:'Creative dialogue and roleplay by TheDrummer.'},
+  {name:'DeepSeek V4.1 Flash',id:'deepseek/deepseek-v4.1-flash',note:'A lower-cost general chat model.'},
+  {name:'Cydonia 24B v4.1',id:cydonia,note:'A creative writing model. This is v4.1, separate from Absolute Heresy.'}
+];
 export const requested='Cydonia-24B-v4.3-absolute-heresy';
 const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const exactName=value=>/\bcydonia[\W_]*24[\W_]*b[\W_]*v?4[._-]3[\W_]*absolute[\W_]*heresy(?:[\s:-]|$)/i.test(value);

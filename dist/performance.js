@@ -36,7 +36,10 @@ function outputLines(raw,who,channel){
    try{
      const result=JSON.parse(cleaned.replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g,''));
      const parts=result.beats||result.segments||result;
+     let ended=false;
      if(Array.isArray(parts))cleaned=parts.slice(0,12).map(item=>{
+       if(ended)return '';
+       if(item?.speaker&&who.others.has(lower(item.speaker))){ended=true;return '';}
        if(!item||typeof item.text!=='string'||item.speaker&&!who.own.has(lower(item.speaker))&&!sceneLabel.test(lower(item.speaker)))return '';
        const kind=item.kind||item.type||item.role;
        if(['speech','say','dialogue'].includes(kind))return '“'+stripQuotes(tidy(item.text))+'”';
@@ -46,6 +49,10 @@ function outputLines(raw,who,channel){
      else cleaned='';
    }catch{if(/^\s*\{/.test(cleaned))cleaned='';}
  }
+ // Some models continue the entire transcript on one line. Only split
+ // at a completed beat and a known speaker tag, never at a time like 3:18.
+ cleaned=cleaned.replace(/([.!?…*”"])\s+(?=\*{0,2}([\p{L}][\p{L}'’.-]*(?: [\p{L}][\p{L}'’.-]*){0,3})\*{0,2}\s*:)/gu,
+   (gap,end,name)=>who.others.has(lower(name))||who.own.has(lower(name))?end+'\n':gap);
  const lines=[];
  for(const original of cleaned.replace(/\s+(?=(?:\*{0,2})(?:Narrator|Player|You|Game Master|User|System|Action|Assistant)\*{0,2}\s*:)/g,'\n').split(/\r?\n/)){
    let line=original.trim();
@@ -75,14 +82,29 @@ function outputLines(raw,who,channel){
 export function perform(raw,s,id,remote=false){
  const who=namesFor(s,id);
  const parts=[];
- let newline=false;
+ let newline=false,view='',foreign=false,ended=false;
  const put=(kind,text)=>{
+   if(ended)return;
    text=tidy(text);if(!text||!/[^\s*–—,.;:"“”]/.test(text)&&!/[.…?!]/.test(text))return;
    if(kind==='action'){
      text=text.replace(/^[*_]+|[*_]+$/g,'').trim();
+     // An action attributed to the player followed by a quote is a
+     // second role, even without a "Player:" label. Keep the valid prefix.
+     if(who.another(text)||/^(?:you|the player|the user)\b/i.test(text)){
+        foreign=true;
+        return;
+     }
+     const perspective=/^(?:I\b|my\b|I[’']m\b)/i.test(text)?'first':
+       who.describesSelf(text)||/^(?:she|he|they|her|his|their)\b/i.test(text)?'third':'';
+     // A switch from *she offers it* to *I take it* often introduces the
+     // player's next turn. A consistently first-person narrator is fine.
+     if(!remote&&perspective&&view&&view!==perspective){ended=true;return;}
      if(!visible(text,who)||remote||/^i (?:think|wonder) to myself/i.test(text))return;
+     if(perspective)view=perspective;
+     foreign=false;
      if(physical.test(text)&&!who.describesSelf(text))text=who.mine+' '+text[0].toLowerCase()+text.slice(1);
    }else{
+     if(foreign){ended=true;return;}
      text=stripQuotes(text).replace(/^(?:text(?: message)?|sms|phone call|on the phone)\s*:\s*/i,'').trim();
      if(!text||/^(?:system|user|player|you|narrator|assistant|thoughts?)\s*:/i.test(text))return;
    }
@@ -91,6 +113,7 @@ export function perform(raw,s,id,remote=false){
    newline=false;
  };
  for(const {line,direction} of outputLines(raw,who,remote)){
+   if(ended)break;
    newline=remote==='text';
    // A quoted word in a sentence is still part of the message. Preserve
    // both ends of “I kept the "broken" one.” without treating them as acting.
@@ -107,6 +130,10 @@ export function perform(raw,s,id,remote=false){
    const quoted=/[“"][^”"\n]+[”"]/.test(line);
    const ordinary=text=>{
       text=tidy(text);if(!text)return;
+      // A generation can reach its output limit mid-action. Never turn
+      // the leading asterisk or a cut-off quotation into spoken dialogue.
+      if(!remote&&/^[*“"]/.test(text))return;
+      if(!remote&&who.another(text)&&quoted&&!/[,:]$/.test(text)){foreign=true;return;}
       const acted=physical.test(text)||firstAction.test(text)||(stage.test(text)||who.describesSelf(text))&&/\b(?:nods|eyes|steps|smiles|raises|whispers|says|gives|looks|glances|laughs|fingers|gaze|shifts|folds|leans|turns|mouth|reaches|takes|hand|voice|face|grins|holds|smile|arms|lips|blinks|tilts|frowns|cheeks|head|sighs)\b/i.test(text);
       if(direction||!remote&&(quoted||who.describesSelf(text)||acted))put('action',text);
       else if(remote&&(quoted||acted||/^(?:i (?:silently|quietly|privately) (?:think|wonder)|in my (?:head|mind)|to myself)\b/i.test(text)))return;
@@ -120,6 +147,7 @@ export function perform(raw,s,id,remote=false){
    }
    ordinary(line.slice(offset));
  }
+ if(!parts.length&&(foreign||ended))throw Error('The model wrote another person’s turn. Retry to hear from '+who.mine+' only.');
  if(!parts.length)throw Error(remote?'No spoken words or message returned.':'The model did not give a character reply.');
  const beats=[];
  let remaining=1600;

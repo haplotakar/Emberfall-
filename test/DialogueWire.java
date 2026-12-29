@@ -56,10 +56,15 @@ public final class DialogueWire {
             check(job,"totalTokens",495);
             JSONObject post=new JSONObject(body.toString("UTF-8"));
             JSONArray sent=post.getJSONArray("messages");
+            JSONArray compact=ReplyService.chatMessages(system,event);
             String[] local=new String(ReplyService.localMessages(system,event),"UTF-8").split("\0",-1);
-            if(local.length!=sent.length()-1||local.length%2!=1)throw new AssertionError("Local count");
+            if(local.length!=sent.length()-1||compact.length()!=sent.length()||local.length%2!=1)throw new AssertionError("Local count");
             for(int j=0;j<local.length;j++){
-                JSONObject line=sent.getJSONObject(j+1);
+                JSONObject line=compact.getJSONObject(j+1);
+                if(!line.getString("role").equals(sent.getJSONObject(j+1).getString("role")))
+                    throw new AssertionError("Remote dialogue role");
+                if(j<local.length-1&&!line.getString("content").equals(sent.getJSONObject(j+1).getString("content")))
+                    throw new AssertionError("Changed earlier chat line");
                 if(!(j%2==0?"user":"assistant").equals(line.getString("role"))
                         ||!local[j].equals(line.getString("content").replace('\0',' ')))
                     throw new AssertionError("Local dialogue role");

@@ -286,3 +286,25 @@ test('A companion can pay out of their own funds after confirmation',()=>{
  assert.equal(s.people.guest0.life.money,theirs-2);assert.equal(s.config.cast.guest0.outfits.wear1.name,'blue dress');
  restore(s);
 });
+
+test('Everyday questions never reveal a secret identity or force a reply about species',()=>{
+ const player=start({...secret,roots:{...secret.roots,truth:'They knew and kept it secret'}},{relation:'family',guardian:true});
+ const other=start({},secret);
+ for(const model of [true,false]){
+    for(const text of ['What am I supposed to bring?','What am I to you?', 'What am I doing wrong?', 'Tell me what I am missing.', 'She asked “What am I?” in class.']){
+       const r=play(player,{text,target:'guest0'},Math.random,model);
+       assert.equal(selfAware(r.s),false,text);
+       assert.equal(prompt(r).outcome,undefined,text);
+    }
+    for(const text of ['What are you doing after class?', 'What are you looking at?', 'What are you wearing?', 'What are you going to tell me?', 'What are you afraid of?']){
+       const r=play(other,{text,target:'guest0'},Math.random,model);
+       assert.equal(prompt(r).outcome,undefined,text);
+       assert.equal(selfAware(r.s,'guest0'),false);
+    }
+    const ask=play(player,{text:'*I whisper* What am I really?',target:'guest0'},Math.random,model);
+    assert.equal(selfAware(ask.s),true);
+    assert.match(prompt(ask).outcome,/dragon/i);
+    const direct=play(other,{text:'What are you, really?',target:'guest0'},Math.random,model);
+    assert.match(prompt(direct).outcome,/human/i);
+ }
+});

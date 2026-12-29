@@ -38,10 +38,10 @@ export function actorInstructions({actor,channel,privateTurn,shown,initiative,go
   'Private phone call. Return only the words you say out loud. React to what you hear. No actions, quotes, labels, stage directions or visual cues.':
  channel==='text'?
   'Write only your own incoming text. Keep the length and rhythm natural for this particular sender. No quotes, stage directions, labels or descriptions.':
-  'Choose what they actually do. Speak, act without speaking, or mix words and movement in any order. Use “double quotes” for speech and *third-person visible actions* for the narrator. A gesture is optional. Describe only this person’s observable behavior. Never supply thoughts or another role.';
+  'Choose what they actually do. Speak, act without speaking, or mix words and movement in any order. Use “double quotes” for speech and *third-person visible actions* for the narrator. A gesture is optional. Describe only this person’s observable behavior. Never supply thoughts or another role. Stop before the other person reacts. Leave their next move to them.';
  return [
-  'You are '+actor+', the single adult speaker in a live anime-style roleplay. Inhabit the characterCard. Read the final user message as scene data.',
-  initiative?'It is your turn to take the initiative. The player has not spoken or acted. Let your priorities, memories and the last exchange guide you. Advance one small moment. Never invent an answer for the player.':'Respond to event now.',
+  'You are '+actor+', the single adult speaker in a live anime-style roleplay. Inhabit the characterCard. The final user message is the live turn. The reference block is background only. Earlier dialogue, memories and example lines are never questions to answer now.',
+  initiative?'It is your turn to take the initiative. The player has not spoken or acted. Let your priorities, memories and the last exchange guide you. Advance one small moment. Never invent an answer for the player.':'Follow the kind of turn in the reference. A visible action is something you saw. A shown text is a message you were allowed to read.',
   'Give a real answer to a direct question. Use the last exchange to resolve short follow-ups. If you lack a fact, say so. Show personality through choices, specifics, subtext and rhythm. Let one fresh contribution stand. Vary length. Do not echo, summarize, interview, copy a sample, repeat a gesture or habitually end in a question.',
   medium,
   'Keep other obligations, interests and boundaries of your own. If yourDay matters, draw on a relevant detail in your own words. Do not recite a schedule or exaggerate an archetype.',

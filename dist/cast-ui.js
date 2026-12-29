@@ -40,9 +40,24 @@ export function replyDetails(s,row){
  const info=source.backend==='builtin'?'This line came from the game or a scene opening. It did not use model credits.':
    model?'OpenRouter returned this character’s reply. Check the generation ID in your OpenRouter Activity for the request details.':
    'An on-device model wrote this reply. No cloud request was used.';
+ // Read only the most recent turn's already filtered player event from
+ // the existing retry record. Do not copy prompts into the transcript.
+ let input;
+ if(model||source.backend==='local'){
+   const latest=s.lastReply;
+   for(const r of [latest,latest?.retryNext]){
+     if(!r||r.id!==id)continue;
+     const current=s.log[r.index];
+     if(!current||current!==row&&!(row.tag==='text'&&row.key&&current.phoneKey===row.key))continue;
+     try{
+       const body=JSON.parse(r.prompt[1].content);
+       input=body.initiative?'Character took the lead. No player line.':body.event;
+     }catch{} // Old scene without a saved prompt
+   }
+ }
  const values=[
    ['Speaker',cast[id]?.name],['Source',backendName(source.backend)],
-   ['Model',source.model],['Generation ID',source.id],
+   ['Model',source.model],['Your part of this turn',input],['Generation ID',source.id],
    ['Tokens in the response and prompt',source.tokens],
    ['Earlier lines sent',source.lines],
    ['Meeting records sent',source.agreements],

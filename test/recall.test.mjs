@@ -24,7 +24,10 @@ const mock=async (state,outputs,options={},cb)=>{
  try{
    globalThis.fetch=async(url,o)=>{
      const payload=JSON.parse(o.body);
-     const idx=calls.push(JSON.parse(payload.messages[1].content))-1;
+     const details=payload.messages[0].content.split('\n<scene>\n')[1].split('\n</scene>')[0];
+     const current=JSON.parse(r.prompt[1].content);
+     assert.equal(payload.messages.at(-1).content,current.event);
+     const idx=calls.push(JSON.parse(details))-1;
      assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');
      assert.equal(payload.model,'test/chat');
      assert.doesNotMatch(o.body,/unspoken599|Ordinary workday entry 15"|test-key|private-config/);

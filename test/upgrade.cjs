@@ -1,10 +1,10 @@
 // Verify previous release assets and new assets share a database and key origin.
-// Supply extracted 0.2, 0.3, 0.3.1 and optionally 0.3.5 then 0.3.8 in that order.
+// Supply extracted 0.2, 0.3, 0.3.1 and optionally 0.3.5, 0.3.8 then 0.3.9 in that order.
 const {webview,errors}=require('./mobile.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 (async()=>{
  const dirs=process.argv.slice(2);
- assert.ok([3,4,5].includes(dirs.length),'Pass three to five directories of previous release assets.');
+ assert.ok([3,4,5,6].includes(dirs.length),'Pass three to six directories of previous release assets.');
  const {page:p,browser}=await webview(undefined,false);
  p.setDefaultTimeout(110000);
  const origin='https://appassets.androidplatform.net/';
@@ -77,6 +77,25 @@ const assert=require('node:assert/strict'),path=require('node:path');
      await db.save(s);return {id:s.id,texts:s.phone.book.map(m=>m.text)};
    });
  }
+ let studio;
+ if(dirs[5]){
+   await old(5);
+   studio=await p.evaluate(async()=>{
+     const {blankConfig,extraPerson}=await import('./settings.js'),{fillWorld,generateWorld}=await import('./geography.js');
+     const {sceneDefaults,buildScene}=await import('./scenes.js'),db=await import('./store.js');
+     const {play}=await import('./engine.js'),{replaceLine}=await import('./provider.js');
+     const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',job:'University studies as an adult',people:'Nobody yet'}));
+     cfg.title='Old studio';cfg.player.name='Ren';cfg.encounters='off';
+     const id='guest0';
+     cfg.cast[id]={...extraPerson(0),name:'Kaede Ito',role:'Student',textStyle:'One thought per line',relation:'friend',base:'work'};
+     const first=buildScene(cfg,{...sceneDefaults(cfg),title:'Chipped cup',time:'11:00',place:'work',guests:[id]},null,true);
+     const {s,requests:[r]}=play(first,{text:'Red clay or white? (silent813)',target:id},Math.random,true);
+     replaceLine(s,r,'“Red. I kept a piece of the first one.”',{backend:'openrouter',model:'example/old',id:'gen-previous'});
+     s.lastReply={id,index:s.log.indexOf(r.row),witnesses:r.witnesses,prompt:r.prompt,backend:'cloud',started:true,model:'example/old'};
+     s.savedAt=Date.now();await db.save(s);
+     return {id:s.id,time:s.time};
+   });
+ }
  await p.unroute(origin+'**',serve);await p.reload();
  await p.locator('#welcome .enterWorld').first().waitFor();
  assert.equal(await p.locator('#welcome .enterWorld').filter({hasText:'Archived city'}).count(),1);
@@ -108,6 +127,24 @@ const assert=require('node:assert/strict'),path=require('node:path');
    },priorId);
    assert.deepEqual(balances,[0,2,'Night coat',true]);
    console.log('0.3.5 cash, zero player balance, main cast and wardrobe survived import, continuation and resave.');
+ }
+ if(studio){
+   const saved=await p.evaluate(async id=>{
+     const db=await import('./store.js'),{play}=await import('./engine.js'),{chatMessages}=await import('./conversation.js');
+     // An in-place update uses loadStory. Importing a backup deliberately
+     // discards live retry jobs so it can never replay a paid generation.
+     const s=await db.loadStory(id);
+     const imported=db.readSave(JSON.stringify(s));
+     if(imported.lastReply||imported.pending||imported.log.at(-1).source?.id!=='gen-previous')throw Error('Unsafe or lossy import.');
+     const follow=play(s,{text:'Why that one? (silent917)',target:'guest0'},Math.random,true);
+     const messages=chatMessages(follow.requests[0].prompt);
+     return {time:s.time,style:s.config.cast.guest0.textStyle,source:s.log[s.lastReply.index].source,
+       original:chatMessages(s.lastReply.prompt).at(-1).content,latest:messages.at(-1).content,
+       previous:messages.at(-2).content,private:/silent813|silent917/.test(JSON.stringify(messages))};
+   },studio.id);
+   assert.deepEqual(saved,{time:studio.time,style:'One thought per line',source:{backend:'openrouter',model:'example/old',id:'gen-previous'},
+       original:'Red clay or white?',latest:'Why that one?',previous:'“Red. I kept a piece of the first one.”',private:false});
+   console.log('0.3.9 retained its receipt, voice, last reply and clock. The new turn only sent visible input.');
  }
  if(garden){
    for(let load=1;load<=2;load++){

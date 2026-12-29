@@ -8,7 +8,7 @@ import {romanticReply,relationGreeting,groupReaction} from './scenes.js';
 import {arcOf,eligible,romanceStage,vibeOf,dynamics} from './romance.js';
 import {seenForm} from './magic.js';
 import {inCostume,garment} from './wardrobe.js';
-import {heritageReply} from './heritage.js';
+import {heritageReply,asksPlayerNature} from './heritage.js';
 import {selfAware,selfDescription,shieldBackground,knownRoots} from './identity.js';
 import {bankFor,searchBank,memoryTerms} from './recall.js';
 import {dialoguePins,sameMemory,speakerMemory} from './memory.js';
@@ -255,10 +255,13 @@ export function talk(s,id,raw,requests,action=false){
       const prev=memoryTerms(a).length?searchBank(prior,a,1)[0]:prior[0];
       return prev?'“I remember you saying, ‘'+prev.text.slice(15,155)+'’.”':prior.length?'“I can’t quite place that. Can you remind me?”':'“I haven’t heard you say anything before this.”';
     }
-    if(/what am i|my true (form|nature)|my identity|what species|what do i look like|know my secret/.test(a)){
+    if(asksPlayerNature(a)||/\b(?:do you know my (?:real identity|secret)|know what i am)\b/.test(a)||
+       !requests.viaModel&&/\bwhat do i look like\b/.test(a)){
       fixed=true;return '“'+(p.knowsForm||s.transformed?'You’re '+seenForm(s,id).nature+'. I remember.':'You look like '+seenForm(s,id).nature+' to me. Why?')+'”';
     }
-    if(/who.*(?:spoke|meet|talk|saw|see)|hear anything|what did.*tell|what happened earlier|any news/.test(a)){
+    // In a live chat, use the actual exchange and the named speaker's
+    // own memories. A generic news report must never bind the model.
+    if(!requests.viaModel&&/\b(?:who (?:did you|have you) (?:meet|talk to|see|seen|speak to|spoken to)|hear anything new|what happened earlier|any news)\b/.test(a)){
       const latest=p.life?.encounters[0],fact=p.life?.facts.at(-1);
       fixed=true;
       return '“'+(fact?cast[fact.from].name+' told me this. '+fact.fact:latest?.outcome||'It’s been quiet. I haven’t heard anything yet.')+'”';

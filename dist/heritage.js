@@ -14,9 +14,27 @@ export function revealToPlayer(s,id){
  return '“You’re '+article(natureName(pc)) +'.'+why+' I wanted you to hear it from me.”';
 }
 const article=name=>(/^[aeiou]/i.test(name)?'an ':'a ')+name;
+// An unfinished "what am I..." or "what are you..." is usually a
+// question about an activity, a relationship or a choice. Only a direct
+// question about identity may change someone's knowledge.
+function identityWords(text){
+ return text.trim().replace(/^[“"]([^”"]+)[”"]$/,'$1')
+   .replace(/“[^”]*”|"[^"]*"|\*[^*]*\*/g,' ').replace(/\s+/g,' ').trim();
+}
+export function asksPlayerNature(text){
+ const line=identityWords(text);
+ return /\b(?:what (?:exactly |really |on earth )?am i|tell me what i am)(?:,? (?:really|exactly|truly))?(?=\s*(?:$|[.!?…]))/.test(line)||
+   /\b(?:what (?:species|race|kind of creature) am i|my true (?:form|nature)|truth about (?:me|my origins))\b/.test(line);
+}
+function asksTheirNature(text){
+ return /\bwhat (?:exactly |really |on earth )?are you(?:,? (?:really|exactly|truly))?(?=\s*(?:$|[.!?…]))/.test(text)||
+   /\b(?:your true (?:form|identity|nature)|your real identity|what (?:species|race|kind of creature) are you)\b/.test(text)||
+   /\bare you (?:really )?(?:a |an )?(?:dragon|kitsune|human|vampire|werewolf|demon|spirit)(?=\s*(?:$|[.!?…,]|or\b|after all\b))/.test(text);
+}
 export function heritageReply(s,id,text){
+ text=identityWords(text);
  const c=cast[id],p=s.people[id],pc=s.config.player,r=knownRoots(s,id);
- if(!selfAware(s)&&p.knowsForm&&/\b(?:what am i|my true (?:form|nature)|truth about me|tell me what i am|what species am i)\b/.test(text))return revealToPlayer(s,id);
+ if(!selfAware(s)&&p.knowsForm&&asksPlayerNature(text))return revealToPlayer(s,id);
  if(!selfAware(s)&&c.guardian&&pc.roots&&/\b(?:my parents|adopted|where did i come from|my childhood|my birth|how did you find me)\b/.test(text)){
    const first=pc.roots.memory||'The day you came home';
    return '“'+first+'. That’s the part I remember most.'+(p.knowsForm?' There’s something else I could tell you, if you want to know what you are.':pc.roots.truth==='They suspected something'?' Something always felt unusual, but I never found out why.':' I don’t know what came before that.')+'”';
@@ -25,7 +43,7 @@ export function heritageReply(s,id,text){
    const story=[r.guardians&&'Who raised me? '+r.guardians,r.memory&&'My earliest memory? '+r.memory,r.token&&r.token!=='No keepsake'&&'I still remember something else. '+r.token].filter(Boolean).join('. ');
    if(story)return '“'+story+'.'+(!selfAware(s,id)?' I wish I could tell you more.':'')+'”';
  }
- if(!c.hidden||!/(?:what (?:really )?are you|your true (?:form|identity|nature)|your real identity|what species are you|are you (?:really )?(?:a |an )?(?:dragon|kitsune|human|vampire|werewolf|demon|spirit)\b)/.test(text))return;
+ if(!c.hidden||!asksTheirNature(text))return;
  if(!selfAware(s,id))return belief(s,id)==='suspects'?'“I thought I knew. Something happened that I can’t explain.”':'“I’m '+article(c.form||'human')+'. Why do you ask?”';
  if(!visibleToPlayer(s,id))return '“I’d rather keep that between us. Can we talk in private?”';
  return '“I’m '+article(natureName(c))+'. You can ask me about it.”';

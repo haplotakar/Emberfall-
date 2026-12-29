@@ -44,7 +44,23 @@ async function scenario(native){
    assert.doesNotMatch(JSON.stringify(await active()),/test-credential/);
    assert.doesNotMatch(await p.evaluate(()=>JSON.stringify([localStorage,sessionStorage])),/test-credential/);
  };
- await home();await click('settings');await click('ai');await click('chooseCydonia');
+ await home();await click('settings');await click('ai');
+ const starting=await p.evaluate(()=>localStorage.getItem('openrouter.model'));
+ for(const [i,key] of ['aion-labs/aion-3.5-mini','thedrummer/skyfall-36b-v2','deepseek/deepseek-v4.1-flash'].entries()){
+   await click('chatPreset:'+i);
+   assert.equal(await input('model').inputValue(),key);
+   assert.equal(await p.locator('[data-chat="'+i+'"]').getAttribute('aria-pressed'),'true');
+   assert.equal(await p.evaluate(()=>localStorage.getItem('openrouter.model')),starting);
+ }
+ if(native){
+   await click('chatPreset:0');
+   await p.locator('[data-chat="0"]').scrollIntoViewIfNeeded();
+   await shot(p,'ChatModels');
+   await p.setViewportSize({width:320,height:660});
+   assert.ok(await p.evaluate(()=>document.querySelector('.modelchoices').scrollWidth<=document.querySelector('.modelchoices').clientWidth+1));
+   await p.setViewportSize({width:412,height:900});
+ }
+ await click('chooseCydonia');
  assert.equal(await input('rememberKey').isChecked(),native);
  if(!native)await input('rememberKey').check();
  await input('key').fill('test-credential-openrouter');await click('cloud');await p.locator('#panel').waitFor({state:'hidden'});

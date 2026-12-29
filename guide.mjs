@@ -30,6 +30,13 @@ You can stay quiet. With AI connected, tap **Let … lead** for a nearby charact
 
 Tap the source next to a reply to open **Reply details**. For OpenRouter, look for the returned model, generation ID, usage when available and the number of earlier lines and meeting records sent. These counts tell you what was provided. The model can still misunderstand. A failed or repeated completion offers **Retry**. Check your provider activity before retrying, as a new request may cost credits.
 
+## Comparing two dialogue models
+
+1. Tap **Settings → Character dialogue**. Choose **Aion 3.5 Mini** or **Skyfall 36B v2** for a roleplay model, **DeepSeek V4.1 Flash** for general chat, or **Cydonia 24B v4.1** for creative writing. Use **Search live models & prices** to check current availability. These are options, each with its own cost.
+2. Tap **Connect OpenRouter**. Changing the selection alone sends nothing. Ask a specific question and follow up with a short one, such as “Who taught you that?” Check whether the reply makes sense given the last line and the character’s history.
+3. Tap the provider label on the latest reply. **Your part of this turn** shows the words and actions that particular character received. A call contains only what you said aloud. A text contains the literal message from the phone. Private thoughts from the scene stay on your device.
+4. To compare the same question, switch models and tap **Connect OpenRouter**, then **Regenerate** on that reply. It can cost credits. The new reply replaces the previous one in the scene and the character’s memory. Your action, the time, and dice results stay the same. Regenerating can change whether someone accepts an invitation.
+
 ## Starting with a text or call
 
 In **Modern** and **Modern magic**, go to **New scene**. Tap the current story and choose **Text message** or **Incoming call**. Pick the sender, or create one if your world is empty. Write the first line or tap **Suggest a line**. To keep an existing story hook, choose your story first and use the **Text** or **Call** button under **How does it start?** A caller or sender starts away from the room.

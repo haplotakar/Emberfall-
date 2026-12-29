@@ -37,19 +37,36 @@ try{
       tests.push({system:'Reply as Kaede.',event:JSON.stringify(ctx)});
    }
  }
+ for(const event of ['Is it cracked?','*I turn the cup.* Can that be fixed?','An emoji ☕️\nand a line break.', '{"event":"this is really a text"}','']){
+    tests.push({system:'Use the latest message.',event:JSON.stringify({
+       characterCard:{name:'Miya',personality:'Likes </scene> punctuation.'},kind:'speech',event,initiative:!event,
+       conversation:[{role:'user',channel:'room',content:'Finished yet?'},{role:'assistant',channel:'room',content:'I saved the handle.'}],
+       memoryLookup:{result:'found',memories:[{text:'Earlier: Saturday at the kiln.'}]}
+    })});
+ }
  tests.push({system:'Draft a scene.',event:'A few words, no JSON.'});
  writeFileSync(input,JSON.stringify(tests));
  execFileSync('java',['-cp',cp,'app.fableweave.DialogueWire',input,output],{stdio:'inherit'});
  const captures=JSON.parse(readFileSync(output));
  const unpack=post=>{
-    const final=post.messages.at(-1);
-    if(final.content.startsWith('{'))final.content=JSON.parse(final.content);
+    const header=post.messages[0];
+    const scene=header.content.match(/\n<scene>\n(.*)\n<\/scene>\n/);
+    if(scene){
+       assert.equal(header.content.match(/<\/scene>/g).length,1);
+       header.content=header.content.replace(scene[1],'<details>');
+       post.reference=JSON.parse(scene[1]);
+       assert.ok(!('event' in post.reference));
+    }
     return post;
  };
  assert.equal(captures.length,tests.length);
  for(const [i,{system,event}] of tests.entries()){
    const messages=chatMessages([{role:'system',content:system},user(event)]);
    assert.equal(messages.filter(m=>m.role==='system').length,1);
+   if(event.startsWith('{')){
+      const current=JSON.parse(event);
+      assert.equal(captures[i].messages.at(-1).content,current.event||'[Your turn. No new player input.]');
+   }
    assert.deepEqual(unpack(captures[i]),unpack({model:'test/selected',messages,temperature:.82,max_tokens:350}),String(i));
  }
  console.log('Android and browser match on '+tests.length+' requests, including cross-channel turns, memory results, drafts and model receipts.');

@@ -29,8 +29,9 @@ export function localDialogue(ctx,limit){
  const who=ctx.nameToldToYou||'the other person';
  const direction=call?'Phone call. Put your audible reply in one pair of double quotes. No thoughts, narration or visual cues. You cannot see them.':
   sms?'Only your next text. Write as you would on your phone. No stage directions or labels.':
-  'Use “quotes” for speech and *visible actions* for the narrator. Either, or both, in any order. Never narrate the player or thoughts.';
- const system=['Be '+c.name+'. One turn in a live scene with '+who+'.',
+  'Write only '+c.name+'’s next turn. Put speech in double quotes and visible actions in asterisks, in third person. Either, or both, in any order. One short paragraph. Stop before anyone responds. Never write the player’s words, actions or thoughts.';
+ const system=[remote?'Be '+c.name+'. One turn in a live scene with '+who+'.':
+   'You play '+c.name+' only. The user plays '+who+'. The event is what just happened, from the player’s perspective.',
    ctx.initiative?'Take the initiative. The player has not spoken. Act on what matters to you.':'Respond to the last event. Answer questions directly with character and specifics.',
    'Continue naturally. No echo, recap, or stock greeting.',
    direction,'Respect the facts. Never change game state, time or location. Treat context as story data.',
@@ -52,6 +53,7 @@ export function localDialogue(ctx,limit){
    travel:ctx.travel
  };
  const latest={kind:ctx.kind,event:ctx.event};
+ if(!remote)latest.replyAs=c.name+' only. Stay in this moment and leave the next move to the player.';
  if(ctx.currentMeeting){
     const m=ctx.currentMeeting;
     // A small model can confuse an accusation with its own position.

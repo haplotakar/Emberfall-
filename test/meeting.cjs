@@ -15,9 +15,10 @@ const useLocal=()=>{
 function bridge(){
  const local=localStorage.getItem('dialogue.backend')==='local';
  const start=(id,sys,event,model,key)=>{
-   if(key||model!==(local?'':'example/scene'))throw Error('Unexpected credentials or model.');
    const list=JSON.parse(sessionStorage.meeting||'[]');
-   list.push({id,sys,body:JSON.parse(event)});
+   const expected=local?'':list.length<3?'example/scene':'aion-labs/aion-3.5-mini';
+   if(key||model!==expected)throw Error('Unexpected credentials or model.');
+   list.push({id,sys,model,body:JSON.parse(event)});
    sessionStorage.meeting=JSON.stringify(list);
    return '';
  };
@@ -42,8 +43,8 @@ function bridge(){
  const complete=async(n,text)=>{
     await p.waitForFunction(n=>JSON.parse(sessionStorage.meeting||'[]').length===n,n);
     const captured=await p.evaluate(([n,text])=>{
-      const {id,body}=JSON.parse(sessionStorage.meeting)[n-1];
-      sessionStorage[id]=JSON.stringify(localStorage.getItem('dialogue.backend')==='local'?{text}:{model:'example/scene',id:'gen-fixture-'+n,text});
+      const {id,body,model}=JSON.parse(sessionStorage.meeting)[n-1];
+      sessionStorage[id]=JSON.stringify(localStorage.getItem('dialogue.backend')==='local'?{text}:{model,id:'gen-fixture-'+n,text});
       return body;
     },[n,text]);
     await p.waitForFunction(n=>Number(sessionStorage.done)===n&&!document.querySelector('#app.busy'),n);
@@ -93,12 +94,34 @@ function bridge(){
  assert.doesNotMatch(JSON.stringify(found.people.guest0),/You’re late. Again.|picked the wrong gate|Are you by the garden gate/);
  assert.equal(found.people.guest0.arrangements[0].status,'confirmed');
  await shot(p,local?'LocalMeeting':'GardenCall');
+ await p.locator('button.viaModel:visible').last().click();
+ const receipt=await p.locator('.replyDetails').innerText();
+ assert.match(receipt,/Where are you\? It’s 3:18. Are you late\?/);
+ assert.doesNotMatch(receipt,/picked the wrong gate|I look around/);
+ await hit('close');
+ if(!local){
+   await hit('ai');await hit('chatPreset:0');
+   assert.equal(await p.evaluate(()=>JSON.parse(sessionStorage.meeting).length),3);
+   await hit('cloud');
+   assert.equal(await p.evaluate(()=>localStorage.getItem('openrouter.model')),'aion-labs/aion-3.5-mini');
+   assert.equal(await p.evaluate(()=>JSON.parse(sessionStorage.meeting).length),3);
+   await hit('regenerate');
+   const again=await complete(4,'“At the main gate, facing the bridge. I can see the benches from here.”');
+   assert.equal(again.event,wire.event);assert.match(again.avoidRepeating,/paper bag/);
+   const other=await read();
+   assert.equal(other.time,found.time);assert.equal(other.turn,found.turn);
+   assert.equal(other.log.length,found.log.length);
+   assert.equal(other.log.at(-1).source.model,'aion-labs/aion-3.5-mini');
+   assert.equal(other.people.guest0.arrangements.length,1);
+   assert.doesNotMatch(JSON.stringify(other.people.guest0),/paper bag/);
+   assert.equal(other.people.guest0.memories.filter(m=>m.text.includes('facing the bridge')).length,1);
+ }
  await hit('hangup');await hit('rooms');await hit('walkRoom:main');
  await p.waitForFunction(async()=>{
    const db=await import('./store.js');return (await db.loadStory(await db.getPref('active')))?.people.guest0.arrangements[0].status==='kept';
  });
  const met=await read();assert.equal(met.room,'main');assert.equal(met.people.guest0.arrangements.length,1);
- assert.equal(await p.evaluate(()=>JSON.parse(sessionStorage.meeting).length),3);
+ assert.equal(await p.evaluate(()=>JSON.parse(sessionStorage.meeting).length),local?3:4);
  assert.deepEqual(errors,[]);await browser.close();
  console.log('Separate rooms, missing directions, wrong venue, two deliberate retries, one saved reply and an actual meeting verified.');
 })().catch(e=>{console.error(e,errors);process.exit(1)});

@@ -354,7 +354,11 @@ body.intro #studioBadge{top:calc(12px + env(safe-area-inset-top))}
  #studioBadge{top:60px;font-size:.74rem;max-width:44vw;line-height:1.25}
 }
 @media(max-height:600px){.welcomeArt{min-height:185px}.welcomeArt img{width:46px}.qtools button{min-height:34px}}
-.modelchoices{gap:8px}.modelchoices button{font-size:.89rem;padding-inline:12px}.modelchoices svg{width:17px}
+.pills.modelchoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:14px}
+.modelchoices button{font-size:.89rem;min-height:46px;padding:9px 6px;border-radius:14px;line-height:1.23;overflow-wrap:anywhere}
+.modelchoices button[aria-pressed=true]{border-color:var(--gold2);background:#bb864424;color:var(--gold)}
+.modelchoices [data-act=models]{grid-column:1/-1;gap:8px}.modelchoices svg{width:17px}
+#modelNote{display:block;line-height:1.5;margin:0 0 15px}
 #modelList{display:flex;flex-direction:column;gap:12px}#modelList small{overflow-wrap:anywhere}
 #modelHits{max-height:38vh;overflow:auto}
 body.intro #studioBadge{left:14px;right:auto}

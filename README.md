@@ -10,7 +10,11 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
-## Dialogue and character editing in 0.3.9
+## Dialogue and character editing in 0.3.10
+
+For a cloud character turn the last user message contains what the character actually heard or saw. A single reference block keeps the character card, context and relevant memories separate from the live conversation. The Android foreground worker and browser use the same format, including after a memory lookup. The in-person parser checks for a change of speaker before adding dialogue to the scene or anyone’s memory.
+
+Choose **Aion 3.5 Mini**, **Skyfall 36B v2**, **DeepSeek V4.1 Flash**, **Cydonia 24B v4.1** or search for a different model. Choosing a preset fills the field. Only **Connect OpenRouter** changes the active selection. For a comparison, connect the other model and regenerate a single response. This may cost credits. It replaces the last version without replaying the turn or charging the character mana a second time.
 
 Open **Journal → Characters** and choose **Edit** for anyone in the timeline. **Voice & mannerisms** can give a person different habits when talking face to face, texting and calling. Enter an interest, a motive and a sample line. The model receives relevant details from this speaker’s card, their own memories and calendar, and their knowledge of the scene. A single turn may contain dialogue, visible action or both in any order.
 
@@ -121,7 +125,7 @@ To exercise browser storage compatibility, pass the extracted asset directories 
 
 With extracted older builds, `node test/upgrade.cjs DIR_02 DIR_03 DIR_031 DIR_035` also verifies saved scenes, wardrobe entries, wallet continuity and a synthetic credential at the Android origin.
 
-Append the 0.3.8 assets as a fifth directory to test loading an old invitation twice. The test checks the previous text history, clock, agreed time and actual location.
+Append the 0.3.8 assets as a fifth directory to test loading an old invitation twice. The test checks the previous text history, clock, agreed time and actual location. The optional sixth directory takes 0.3.9 assets to check the current character voice, generation receipt, private thought filtering and continuity of the next question.
 
 To inspect model behavior without a network, run `node test/local-dialogue.mjs OUT` with an empty output directory. It writes synthetic call, text and in-room prompts for two character profiles. The host target in `android/CMakeLists.txt` accepts a locally supplied GGUF followed by the generated prompt files. The optional host target `contact-format-test` takes a GGUF path and checks valid and invalid local dialogue formats using its vocabulary only. `test/meeting.cjs` exercises two rejected replies followed by the player’s explicit retry, then verifies that moving to the right room completes the appointment. Set `LOCAL_MEETING_REPLY` to the path of a host call sample to replay that final reply with the local bridge. Save an individual host response under the prompt name with a `.answer` suffix and rerun the command to verify how the app would render it. The Android and browser transport comparison in `test/dialogue-wire.mjs` uses a host JSON implementation and a fake HTTPS connection. No API credentials are required.
 

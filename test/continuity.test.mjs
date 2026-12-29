@@ -27,6 +27,7 @@ const sms=(s,text,model=false,id=k)=>play(s,{sms:{id,text}},Math.random,model);
 const speak=(s,text,model=false,target=null)=>play(s,{text,target},Math.random,model);
 const act=(s,text)=>play(s,{text,mode:'do'}).s;
 const body=r=>JSON.parse(r.prompt[1].content);
+const sentScene=messages=>JSON.parse(messages[0].content.split('\n<scene>\n')[1].split('\n</scene>')[0]);
 const invitation='Would you meet me at the garden at 3?';
 const until=(s,t,visible=true)=>advance(s,t-s.time,visible);
 const plan=s=>npc(s).arrangements?.[0];
@@ -233,8 +234,8 @@ test('Chat roles carry the actual last answer with no draft or thoughts. Provide
    const second=await run('Who taught you?');assert.equal(requests.length,2);
    assert.deepEqual(requests[1].messages.map(x=>x.role),['system','user','assistant','user']);
    assert.match(requests[1].messages[2].content,/pottery studio/);
-   const payload=JSON.parse(requests[1].messages.at(-1).content);
-   assert.equal(payload.characterCard.style,'Wry');assert.equal(payload.characterCard.archetype,'Tsundere');assert.equal(payload.event,'Who taught you?');
+   const payload=sentScene(requests[1].messages);
+   assert.equal(payload.characterCard.style,'Wry');assert.equal(payload.characterCard.archetype,'Tsundere');assert.equal(requests[1].messages.at(-1).content,'Who taught you?');assert.ok(!('event' in payload));
    assert.doesNotMatch(JSON.stringify(requests[1]),/suggestedReply|caraway122|I lose track myself|fake-unit-string/);
    assert.match(second.row.text,/sister/);
    assert.equal(second.row.source.lines,body(second).conversation.length);assert.ok(second.row.source.lines>=2);assert.equal(second.row.source.agreements,0);
@@ -253,7 +254,7 @@ test('Private channels retain context about their own past, without showing text
  assert.deepEqual(messages.map(x=>x.role),['system','user','assistant','user']);
  assert.doesNotMatch(messages[1].content,/notebook|listen for the wind/);
  assert.doesNotMatch(JSON.stringify(messages),/listen for the wind/);
- assert.ok(JSON.parse(messages.at(-1).content).relatedHistory.some(m=>m.channel==='text'&&m.content.includes('violet notebook')));
+ assert.ok(sentScene(messages).relatedHistory.some(m=>m.channel==='text'&&m.content.includes('violet notebook')));
  assert.throws(()=>checkReply('“Where are you?”',{event:'Where are you?'}),/echoed/);
  assert.doesNotThrow(()=>checkReply('Yes.',{event:'Can we go?'}));
 });
@@ -619,4 +620,59 @@ test('A meeting does not teach the other person a name the player has never give
  dial(s,k,true);
  const c=body(speak(s,'Can you see me yet?',true).requests[0]);
  assert.doesNotMatch(JSON.stringify(c),/NeverGivenName/);
+});
+
+test('Only the current spoken words are in the live user message after a long, unrelated exchange',()=>{
+ let s=scene({guests:[k]});
+ for(let i=0;i<24;i++){
+    s=scripted(speak(s,'Have you glazed cup '+i+' yet?',true,k),'“That one is cooling on shelf '+i+'.”');
+ }
+ const words='What made you change your mind about Saturday?';
+ const current=speak(s,words+' (keep my guess private)',true,k);
+ const messages=chatMessages(current.requests[0].prompt);
+ assert.deepEqual(messages.at(-1),{role:'user',content:words});
+ assert.equal(messages.at(-2).role,'assistant');assert.match(messages.at(-2).content,/shelf 23/);
+ assert.equal(messages.filter(x=>x.role==='system').length,1);
+ assert.doesNotMatch(JSON.stringify(messages.slice(0,-1)),/change your mind about Saturday/);
+ assert.doesNotMatch(JSON.stringify(messages),/keep my guess private/);
+ assert.equal(sentScene(messages).characterCard.name,'Kaede Ito');
+ const lead=play(s,{lead:{id:k}},Math.random,true);
+ const initiative=chatMessages(lead.requests[0].prompt);
+ assert.equal(initiative.at(-1).content,'[Your turn. No new player input.]');
+ assert.equal(sentScene(initiative).initiative,true);
+});
+
+test('Lost speaker boundaries never turn an invented player response into a character memory',async()=>{
+ const s=scene({guests:[k,b]});
+ const drift='*Ren looks over the cup.* “I like it.”\n\n*She passes it back to me.* “Definitely keep it.”\n\n*I take the cup.* “You are right. I will keep it.”\n*Ren’s eyes light up at';
+ assert.throws(()=>perform(drift,s,k),/another person/);
+ const safe='*Kaede offers the cup.* “Keep it.”';
+ const expected=['Kaede offers the cup.','Keep it.'];
+ for(const footer of [
+    '*Ren takes it.* “I will.”','*You accept.* “All right.”','*I take it.* “I will.”','Ren Hayashi: Here you go.',
+    '*Ren’s eyes light up at','“I decide to take the'
+ ]){
+   assert.deepEqual(perform(safe+' '+footer,s,k).beats.map(x=>x.text),expected,footer);
+ }
+ assert.deepEqual(perform('*I turn the handle.* “Look.” *I lift it.*',s,k).beats.map(x=>x.kind),['action','speech','action']);
+ assert.equal(perform('“Ren, are you free at 3:18?” *She waves at Ren.*',s,k).beats.length,2);
+ assert.equal(perform('“Keep it.”\n\n*She tucks the spare handle away.*\n\n“I know a repair shop.”',s,k).beats.length,3);
+ const old=global.EmberNative;
+ try{
+    global.EmberNative={startReply:()=>'',readReply:()=>JSON.stringify({text:drift})};
+    const result=speak(s,'Would you keep this cup or start over?',true,k);
+    const r=result.requests[0];r.backend='local';
+    await assert.rejects(()=>respond({type:'local'},result.s,r,new AbortController().signal,'drift'),/another person/);
+    assert.equal(r.row.text,'');
+    assert.doesNotMatch(JSON.stringify(result.s.people),/I will keep it|eyes light up|passes it back/);
+ }finally{global.EmberNative=old;}
+});
+
+test('Follow-ups never force a news report or a species answer in a conversation',()=>{
+ const s=scene({guests:[k,b]});
+ for(const line of ['What did you tell me about the cup?', 'Who am I meeting at the garden?', 'What am I to you?', 'What am I supposed to do now?', 'What did you tell Jin about me?', 'What do I look like in this coat?', 'Who were we talking about?']){
+   const r=speak(s,line,true,k).requests[0];
+   assert.equal(body(r).outcome,undefined,line);
+   assert.equal(chatMessages(r.prompt).at(-1).content,line);
+ }
 });

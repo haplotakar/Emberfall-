@@ -1,12 +1,12 @@
 import {notePlace} from './journey.js';
-import {openers,toneLine} from './scenes.js';
-import {localOpening} from './geography.js';
+import {phoneOpening,refreshText,phoneLine} from './phone.js';
+import {openingNarration} from './scenes.js';
 import {cardPortrait,kreaPayload,directionText,defaultStyle} from './portrait-card.js';
 import {pictureLook} from './appearance.js';
 import {presets} from './settings.js';
 import {cast} from './world.js';
 import {askMemory,finishMemory,recallRequest,isLookupOutput,noRecall,localIndex,memoryContext,searchBank} from './recall.js';
-import {keepImportant} from './memory.js';
+import {keepImportant,speakerMemory} from './memory.js';
 import {eligible} from './romance.js';
 
 export const native=()=>globalThis.EmberNative;
@@ -146,25 +146,27 @@ export async function respond(session,s,r,signal,key,resuming=false){
 export function replaceLine(s,r,text){
   const row=r.row||s.log[r.index];
   if(!row||row.who!==r.id)return;
-  const before=cast[r.id].name+': '+row.text.slice(0,620);
+  const before=speakerMemory(cast[r.id].name,row);
+  if(row.channel)text=phoneLine(text,row.channel);
   row.text=text;row.literal=true;
-  notePlace(s,row,!r.enRoute);
+  if(row.channel==='text')refreshText(s,row);
+  notePlace(s,row,!r.enRoute&&!row.channel&&!row.shownKey);
   for(const id of r.witnesses){
     const p=s.people[id];
     const rec=p.memories.slice().reverse().find(item=>item.text===before&&item.time===row.time);
     for(const pin of p.pins||[])if(pin.time===row.time&&pin.text===before){
-      pin.text=cast[r.id].name+': '+text.slice(0,620);pin.literal=true;
+      pin.text=speakerMemory(cast[r.id].name,row);pin.literal=true;
     }
-    if(rec){p.important=p.important.filter(m=>!(m.text===before&&m.time===rec.time));rec.text=cast[r.id].name+': '+text.slice(0,620);rec.literal=true;}
+    if(rec){p.important=p.important.filter(m=>!(m.text===before&&m.time===rec.time));rec.text=speakerMemory(cast[r.id].name,row);rec.literal=true;}
     if(rec&&(rec.kind==='private'||/promise|swear|secret|confess|forgiv|love you/i.test(text))){
       keepImportant(p,rec,s.config.cast[id]);
     }
   }
 }
 export async function storyDraft(session,cfg,sc){
-  const seed=[sc.kind==='local'?localOpening(cfg,sc):openers[sc.kind][2],sc.premise,sc.kind==='local'?'':toneLine[sc.tone]].filter(Boolean).join(' ');
+  const seed=openingNarration(cfg,sc);
   if(!session)return seed;
-  return (await call(session,[{role:'system',content:'Write an atmospheric opening paragraph for an interactive anime RPG. No headings. Never decide the player’s actions, words, thoughts or feelings. Use only the supplied cast. Under 95 words.'},{role:'user',content:JSON.stringify({seed,lore:cfg.lore,setting:cfg.title,guests:sc.guests.map(id=>cfg.cast[id].name),location:cfg.locations?.[sc.place]||presets[cfg.preset].names[['tavern','market','docks'].indexOf(sc.place)]})}])).trim().slice(0,1200);
+  return (await call(session,[{role:'system',content:'Write an atmospheric opening paragraph for an interactive anime RPG. No headings. Never decide the player’s actions, words, thoughts or feelings. Use only the supplied cast. Under 95 words.'},{role:'user',content:JSON.stringify({seed,lore:cfg.lore,setting:cfg.title,guests:sc.guests.filter(id=>!phoneOpening(cfg,sc)||sc.contactId!==id).map(id=>cfg.cast[id].name),location:cfg.locations?.[sc.place]||presets[cfg.preset].names[['tavern','market','docks'].indexOf(sc.place)]})}])).trim().slice(0,1200);
 }
 export function imagePayload(o){
   const body=/^krea\/krea-2-medium(?:-turbo)?$/.test(o.model)?kreaPayload(o.model,o.prompt,o.framing):{model:o.model,prompt:o.prompt,aspect_ratio:o.framing==='full'?'2:3':'1:1',response_format:'b64_json'};

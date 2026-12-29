@@ -1,6 +1,6 @@
 // Queries are plain words, never commands, URLs or database keys. The caller
 // passes exactly one speaker's records. The model cannot choose a different ID.
-import {remembered} from './memory.js';
+import {remembered,speakerMemory} from './memory.js';
 const skip=new Set('a about after all am an and any are as at be before but by can could did do does dont earlier ever for from had has have he her here him his how i in into is it its just know last like look me more my of on once one or our please recall remember remind said say she so some something tell than that the their them then there these they this those time to told too traveler up us was we were what when where which who why will with would you your'.split(' '));
 const equivalents=[
  'promise promised promises swore sworn vow vowed pledged pledge deal',
@@ -61,9 +61,9 @@ export function localIndex(rows){
 export function memoryContext(s,r,body,allow){
  const p=s.people[r.id];
  const row=r.row||s.log[r.index];
- const own=s.config.cast[r.id].name+': '+(row?.text||'').slice(0,620);
- const input=(body.event||'').slice(0,520);
- const bank=bankFor(p,body,[own,'Traveler acted: '+input,'Traveler said: '+input]);
+ const own=speakerMemory(s.config.cast[r.id].name,row||{text:''});
+ const input=(body.event||'').slice(0,row?.channel==='text'?1800:row?.shownKey?2200:520);
+ const bank=bankFor(p,body,[own,'Shown privately: '+input,'Traveler acted: '+input,'Traveler said: '+input,'Traveler texted: '+input,'Traveler said over the phone: '+input]);
  const found=searchBank(bank,body.event,3);
  if(found.length)body.olderMemories=found;
  const remaining=allow?bank.filter(m=>!found.includes(m)):[];

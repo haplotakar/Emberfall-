@@ -11,6 +11,7 @@
 <link rel="icon" href="./mark.svg">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./phone.css">
 </head>
 <body class="intro">
 <section id="welcome" aria-label="Emberfall"></section>
@@ -22,11 +23,13 @@
 <section id="hero"><div aria-hidden="true" id="routeView"></div><div class="wrap" id="location"></div></section>
 <div class="wrap columns">
 <main>
+<div id="connection" aria-live="polite" hidden></div>
 <div id="story" tabindex="0" aria-label="Story transcript" role="log"></div>
 <div id="deck">
 <div id="suggestions" class="scrollrow"></div>
 <form id="composer">
 <div class="modes" id="modes"></div>
+<div id="attached"></div>
 <div id="target"></div>
 <div class="inputline">
 <textarea aria-label="Your message" id="input" rows="1" placeholder="What do you say?" maxlength="2500"></textarea>

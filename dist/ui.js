@@ -1,6 +1,10 @@
 export const $=q=>document.querySelector(q);
 export const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const glyphs={
+phone:'M7 2H4a2 2 0 0 0-2 2 19 19 0 0 0 18 18 2 2 0 0 0 2-2v-3l-6-3-2 2a15 15 0 0 1-6-6l2-2Z',
+hangup:'M2 13q10-10 20 0v4l-5 1-1-4a13 13 0 0 0-8 0l-1 4-5-1Z',
+mobile:'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM10 5h4m-3 14h2',
+message:'M6 18H5q-3 0-3-3V6q0-3 3-3h14q3 0 3 3v9q0 3-3 3h-8l-5 4ZM7 8h10M7 12h6',
 bookmark:'M6 3h12v18l-6-4-6 4z',
 trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
 home:'M3 11 12 3l9 8v10h-6v-7H9v7H3Z',

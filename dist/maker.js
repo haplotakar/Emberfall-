@@ -5,6 +5,8 @@ import {titleOf} from './discovery.js';
 import {awarenessModes,witnesses} from './identity.js';
 import {openCharacter,useCharacter,writeCharacter} from './card-file.js';
 import {preferredArt,styleControls,bindStyle,styleProblem} from './art-direction.js';
+import {phoneOpening,openingIdea,hasPhone} from './phone.js';
+import {openingPicker} from './phone-ui.js';
 import {portrait,pic} from './screen.js';
 import {setPref,uid} from './store.js';
 import {eyeColors,appearanceQuestions,completeLook,applyLook,clearHeritage} from './appearance.js';
@@ -366,16 +368,58 @@ export function incomingImage(src){
   if($('#panel').open&&['generate','review','portraits','character'].includes(pageId))return receivePic(src).then(portraitResult);
   return false;
 }
+function makeContact(){
+  read(sc);
+  if(sc.contactId==='new')sc.contactId='';
+  if(Object.keys(cfg.cast).length>=64)return err('Your cast is full.');
+  sc.draftContact=nextId(cfg);
+  addPerson();
+}
+function sceneWithContacts(){
+  if(!sc.follow)return buildScene(cfg,sc);
+  const added=Object.keys(cfg.cast).filter(id=>!Object.hasOwn(original.config.cast,id));
+  if(!added.length)return buildScene(cfg,sc,original);
+  // Register a remote contact on the new branch only. No greeting, visit,
+  // elapsed turn or "met here" memory belongs to the previous scene.
+  const base={...structuredClone({...original,config:null}),config:original.config};
+  for(const id of added){
+    if(introduce(base,cfg.cast[id],{source:'contact'})!==id)throw Error('Unable to add this contact.');
+  }
+  return buildScene({...cfg,cast:base.config.cast},sc,base);
+}
+function chooseOpening(mode,fromList=false){
+  if(!fromList)read(sc);
+  if(fromList){
+    if(sc.kind!=='custom'){sc.kind='custom';delete sc.answers;sc.opening='';}
+    sc.contactFirst=true;
+  }
+  if(mode==='none'&&sc.contactFirst){sc.kind='daily';delete sc.contactFirst;}
+  sc.contactMode=mode;
+  const people=Object.keys(cfg.cast);
+  if(mode!=='none'&&people.length===1)sc.contactId=people[0];
+  if(fromList){
+    scenes();
+    document.querySelector('.openingPhone')?.scrollIntoView({block:'start'});
+  }else keep(scenes);
+}
+function missingContact(){
+  return hasPhone(cfg)&&['text','call'].includes(sc.contactMode)&&!phoneOpening(cfg,sc);
+}
 function scenes(){
   pageId='scene';
   const story=sc.kind==='letter',mission=findMission(sc.kind);
-  const list=Object.entries(cfg.cast);
-  main('New scene',stage(1,2)+'<h3>'+esc(cfg.title)+'</h3>'+choice('mk:stories',sc.kind==='local'?cfg.atlas.lead.title:openers[sc.kind][0],sc.kind==='local'?cfg.atlas.lead.message:openers[sc.kind][1],mission?'do':'journal',icon('chev'))+
-    go('askStory','Shape this story','light','feather')+field('title','Scene title',sc.title,'maxlength=58 placeholder="'+esc(openers[sc.kind][0])+'"')+
+  const list=Object.entries(cfg.cast),remote=phoneOpening(cfg,sc);
+  const standalone=sc.contactFirst&&sc.contactMode!=='none';
+  const label=standalone?(sc.contactMode==='text'?'Text message':'Incoming call'):sc.kind==='local'?cfg.atlas.lead.title:openers[sc.kind][0];
+  const intro=standalone?'Start by phone, or choose a story and add a text or call to it.':sc.kind==='local'?cfg.atlas.lead.message:openers[sc.kind][1];
+  const inRoom=list.filter(([id])=>!remote||sc.contactId!==id);
+  main('New scene',stage(1,2)+'<h3>'+esc(cfg.title)+'</h3>'+choice('mk:stories',label,intro,standalone?sc.contactMode==='call'?'phone':'message':mission?'do':'journal',icon('chev'))+
+    go('askStory','Shape this story','light','feather')+field('title','Scene title',sc.title,'maxlength=58 placeholder="'+esc(label)+'"')+
     (story?desc('The mystery begins in the evening with the keeper and guard. Choose another story to set the location, time and guests.'):
     columns(sel('place','Starting location',Object.fromEntries(placeKeys(cfg).map(k=>[k,titleBy(k)])),sc.place),sel('time','Start time',{...(sc.follow?{same:'Continue now'}:{}),'07:00':'Morning','12:00':'Noon','16:00':'Afternoon','19:42':'Evening','22:00':'Night','00:00':'Midnight'},sc.time))+
-    (list.length?'<div><b>Who’s here?</b><small>Guests stay for 90 game minutes, then return to their routines.</small></div><div class="pills castchips">'+list.map(([id,c])=>'<button data-act="mk:guest:'+id+'" class="'+(sc.guests.includes(id)?'active':'')+'">'+portrait(c)+esc(c.name)+'</button>').join('')+'</div>'+
-    toggle('closed','Only invited characters',sc.closed,'Keep others out for the opening 90 minutes.'):noteText('You’ll start alone. '+(cfg.encounters==='off'?'Create characters in Nearby when you’re ready.':'Meet people as you explore or use Nearby to introduce someone.')))+
+    openingPicker(cfg,sc,Object.keys(cfg.cast).length<64)+
+    (inRoom.length?'<div><b>'+(remote?'Who’s physically here?':'Who’s here?')+'</b><small>Guests stay for 90 game minutes, then return to their routines.</small></div><div class="pills castchips">'+inRoom.map(([id,c])=>'<button data-act="mk:guest:'+id+'" class="'+(sc.guests.includes(id)?'active':'')+'">'+portrait(c)+esc(c.name)+'</button>').join('')+'</div>'+
+    toggle('closed','Only invited characters',sc.closed,'Keep others out for the opening 90 minutes.'):remote?desc('Nobody else is invited to join you in person.'):noteText('You’ll start alone. '+(cfg.encounters==='off'?'Create characters in Nearby when you’re ready.':'Meet people as you explore or use Nearby to introduce someone.')))+
     sel('tone','Tone',tones,sc.tone)+
     area('premise','Scene notes',sc.premise,'The storm has cut us off. There’s a rumor about a stranger…',1200)+
     sections('opening','Write or generate an opening',area('opening','Opening narration',sc.opening,'Leave blank to generate from your selections.',1200)+go('draft','Generate opening','secondary','spark')+desc('Uses the built-in storyteller unless you have connected an AI.')))+
@@ -383,12 +427,13 @@ function scenes(){
 }
 function browse(type,filter='',restore=false){
   pageId='browse';selector=type;
-  const entries=type==='story'?[...Object.entries(openers).filter(([k])=>!findMission(k)&&(k!=='local'||cfg.atlas)&&k!=='letter'&&(cfg.magic||k!=='portal')).map(([k,[name,desc]])=>[k,name,desc,k==='letter'?'Mystery':'Everyday scenes']),
+  const calls=hasPhone(cfg)?[['phoneText','Text message','Begin with a private message from a cast member.','Start by phone'],['phoneCall','Incoming call','Answer or decline a call from a cast member.','Start by phone']]:[];
+  const entries=type==='story'?[...calls,...Object.entries(openers).filter(([k])=>!findMission(k)&&(k!=='local'||cfg.atlas)&&k!=='letter'&&(cfg.magic||k!=='portal')).map(([k,[name,desc]])=>[k,name,desc,k==='letter'?'Mystery':'Everyday scenes']),
     ...missions.filter(m=>cfg.magic||m.genre!=='Magic').map(m=>[m.key,m.title,m.hook,m.genre])]:
     type==='types'?Object.entries(dere).map(([k,[d,cue]])=>[k,k,d+'  “'+cue+'”','Character']):Object.values(routes).map(r=>[r.name,r.name,r.desc,r.category]);
-  const value=type==='story'?sc.kind:type==='types'?who().dere:sc.arcs[routeEditor];
+  const value=type==='story'?(sc.contactFirst?(sc.contactMode==='text'?'phoneText':'phoneCall'):sc.kind):type==='types'?who().dere:sc.arcs[routeEditor];
   const groups=[...new Set(entries.map(r=>r[3]))];
-  const list=()=>entries.filter(r=>(genre==='All'||genre===r[3])&&r.join(' ').toLowerCase().includes(filter.toLowerCase())).map(([k,name,d,g])=>choice('mk:choose:'+k,name,d,'',value===k?icon('check'):'',value===k?'selected':'')).join('')||'<p>No matches. Try a different search.</p>';
+  const list=()=>entries.filter(r=>(genre==='All'||genre===r[3])&&r.join(' ').toLowerCase().includes(filter.toLowerCase())).map(([k,name,d,g])=>choice('mk:choose:'+k,name,d,k==='phoneText'?'message':k==='phoneCall'?'phone':'',value===k?icon('check'):'',value===k?'selected':'')).join('')||'<p>No matches. Try a different search.</p>';
   panel(type==='story'?'Story & adventure':type==='types'?'Personality types':'Relationship arcs',
     '<input class="searchbox" placeholder="Search '+entries.length+' choices…" aria-label="Search choices">'+(groups.length>1?'<div class="pills">'+['All',...groups].map(g=>go('filter:'+g,g,g===genre?'active':'')).join('')+'</div>':'')+'<div id="options">'+list()+'</div>','','mk:'+(type==='story'?'sceneBack':type==='types'?'editBack':'romanceBack'),true);
   $('.searchbox').oninput=e=>{filter=e.target.value;$('#options').innerHTML=list();};
@@ -494,10 +539,22 @@ async function executeAction(key,session,forgetKey){
       case 'savePlayer':saveCharacter();if(validChar())await callback(null,cfg);break;
       case 'random':saveCharacter();randomize();character();break;
       case 'edit':editing=v;portraitDraft=null;formArt=false;character();break;
-      case 'castBack':if(pageId==='character')saveCharacter();castPage();break;
+      case 'castBack':
+        if(sc.draftContact){
+          delete cfg.cast[sc.draftContact];delete sc.draftContact;editing='player';scenes();break;
+        }
+        if(pageId==='character')saveCharacter();castPage();break;
+      case 'addContact':makeContact();break;
       case 'add':addPerson();break;
       case 'remove':delete cfg.cast[v];castPage();break;
       case 'doneChar':saveCharacter();if(validChar()){
+        if(sc.draftContact===editing){
+          delete sc.draftContact;
+          sc.contactId=editing;sc.arcs[editing]='Open-ended';
+          if(who().relation!=='family')sc.focus.push(editing);
+          if(!['text','call'].includes(sc.contactMode))sc.contactMode='text';
+          scenes();$('.openingPhone')?.scrollIntoView({block:'start'});break;
+        }
         if(context==='author'){
           const story={...structuredClone({...original,config:null}),config:original.config};
           delete story.lastReply;
@@ -516,13 +573,23 @@ async function executeAction(key,session,forgetKey){
       case 'types':saveCharacter();genre='All';browse('types');break;
       case 'filter':genre=v;browse(selector);break;
       case 'choose':
+        if(selector==='story'&&hasPhone(cfg)&&['phoneText','phoneCall'].includes(v)){
+          chooseOpening(v==='phoneText'?'text':'call',true);break;
+        }
         if(selector==='types'){if(who().dere!==v)delete who().answers;who().dere=v;askPersonality();}
-        if(selector==='story'){if(sc.kind!==v){delete sc.answers;sc.title='';}sc.kind=v;sc.opening='';if(findMission(v)){sc.tone='adventure';sc.place=findMission(v).first;}askStory();}
+        if(selector==='story'){delete sc.contactFirst;if(sc.kind!==v){delete sc.answers;sc.title='';}sc.kind=v;sc.opening='';if(findMission(v)){sc.tone='adventure';sc.place=findMission(v).first;}askStory();}
         if(selector==='arc'){if(sc.arcs[routeEditor]!==v&&sc.arcAnswers)delete sc.arcAnswers[routeEditor];sc.arcs[routeEditor]=v;askArc();}
         break;
       case 'arc':read(sc);routeEditor=v;genre='All';browse('arc');break;
+      case 'contactMode':chooseOpening(v);break;
+      case 'contactIdea':{
+        read(sc);
+        const ideas=[0,1,2,3].map(n=>openingIdea(cfg,sc,n));
+        sc.contactLine=ideas[(ideas.indexOf(sc.contactLine)+1)%ideas.length];
+        $('[data-field=contactLine]').value=sc.contactLine;break;
+      }
       case 'guest':read(sc);sc.guests=sc.guests.includes(v)?sc.guests.filter(i=>i!==v):[...sc.guests,v];keep(scenes);break;
-      case 'romance':read(sc);trimFocus();romance();break;
+      case 'romance':read(sc);if(missingContact())return err('Choose a cast member to start by phone.');trimFocus();romance();break;
       case 'romanceBack':romance();break;
       case 'draft':{
         read(sc);const b=$('[data-act="mk:draft"]');b.disabled=true;b.textContent='Writing…';
@@ -534,10 +601,11 @@ async function executeAction(key,session,forgetKey){
       case 'playDefault':
       case 'play':{
         read(sc);trimFocus();
-        if(sc.kind==='custom'&&!sc.opening&&!sc.premise){scenes();return err('Add scene notes or an opening for a custom story.');}
+        if(missingContact()){scenes();return err('Choose a cast member to start by phone.');}
+        if(sc.kind==='custom'&&!sc.opening&&!sc.premise&&!phoneOpening(cfg,sc)){scenes();return err('Add scene notes or an opening for a custom story.');}
         if(!(cfg.atlas&&sc.newRomance!==false)&&sc.romance!=='off'&&sc.dynamic==='triangle'&&sc.focus.length!==2)return err('Choose two love interests for a triangle.');
         if(!(cfg.atlas&&sc.newRomance!==false)&&sc.romance!=='off'&&['harem','reverse','poly'].includes(sc.dynamic)&&sc.focus.length<2)return err('Choose at least two potential love interests.');
-        const story=buildScene(cfg,sc,sc.follow?original:null);await callback(story);break;
+        const story=sceneWithContacts();await callback(story);break;
       }
       case 'cardFiles':if(pageId==='character')saveCharacter();filesPanel();break;
       case 'importCard':chooseCard();break;
@@ -613,6 +681,10 @@ async function executeAction(key,session,forgetKey){
 document.addEventListener('change',e=>{
   if(!$('#panel').open||!$('#panel [data-act^="mk:"]'))return;
   const el=e.target,key=el.dataset.field;
+  if(pageId==='scene'&&key==='contactId'){
+    if(el.value==='new'){makeContact();return;}
+    read(sc);keep(scenes);return;
+  }
   if(pageId==='names'&&['nameFormat','nameStyle'].includes(key)){
     if(key==='nameStyle')nameStyle=el.value;else nameFormat=el.value;
     namePicker();return;

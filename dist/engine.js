@@ -8,6 +8,7 @@ import {meet,canMeet,seeksContact,sharesHome} from './encounters.js';
 import {formatMoney} from './regions.js';
 import {transfer,walletAmount} from './finance.js';
 import {dialoguePrompt} from "./dialogue.js";
+import {connected,finishContactTurn,sendText,showText,canUsePhone,validText} from './phone.js';
 import {cast,ids,spots,items,begin,clock,day,add,adjust,advance,arrival,clamp,clue,grant,memory,note,observe,parseWait,present,travel} from './world.js';
 import {answer,targetOf,talk,settle} from './dialogue.js';
 
@@ -183,14 +184,36 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
 
 // Apply a complete turn to a copy. A failed or interrupted AI request never has
 // to run the clock, inventory changes, or random checks a second time.
-export function play(prev,{text,mode='say',target=null},random=Math.random){
+export function play(prev,{text='',mode='say',target=null,sms=null,show=null},random=Math.random){
   activate(prev.config);
+  if(sms){
+    if(!canUsePhone(prev)||!validText(prev.config,sms))throw Error('That text can’t be sent right now.');
+    // Resolve the room first, including any roll. Only the actual recipient
+    // gets the text. A roll preview never delivers or charges a second time.
+    const result=play(prev,{text,mode,target},random),next=result.s;
+    const originalTurn=next.turn;
+    next.turn=Math.max(prev.turn+1,originalTurn);
+    sendText(next,sms,result.requests,answer,dialoguePrompt);
+    notePlace(next,result.requests.at(-1).row,false);
+    if(next.time===prev.time&&!next.trip&&!next.invite)advance(next,1);
+    observe(next);
+    return result;
+  }
   const s={...structuredClone({...prev,config:null}),config:prev.config},requests=[];
   if(s.invite)return {s,requests};
+  if(show){
+    if(!showText(s,show.key,show.id,requests,answer,dialoguePrompt))throw Error('Choose an available person nearby.');
+    observe(s);return {s,requests};
+  }
   const parsed=interpret(text.slice(0,2500),mode);
   const {visible,thoughts}=parsed;
   const action=parsed.mode==='do';
   const finish=()=>{observe(s);return {s,requests};};
+  if(connected(s)){
+    finishContactTurn(s,parsed,requests,answer,dialoguePrompt);
+    for(const r of requests)notePlace(s,r.row,false);
+    return finish();
+  }
   if(!visible){
     if(thoughts.length)add(s,'thought',thoughts.join(' '));
     return finish();
@@ -260,7 +283,7 @@ export function play(prev,{text,mode='say',target=null},random=Math.random){
 }
 
 export function suggestions(s){
-  if(s.trip||s.invite)return [];
+  if(s.trip||s.invite||connected(s))return [];
   const here=present(s),q=s.quest,tips=[];
   const tip=(label,text,icon='chat',mode='do',target=null)=>tips.push({label,text,icon,mode,target});
   const taker=here.find(id=>['elara','darius'].includes(id));
@@ -311,7 +334,7 @@ export function stageTurn(s,turn,random=Math.random){
     return play(s,turn,spec=>{if(spec)throw new CheckRequired(spec);return random();});
   }catch(signal){
     if(!(signal instanceof CheckRequired))throw signal;
-    const pendingCheck={...signal.spec,turn:{text:turn.text,mode:turn.mode||'say',target:turn.target||null}};
+    const pendingCheck={...signal.spec,turn:{text:turn.text,mode:turn.mode||'say',target:turn.target||null,...(turn.sms?{sms:{...turn.sms}}:{})}};
     return {s:{...s,pendingCheck},requests:[],waiting:true};
   }
 }

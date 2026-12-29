@@ -1,4 +1,6 @@
 import {$,esc,btn,ib,choice,icon,panel,close,toast,area,sel,field,toggle,readFields,pickFile,arr} from './ui.js';
+import {connected,hasPhone,canUsePhone,canShow,phoneContact,dial,answerCall,endCall,readThread} from './phone.js';
+import {phoneHome,openMessages,reviewMessage,attached,attach,detach} from './phone-ui.js';
 import {cast,ids,items,spots,add,advance,awayMinutes,activity,clock,day,journey,bond,present,observe,note,arrival} from './world.js';
 import {selfAware,belief,visibleToPlayer,apparentNature,resetBelief} from './identity.js';
 import {investigate} from './heritage.js';
@@ -31,7 +33,18 @@ import {checkpoints,readSave,list,save,getPref,setPref,loadStory,erase,uid,expor
 import {speciesOf,spellCost,knowsNature,mayCast} from './magic.js';
 import {wizard,makeAction,incomingImage} from './maker.js';
 import {respond,replaceLine,native,receivePic,startDownload,illustration,applyPicture} from './provider.js';
-let controller;
+let controller,ending=false,heldScene=null;
+function callTransition(prev,next){
+  const before=connected(prev)?.mode==='call',after=connected(next)?.mode==='call';
+  if(before===after)return;
+  const input=$('#input');
+  if(after)heldScene={id:prev.id,text:input.value,mode,target};
+  const draft=!after&&heldScene?.id===next.id?heldScene:null;
+  input.value=draft?.text||'';input.style.height='';
+  if(input.value)input.dispatchEvent(new Event('input'));
+  target=draft?.target||null;mode=draft?.mode||'say';
+  if(!after)heldScene=null;
+}
 let s=null,mode='say',target=null,busy=false,undo=null,sessionAI=null,stored=true;
 async function commit(prior=null){
   if(!s)return;
@@ -54,10 +67,11 @@ async function goHome(){
   try{
     await commit();
     if(!stored)return;
-    s=null;target=null;undo=null;mode='say';lastHidden=null;shared=null;
+    if(hasPhone(s.config))detach(s);
+    s=null;target=null;undo=null;mode='say';lastHidden=null;shared=null;heldScene=null;
     $('#input').value='';$('#input').style.height='';
     close();await welcome();
-    for(const part of ['#story','#location','#side','#target','#suggestions'])$(part).replaceChildren();
+    for(const part of ['#story','#location','#side','#connection','#attached','#target','#suggestions'])$(part).replaceChildren();
   }finally{navigating=false;}
 }
 async function openSave(id){
@@ -113,33 +127,51 @@ async function generate(resuming=false){
   }
   busy=true;controller=new AbortController();
   const key=resuming?s.pending:uid();
-  if(!resuming)r.backend=sessionAI.type;
+  // A mixed scene has independent jobs. Keep both IDs in the same save
+  // before submitting either. Android can finish both after the UI closes.
+  const requests=[r,...(r.follow?[r.follow]:[])];
+  if(!resuming){
+    for(const request of requests)request.backend=sessionAI.type;
+    if(r.follow)r.follow.job=uid();
+  }
+  const keys=[key,...(r.follow?[r.follow.job]:[])];
   s.pending=key;draw();
   const savePoint=resuming||r.started?null:undo;
-  r.started=true;
+  for(const request of requests)request.started=true;
   await commit(savePoint);
-  try{
-    if(resuming&&r.backend==='local'&&sessionAI?.type==='local'&&native()?.readReply(key)==='lost'&&!r.retried){
-      r.retried=true;
+  const run=async(request,i)=>{
+    const id=keys[i];
+    if(resuming&&request.backend==='local'&&sessionAI?.type==='local'&&native()?.readReply(id)==='lost'&&!request.retried){
+      request.retried=true;
       await commit();
-      resuming=false;
+      return respond(sessionAI,s,request,controller.signal,id,false);
     }
-    await respond(sessionAI,s,r,controller.signal,key,resuming);
-  }catch(e){
-    const reason=controller.signal.aborted?'Stopped.':e.message;
+    return respond(sessionAI,s,request,controller.signal,id,resuming);
+  };
+  const results=await Promise.allSettled(requests.map(run));
+  const failed=results.findIndex(item=>item.status==='rejected');
+  delete r.follow;delete s.pending;
+  for(const request of requests)delete request.job;
+  s.lastReply=failed<0?requests.at(-1):requests[failed];
+  if(ending&&connected(s)?.mode==='call'){
+    const before={...s,phone:{...s.phone}};
+    endCall(s);callTransition(before,s);delete s.lastReply;
+  }else if(failed>=0){
+    const reason=controller.signal.aborted?'Stopped.':results[failed].reason?.message||'No reply received.';
     toast(reason+' Previous reply kept.');add(s,'event',reason+' Tap regenerate to try again.');
-  }finally{
-    delete s.pending;
-    await commit();
-    if(stored)native()?.ackReply(key);
-    busy=false;controller=null;draw();
   }
+  ending=false;
+  await commit();
+  if(stored)for(const id of keys)native()?.ackReply(id);
+  busy=false;controller=null;draw();
 }
 async function send(turn){
   if(busy){controller?.abort();return;}
-  if(!turn.text.trim()||s.pendingCheck||s.invite)return;
-  const result=stageTurn(s,turn);
-  $('#input').value='';$('#input').style.height='';
+  if((!turn.text.trim()&&!turn.sms&&!turn.show)||s.pendingCheck||s.invite||connected(s)?.mode==='ring')return;
+  let result;
+  try{result=stageTurn(s,turn);}catch(e){toast(e.message);return;}
+  if(turn.sms)detach(s,true);
+  if(!turn.show){$('#input').value='';$('#input').style.height='';}
   close();
   if(result.waiting){s=result.s;draw();await commit();return;}
   return finishTurn(result);
@@ -156,13 +188,21 @@ async function storyChoice(fn){
 async function finishTurn(result,manual=false){
   close();
   undo=result.before||s;s=result.s;
+  callTransition(undo,s);
   delete s.lastReply;
   const roll=s.log.slice().reverse().find(r=>r.die&&r.rolledOn===s.turn&&r.time>=undo.time&&s.turn!==undo.turn);
   if(roll&&s.config.animateDice!==false)showRoll(roll,!manual);
   if(result.requests.length){
-    const r=result.requests[0];
-    s.lastReply={id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,prompt:r.prompt,base:r.row.text,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet};
-    if(sessionAI&&!r.fixed)return generate();
+    // Save each speaker's own prompt. A mixed turn can have a local reply
+    // and a private text. Each generation receives only its own prompt.
+    const packed=r=>({id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,prompt:r.prompt,base:r.row.text,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
+    const first=result.requests[0],second=result.requests.find(r=>r!==first&&r.channel==='text');
+    const r=second&&(first.fixed||first.id===second.id||!sessionAI)?second:first;
+    s.lastReply=packed(r);
+    if(sessionAI&&!r.fixed){
+      if(second&&r!==second&&!second.fixed)s.lastReply.follow=packed(second);
+      return generate();
+    }
     s.lastReply.started=true;
   }
   draw();await commit(undo);
@@ -197,7 +237,7 @@ function ai(){
     '<small id="modelNote">The v4.1 preset is distinct from v4.3 Absolute Heresy. Search to check availability.</small>'+
     keyControls('openrouter')+
     toggle('memoryCheck','Let the model ask for older memories',sessionAI?.type==='cloud'?!!sessionAI.memoryCheck:localStorage.getItem('dialogue.memoryCheck')!=='0','One extra OpenRouter call may be billed if a character asks to look something up. The initial search on your phone is always free.')+
-    minor('Private thoughts stay on this device. Whispers go only to the target speaker.'),foot('cloud','Connect OpenRouter','spark'),'settings');
+    minor('Scene thoughts stay on this device. Texts and calls use the selected speaker’s context. Speaking and texting together can generate two separately billed replies.'),foot('cloud','Connect OpenRouter','spark'),'settings');
 }
 let publicModels=[];
 function pickRouter(id){
@@ -241,6 +281,7 @@ function natureChoice(id){
 function who(id){
   const c=inCostume(dressed(s,id),garment(s,id)),p=s.people[id],here=present(s).includes(id);
   panel(c.name,'<div class="preview">'+portrait(dressed(s,id),'large')+'<span><h3>'+esc(c.role)+'</h3>'+minor(c.age+' · '+(sexOf(c)||'Adult'))+minor(here?activity(id,s.time,s)[2]:p.lastPlace?'Last seen at '+spots[p.lastPlace].name:'Not here')+'</span></div>'+
+    (canUsePhone(s)?'<div class="pairs">'+btn('sms:'+id,'Text','message','secondary')+btn('dial:'+id,'Call','phone','secondary')+'</div>':'')+
     choice('wardrobe:'+id,'Wardrobe',garment(s,id).name,'bag',arrow)+
     (illustration(c)?choice('art:'+id,'Full illustration','View character artwork.','eye',arrow):'')+
     (s.config.magic?hintLine('Mana   '+p.mana.toLocaleString()+' / '+c.maxMana.toLocaleString()+' MP'):'')+
@@ -330,6 +371,9 @@ function worldDetails(t,c){
 }
 function actions(){
   const handy=[...(s.lastReply?[['regenerate','Regenerate','refresh']]:[]),['checkpoint','Rewind','back'],['player','Character','user'],['nearby','Nearby','group'],['travel','Travel','map'],['wait','Pass time','hourglass'],['dice','Roll dice','dice'],...(s.config.magic?[['magic','Abilities','spark']]:[]),['journal','Journal','journal'],['pack','Inventory','bag'],['selectScene','Select scene','journal'],['worlds','World menu','world'],['home','Exit world','home'],['help','How to play','help'],['settings','Settings','settings']];
+  if(connected(s))return panel('On a call',minor('Only plain speech reaches the caller. Use *actions* or (thoughts) for what happens on your side.')+
+    btn('hangup','Hang up','hangup','endCall')+(undo?btn('undo','Undo last turn','back','light'):'')+btn('settings','Settings','settings','secondary'));
+  if(hasPhone(s.config))handy.unshift(['phone','Phone','mobile']);
   if(atShop(s))handy.unshift(['shopOutfit','Shop for clothes','bag']);
   if(native()?.listPictures)handy.push(['studio','Portrait studio','eye']);
   panel('Actions',hintLine(currentAim(s))+'<div class="pairs">'+handy.map(([k,label,img])=>btn(k,label,img,'secondary')).join('')+'</div>'+(undo?btn('undo','Undo last message','back','light'):''));
@@ -365,6 +409,7 @@ function help(){
   panel('How to play','<h3>Write it in one message</h3>'+hintLine('*I sit down.* (I hope nobody saw me.) Hi, how was your day?')+
    '<p>Plain text is spoken. Use *stars* for actions and (parentheses) for private thoughts. Do and Think work on the whole message. The engine never shows thoughts to characters.</p>'+
    '<h3>Who can hear you?</h3><p>Tap a portrait to address someone. Others nearby can still listen. Choose Whisper to speak privately.</p>'+
+   (hasPhone(s.config)?'<h3>Phone</h3><p>Choose a contact and write a private message. Everything in the phone is sent as typed. Tap Add to turn, then add words, actions or thoughts in the scene and press Send. You can also leave the scene box blank. Tap a notification to read the reply.</p><p>Tap Show below a message, choose someone nearby and confirm. Only that message becomes part of their memory. On a call, only spoken words reach the caller. Tap Hang up to return to the room.</p><p>Use Text or Call when creating a scene to choose who contacts you first. The phone is part of the story and never uses your device contacts.</p>':'')+
    '<h3>Your world</h3><p>Tap the globe for Select scene or Exit world. Every scene keeps its own progress. The book holds your journal. Tap HP and MP to see your character, or the time to wait. The plus menu has abilities, travel and dice.</p>'+
    '<p>Talk and act to advance the clock. Reading and typing cost no game time. A new scene can carry your memories forward or start fresh.</p>'+
    '<h3>Travel with someone</h3><p>Try “Shall we ride to Silverleaf Tower together?” or tap a companion, then Travel together. Confirm the method and destination. Keep talking on the way, or tap Arrive now. A dragon who understands their form can offer a flight. The engine warns you before you reveal a secret.</p>'+
@@ -408,13 +453,44 @@ async function createScene(id,fresh){
     await load(next);
   });
 }
+function checkpointLabel(point){
+  const last=point.log.slice().reverse().find(e=>e.who==='you');
+  if(last?.channel)return (last.channel==='text'?'Text to ':'Call with ')+(point.config.cast[last.peer]?.name||'a contact');
+  return (last?.text||'Opening · '+point.scene.title).slice(0,75);
+}
 async function route(key){
   let [a,k]=key.split(':');
   if(a==='studio')return studioAction(k,key.split(':')[2]);
+  if(a==='hangup'&&busy&&connected(s)?.mode==='call'){ending=true;controller?.abort();return;}
   if(busy&&a!=='close')return toast('Finish or stop the current reply first.');
+  if(s&&connected(s)&&['go','meet','travel','travelWith','road','wait','rest','until','waitFor','to','whisper','roll','work','magic','spell','dice','item','buy','give','dial','healer','confide','nature','reviewBuy','wardrobe','author','change','playerEdit','tip','shopOutfit','closet','places','sites'].includes(a))return toast('Finish your call first.');
   if((s?.trip||s?.invite)&&['go','wait','until','waitFor','rest','work','item','give','buy','meet','author','change','playerEdit','magic','spell','healer','confide','nature','roll','dice','actions','travel','scene','startScene'].includes(a)){close();$('#story').scrollTop=$('#story').scrollHeight;return toast(s.invite?'Choose Yes or No on the invitation.':'Finish this journey first.');}
   if(s?.pendingCheck&&!['home','worlds','selectScene','saves','load','rollCheck','manualRoll','enterRoll','cancelRoll','close','art','who','player','mind','help','nearby','journal','notes','export'].includes(a)){close();return toast('Roll the die or cancel the action first.');}
   switch(a){
+    case 'phone':if(s&&hasPhone(s.config))return phoneHome(s,k);break;
+    case 'sms':{
+      if(!s||!phoneContact(s.config,k))break;
+      const changed=readThread(s,k);
+      if(changed)draw(false);
+      openMessages(s,k,Number(key.split(':')[2]||0));
+      if(changed)await commit();break;
+    }
+    case 'attachText':{
+      if(!attach(s,k,$('#smsInput')?.value||''))return toast('Write a message first.');
+      close();draw(false);break;
+    }
+    case 'detach':detach(s);draw(false);toast('Removed from this turn. Your draft is still on the phone.');break;
+    case 'showText':return reviewMessage(s,+k);
+    case 'chooseViewer':return reviewMessage(s,+k,key.split(':')[2]);
+    case 'revealText':{
+      const id=key.split(':')[2];
+      if(!canShow(s,+k,id))return reviewMessage(s,+k);
+      return send({text:'',show:{key:+k,id}});
+    }
+    case 'dial':return storyChoice(next=>dial(next,k));
+    case 'answerCall':return storyChoice(answerCall);
+    case 'hangup':return storyChoice(next=>endCall(next));
+    case 'decline':return storyChoice(next=>endCall(next,true));
     case 'wardrobe':return openWardrobe(k,false,null,key.split(':')[2]);
     case 'shopOutfit':return openWardrobe('player',true);
     case 'reviewBuy':{
@@ -458,6 +534,7 @@ async function route(key){
     case 'cancelRoll':{
       const q=s.pendingCheck;if(!q)break;
       delete s.pendingCheck;mode=q.turn.mode;target=q.turn.target;
+      if(q.turn.sms)attach(s,q.turn.sms.id,q.turn.sms.text);
       $('#input').value=q.turn.text;close();draw();await commit();break;
     }
     case 'replaceDraft':
@@ -497,7 +574,7 @@ async function route(key){
       },a==='resumeSetup'?await getPref('setupDraft'):null);break;
     case 'mk':await makeAction(key,sessionAI,forgetKey);break;
     case 'close':close();break;
-    case 'mode':mode=k;setMode(mode,target,!!sessionAI);break;
+    case 'mode':mode=k;setMode(mode,target,!!sessionAI,connected(s));break;
     case 'tip':await send(suggestions(s)[+k]);break;
     case 'nearby':nearby();break;
     case 'worlds':return worlds();
@@ -575,7 +652,7 @@ async function route(key){
     case 'pickmodel':native().chooseModel();break;
     case 'removeModel':panel('Remove local model?','<p>This deletes the app’s private copy. Your original file and memories are unaffected.</p>',btn('ai','Cancel','','secondary')+btn('confirmModel','Remove','','danger'));break;
     case 'confirmModel':native().removeModel();if(sessionAI?.type==='local'){selectBackend('builtin');sessionAI=null;}ai();draw(false);break;
-    case 'undo':if(undo){s=undo;activate(s.config);undo=null;target=null;close();draw();await commit();}break;
+    case 'undo':if(undo){target=null;callTransition(s,undo);s=undo;activate(s.config);undo=null;close();draw();await commit();}break;
     case 'load':return openSave(k);
     case 'remove':{
       const rows=await list(),entry=rows.find(e=>e.id===k);if(!entry||entry.id===s?.id)return;
@@ -587,7 +664,10 @@ async function route(key){
     case 'delete':{
       if(k===s?.id)return;
       const entry=await loadStory(k);
-      if(entry?.pending)native()?.abortReply?.(entry.pending);
+      if(entry?.pending){
+        native()?.abortReply?.(entry.pending);
+        if(entry.lastReply?.follow?.job)native()?.abortReply?.(entry.lastReply.follow.job);
+      }
       await erase(k);if(s)await pickScene(s.id);else close();break;
     }
     case 'export':if(native())native().exportSave(JSON.stringify(s));else exportSave(s);close();break;
@@ -599,7 +679,7 @@ async function route(key){
     });break;
     case 'checkpoint':{
       const points=await checkpoints(s.id);
-      panel('Rewind',minor('Opens an earlier turn in a separate saved scene.')+(points.map((r,i)=>choice('recover:'+i,(r.log.slice().reverse().find(e=>e.who==='you')?.text||'Opening · '+r.scene.title).slice(0,75),'Day '+day(r.time)+' · '+clock(r.time)+' · Turn '+r.turn,'journal',arrow)).join('')||'<p>Play a few turns first.</p>'),'','settings');break;
+      panel('Rewind',minor('Opens an earlier turn in a separate saved scene.')+(points.map((r,i)=>choice('recover:'+i,checkpointLabel(r),'Day '+day(r.time)+' · '+clock(r.time)+' · Turn '+r.turn,'journal',arrow)).join('')||'<p>Play a few turns first.</p>'),'','settings');break;
     }
     case 'recover':{
       const copy=(await checkpoints(s.id))[+k];copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
@@ -613,7 +693,7 @@ document.addEventListener('click',e=>{
 });
 $('#panel').addEventListener('cancel',e=>{e.preventDefault();close();});
 $('#panel').addEventListener('click',e=>{if(e.target===$('#panel')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientY<b.top||e.clientY>b.bottom||e.clientX>b.right)close();}});
-$('#composer').onsubmit=e=>{e.preventDefault();send({text:$('#input').value,mode,target});};
+$('#composer').onsubmit=e=>{e.preventDefault();send({text:$('#input').value,mode,target,sms:attached(s)});};
 $('#input').addEventListener('input',e=>{const el=e.target;el.style.height='auto';el.style.height=el.scrollHeight+'px';});
 $('#input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#composer').requestSubmit();}};
 $('#panel').addEventListener('close',()=>{if(!s)welcome();});
@@ -629,7 +709,8 @@ resume().then(openPortraitLink).finally(startStudio);
 function doIt(text,id=null){return send({text,mode:'do',target:id});}
 async function load(copy){
   if(!copy)return;
-  activate(copy.config);s=copy;target=null;undo=null;mode='say';lastHidden=null;$('#input').value='';$('#input').style.height='';
+  if(s&&s.id!==copy.id&&hasPhone(s.config))detach(s);
+  activate(copy.config);s=copy;heldScene=null;target=null;undo=null;mode='say';lastHidden=null;$('#input').value='';$('#input').style.height='';
   if(s.pending&&s.lastReply)return generate(true);
   const n=s.pendingCheck?0:awayMinutes(s);if(n){advance(s,n,false);observe(s);add(s,'event',n+' minutes passed while you were away.');}
   close();draw();await commit();
@@ -639,7 +720,7 @@ window.onModelChange=(ok,info)=>{
   else panel('Local model',minor(info),foot('ai','Back'));
 };
 window.nativeNote=msg=>toast(msg);
-window.tryBack=()=>{const roll=document.querySelector('.diceStage');if(roll){roll.click();return true;}if($('#panel').open){const back=$('#panel .phead button[aria-label=Back]');if(back)back.click();else close();return true;}if(s&&!busy){goHome();return true;}return false;};
+window.tryBack=()=>{const roll=document.querySelector('.diceStage');if(roll){roll.click();return true;}if($('#panel').open){const back=$('#panel .phead button[aria-label=Back]');if(back)back.click();else close();return true;}if(s&&connected(s)){route(connected(s).mode==='ring'?'decline':'hangup');return true;}if(s&&!busy){goHome();return true;}return false;};
 let lastHidden;
 document.addEventListener('visibilitychange',async()=>{
   if(!s){if(!document.hidden&&!$('#panel').open&&!$('.findWorld input')?.value)welcome();return;}

@@ -41,7 +41,9 @@ export function activity(id,t,s){
   const meeting=appointment(s,id,t);
   if(sc&&t>=sc.since&&t<sc.until){
     if(sc.guests.includes(id))return [0,sc.place,'Visiting','Invited to this scene.'];
-    if(sc.closed&&(meeting?meeting.place:plan?plan.loc:usual[1])===sc.place)return [0,null,'Away','Respecting a private meeting.'];
+    const remote=sc.contactId===id&&(sc.contactMode==='text'||sc.contactMode==='call');
+    if((sc.closed||remote)&&(meeting?meeting.place:plan?plan.loc:usual[1])===sc.place)
+      return [0,null,'Away',remote?'Contacted you by phone.':'Respecting a private meeting.'];
   }
   if(meeting)return [0,meeting.place,meeting.task,meeting.reason];
   if(plan)return [0,plan.loc,plan.task,plan.reason];
@@ -57,6 +59,7 @@ export function add(s,who,text,extra={}) {
   s.log.push({who,text,time:s.time,...(outfit?{outfit}:{}),...extra});
   if(s.log.length>450){
     s.log.shift();
+    if(s.lastReply?.follow)s.lastReply.follow.index--;
     if(s.lastReply&&--s.lastReply.index<0)delete s.lastReply;
   }
   return s.log.at(-1);
@@ -187,7 +190,7 @@ export function advance(s,minutes,witness=true){
   if(witness)observe(s);
 }
 export function awayMinutes(s,now=Date.now()){
-  if(s.trip||s.invite)return 0;
+  if(s.trip||s.invite||['ring','call'].includes(s.phone?.active?.mode))return 0;
   let elapsed=Math.max(0,(now-s.savedAt)/60000);
   return s.away==='live'?Math.min(10080,Math.floor(elapsed)):s.away==='slow'?Math.min(10080,Math.floor(elapsed/6)):0;
 }

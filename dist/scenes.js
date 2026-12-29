@@ -5,6 +5,7 @@ import {missions,findMission,objective} from './adventure.js';
 import {localOpening} from './geography.js';
 import {shieldBackground} from './identity.js';
 import {planDay} from './life.js';
+import {phoneOpening,startByPhone,endCall} from './phone.js';
 export const openers={
   local:['Your neighborhood','An opening shaped by where you live and what’s happening around you.',''],
   letter:['The sealed letter','An interactive mystery with a debt due at nine.',''],
@@ -21,6 +22,12 @@ export const openers={
 for(const m of missions)openers[m.key]=[m.title,m.hook,m.hook];
 export const tones={cozy:'Cozy',anime:'Anime comedy',dramatic:'Drama',mysterious:'Suspense',wistful:'Bittersweet',adventure:'Adventure'};
 export const toneLine={cozy:'There’s a comfortable pause.',anime:'Somewhere, at precisely the wrong moment, a stomach growls.',dramatic:'All nearby conversation stops.',mysterious:'A shadow moves at the edge of your vision.',wistful:'For a moment it feels like the last day of summer.',adventure:'In the distance, a signal flare shoots skyward.'};
+export function openingNarration(cfg,sc){
+  if(phoneOpening(cfg,sc)&&sc.contactFirst){
+    return [sc.premise?.trim(),sc.contactMode==='text'?'Your phone lights up with a new message.':'Your phone rings.'].filter(Boolean).join(' ');
+  }
+  return [sc.kind==='local'?localOpening(cfg,sc):openers[sc.kind][2],sc.premise?.trim(),sc.kind==='local'?'':toneLine[sc.tone]].filter(Boolean).join(' ');
+}
 export function sceneDefaults(cfg,follow=false){
   const guests=cfg.atlas?[]:['elara','marcus'].filter(k=>cfg.cast[k]),focus=Object.keys(cfg.cast).filter(id=>cfg.cast[id].relation!=='family');
   const kind=follow?'daily':cfg.atlas?'local':cfg.preset==='isekai'&&cfg.magic?'portal':core.every(k=>cfg.cast[k])?'letter':'daily';
@@ -46,10 +53,18 @@ export function buildScene(cfg,options,prev=null){
   if(sc.kind==='letter'&&!core.every(k=>cfg.cast[k]))sc.kind=cfg.atlas?'local':'daily';
   const letter=sc.kind==='letter'&&!linked;
   sc.guests=sc.guests.filter(k=>cfg.cast[k]);sc.focus=sc.focus.filter(k=>cfg.cast[k]);
+  const remote=phoneOpening(cfg,sc);
+  if(remote)sc.guests=sc.guests.filter(id=>id!==sc.contactId);
+  else {delete sc.contactMode;delete sc.contactId;delete sc.contactLine;delete sc.contactFirst;}
   const config={...cfg,story:letter,romance:sc.romance};
   activate(config);
   const s=linked?{...structuredClone({...prev,config:null}),config}:newStory(config);
   delete s.lastReply;delete s.pending;delete s.invite;delete s.trip;
+  if(s.phone?.active){
+    if(s.phone.active.mode==='call')endCall(s);
+    delete s.phone.active;
+  }
+  if(!sc.title.trim()&&sc.contactFirst)sc.title=(sc.contactMode==='text'?'Text from ':'Call from ')+cfg.cast[sc.contactId].name;
   if(!sc.title.trim())sc.title=sc.kind==='local'&&cfg.atlas?cfg.atlas.lead.title:openers[sc.kind][0];
   if(letter){sc.time='19:42';sc.place='tavern';sc.guests=['elara','marcus'];sc.closed=false;}
   else if(sc.time!=='same'){
@@ -79,12 +94,13 @@ export function buildScene(cfg,options,prev=null){
   if(!letter){
     if(!linked){s.log=[];s.journal=[];}
     else {s.log=[];add(s,'event',sc.title+'   ·   Day '+day(s.time)+'   ·   '+clock(s.time));}
-    const opening=sc.opening.trim()||[sc.kind==='local'?localOpening(cfg,sc):openers[sc.kind][2],sc.premise.trim(),sc.kind==='local'?'':toneLine[sc.tone]].filter(Boolean).join(' ');
+    const opening=sc.opening.trim()||openingNarration(cfg,sc);
     add(s,'narrator',opening||spots[s.place].scene,{literal:true});
     s.last=sc.guests[0]||null;
     for(const id of present(s))memory(s,id,opening.slice(0,480));
     if(!linked&&cfg.preset==='isekai'&&cfg.answers?.arrival)note(s,'A previous life — '+[cfg.answers.hometown,cfg.answers.earth,cfg.answers.arrival,cfg.answers.keepsake,cfg.answers.returning].filter(Boolean).join(' · '));
-    if(s.last){
+    if(remote)startByPhone(s);
+    else if(s.last){
       const c=shieldBackground(s,s.last,cast[s.last]),arc=arcOf(s,s.last);
       const intro=mission?'We should start here. '+objective(s):eligible(s,s.last)&&arc.name!=='Open-ended'?arc.cue:c.sample||({
         portal:'Did you just fall out of thin air? Are you hurt?',festival:'If you could make one wish, what would it be?',rain:'There’s room here. Do you want to share?',rivalry:'Feeling lucky? Best of three?',mystery:'I saw who dropped that. Want me to tell you?',date:'I wasn’t sure you’d come. I’m glad you did.',reunion:'I almost couldn’t believe it was you.'

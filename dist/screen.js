@@ -1,4 +1,6 @@
 import {$,esc,btn,ib,icon} from './ui.js';
+import {queuedNote,phoneButton,notification,callBar,ringingCard} from './phone-ui.js';
+import {connected,hasPhone} from './phone.js';
 import {dressed,garment,atShop} from './wardrobe.js';
 import {tripCard,bindTrip,placeChip,routeView} from './travel-ui.js';
 import {transcriptRendered} from './keyboard.js';
@@ -17,16 +19,18 @@ export function stats(s){
   return '<div class="stats">'+stat('heart','hp','HP',s.hp,10)+(s.config.magic?stat('drop','mp','MP',s.mana,cap):'')+'</div>';
 }
 export const display=(r,s)=>r.literal||['you','thought'].includes(r.who)?r.text:themeText(r.text,r.who,s.config);
-export function message(r,s){
+export function message(r,s,busy=false){
+  if(r.channel==='text')return notification(s,r,busy);
   const who=r.who,person=cast[who],you=who==='you',own=you||who==='thought';
   if(who==='event'||who==='roll')return '<div class="event '+(r.ok===false?'miss':'')+'">'+(who==='roll'?icon('dice',18):'<i></i>')+esc(display(r,s))+'</div>';
   const name=person?.name||(own?who==='thought'?'Private thought':s.name==='Traveler'?'You':s.name:'Narrator');
   const prose=r.segments?r.segments.map(seg=>seg.kind==='think'?'<span class="mind">'+icon('lock',13)+' ('+esc(seg.text)+')</span>':seg.kind==='do'?'<em>'+esc(seg.text)+'</em>':esc(seg.text)).join(' '):esc(display(r,s)).replace(/“([^”]*)”/g,'<q>$1</q>');
   const id=own?'player':r.who,look=r.outfit||'base';
-  const clothing=r.outfit&&(person||own)?'<button type="button" class="wornLabel" data-act="wardrobe:'+esc(id)+':'+esc(look)+'">'+esc(garment(s,id,look).name)+'</button>':'';
+  const clothing=r.channel!=='call'&&r.outfit&&(person||own)?'<button type="button" class="wornLabel" data-act="wardrobe:'+esc(id)+':'+esc(look)+'">'+esc(garment(s,id,look).name)+'</button>':'';
   const buy=r.shopOffer&&atShop(s)?btn('reviewBuy:'+s.log.indexOf(r),'Review purchase','bag','placeChip'):'';
   const avatar=person||own?portrait(dressed(s,id,look)):'<span class="face storyteller">'+icon('feather',24)+'</span>';
-  return '<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+(r.target&&cast[r.target]?'<span>to '+esc(cast[r.target].name)+'</span>':'')+(who==='thought'?icon('lock',14):'')+'<time>'+esc(clock(r.time))+'</time>'+(s.lastReply&&s.log[s.lastReply.index]===r?ib('regenerate','refresh','Regenerate reply','retry'):'')+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+placeChip(s,r)+buy+'</div></article>';
+  const connection=r.channel==='call'?'<span class="callMark">'+icon('phone',14)+' Call</span>':r.unsent?'<span>Only you</span>':'';
+  return '<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+connection+(r.target&&cast[r.target]?'<span>to '+esc(cast[r.target].name)+'</span>':'')+(who==='thought'?icon('lock',14):'')+'<time>'+esc(clock(r.time))+'</time>'+(s.lastReply&&s.log[s.lastReply.index]===r?ib('regenerate','refresh','Regenerate reply','retry'):'')+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+placeChip(s,r)+buy+'</div></article>';
 }
 function askRoll(s){
   const q=s.pendingCheck;if(!q)return '';
@@ -41,24 +45,31 @@ function askRoll(s){
     q.title==='Strength'?'It will take a determined effort. Can you manage it?':'This will take a steady hand.';
   return action+'<article class="message narrator rollRequest"><div><span class="face storyteller">'+icon('feather',24)+'</span></div><div><div class="byline"><b>Narrator</b><time>'+esc(clock(s.time))+'</time></div>'+
     '<p class="prose">'+esc(desc)+'</p><div class="rollcard"><div class="flex">'+icon('dice',25)+'<b>'+esc(q.title)+' +'+q.bonus+'</b><span>Target '+q.dc+'</span></div>'+
+    (t.sms?'<small>'+icon('message',14)+' Text to '+esc(cast[t.sms.id].name)+' will send with your roll.</small>':'')+
     '<small>Roll '+needed+' or higher on a d20 to succeed.</small>'+
     btn('rollCheck','Roll d20','dice','primary')+'<div class="flex">'+btn('manualRoll','Enter my roll','','light')+btn('cancelRoll','Cancel action','','light')+'</div></div></div></article>';
 }
 export function refresh(s,mode,target,busy,ai,scroll=true){
   activate(s.config);
-  const here=present(s),time=s.time%1440;
-  $('#nav').innerHTML=btn('worlds','Worlds','world','toplink')+btn('journal','Journal','journal','toplink')+btn('pack','Inventory','bag','toplink')+ib('settings','settings','Settings','gear');
+  const here=present(s),time=s.time%1440,active=connected(s),ringing=active?.mode==='ring';
+  $('#app').classList.toggle('canPhone',hasPhone(s.config));
+  $('#app').classList.toggle('onCall',active?.mode==='call');
+  $('#app').classList.toggle('ringing',ringing);
+  $('#connection').hidden=active?.mode!=='call';
+  $('#connection').innerHTML=callBar(s);
+  $('#nav').innerHTML=btn('worlds','Worlds','world','toplink')+phoneButton(s)+btn('journal','Journal','journal','toplink')+btn('pack','Inventory','bag','toplink')+ib('settings','settings','Settings','gear');
   $('#routeView').innerHTML=routeView(s);
   $('#hero').style.backgroundImage=s.trip?'none':'url("'+sceneFile(s.config,s.place)+'")';
   $('#location').innerHTML='<div class="hero-title"><button class="eyebrow" data-act="worlds">'+icon('pin',15)+esc(s.config.title)+icon('down',13)+'</button><h1>'+esc(s.trip?'To '+spots[s.trip.to].name:spots[s.place].name)+'</h1><button class="time" data-act="wait">'+icon(time>=1080||time<360?'moon':'sun',18)+' Day '+day(s.time)+'<i></i>'+clock(s.time)+icon('down',14)+'</button></div><div class="hero-actions">'+btn(s.trip?'road:view':'travel',s.trip?'Route':'Travel','map','travel')+'</div>';
   const people=here.map(id=>'<button class="resident" data-act="who:'+id+'">'+portrait(dressed(s,id))+'<span><b>'+esc(cast[id].name)+'</b><small>'+esc(cast[id].role)+'</small></span>'+icon('chev',16)+'</button>').join('')||'<small>It’s quiet here.</small>';
   $('#side').innerHTML='<button class="playerline" data-act="player">'+portrait(dressed(s,'player'))+'<span>'+esc(s.name)+'</span>'+icon('chev',16)+'</button><button class="vitals" data-act="player">'+stats(s)+'</button><div class="near"><h3>Nearby <span class="count">'+here.length+'</span></h3>'+people+'</div><button class="cluster" data-act="nearby" aria-label="Nearby characters">'+(here.map(id=>portrait(dressed(s,id))).join('')||icon('group'))+icon('chev',15)+'</button><div class="worldmenu">'+btn('wait','Pass time','hourglass')+btn('dice','Roll dice','dice')+btn('selectScene','Select scene','journal')+'</div>';
   const story=$('#story'),old=story.scrollTop;
-  story.innerHTML=s.log.map((r,i)=>busy&&s.lastReply?.index===i?'':message(r,s)).join('')+(busy?'<div class="event typing">Writing a reply…</div>':askRoll(s)+tripCard(s));
+  story.innerHTML=ringing?ringingCard(s):s.log.map((r,i)=>busy&&(s.lastReply?.index===i||s.lastReply?.follow?.index===i)?'':message(r,s,busy)).join('')+(busy?'<div class="event typing">Writing a reply…</div>':askRoll(s)+tripCard(s));
   bindTrip(s);
-  $('#app').classList.toggle('awaiting',!!s.pendingCheck||!!s.invite);
+  $('#app').classList.toggle('awaiting',!!s.pendingCheck||!!s.invite||ringing);
+  $('#attached').innerHTML=queuedNote(s,ai);
   $('#suggestions').innerHTML=suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('');
-  setMode(mode,target,ai);
+  setMode(mode,target,ai,active);
   $('#send').innerHTML=icon(busy?'close':'send',21);
   $('#send').setAttribute('aria-label',busy?'Skip AI reply':'Send');
   $('#app').classList.toggle('busy',busy);
@@ -74,9 +85,9 @@ export function refresh(s,mode,target,busy,ai,scroll=true){
     });
   }
 }
-export function setMode(mode,target,ai){
+export function setMode(mode,target,ai,active=null){
   $('#modes').innerHTML=['say','do','think'].map(key=>btn('mode:'+key,key[0].toUpperCase()+key.slice(1),key==='say'?'chat':key,'mode '+(mode===key?'active':''),'aria-pressed="'+(key===mode)+'"')).join('')+'<span class="spacer"></span>'+ib('ai','spark',ai?'AI dialogue on':'Dialogue settings',ai?'on':'')+ib('actions','plus','More actions');
-  $('#input').placeholder=mode==='think'?'Only you can see this thought…':mode==='do'?'What do you do?':target?'Say something to '+cast[target].name+'…':'Say, *act*, or (think)…';
+  $('#input').placeholder=mode==='think'?'Only you can see this thought…':mode==='do'?'What do you do?':active?'Speak to '+cast[active.id].name+'…':target?'Say something to '+cast[target].name+'…':'Say, *act*, or (think)…';
   $('#target').innerHTML=target&&mode!=='think'?'<button data-act="untarget">To '+esc(cast[target].name)+' '+icon('close',15)+'</button>':'';
 }
 export const currentAim=s=>s.mission?objective(s):themeText(hint(s),'',s.config);

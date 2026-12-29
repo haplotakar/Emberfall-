@@ -98,6 +98,11 @@ export function introduce(s,c,{duration=60,announce=true,source='encounter'}={})
  const sc=s.scene;sc.arcs[id]='Open-ended';
  if(!p.noRomance&&sc.newRomance!==false&&sc.focus.length<(sc.dynamic==='single'?1:sc.dynamic==='triangle'?2:64))sc.focus.push(id);
  planDay(s,cast,id);
+ if(source==='contact'){
+   if(c.history)memory(s,id,shieldBackground(s,id,c).history,'important',null);
+   p.met=c.relation!=='stranger';
+   return id;
+ }
  p.visit={place:s.place,since:s.time,until:s.time+duration,task:c.resides?'At home':source==='authored'?'Joining you':'Taking a moment to talk',reason:'Meeting at '+spots[s.place].name+'.'};
  const safe=shieldBackground(s,id,c);
  if(c.history)memory(s,id,safe.history,'important');

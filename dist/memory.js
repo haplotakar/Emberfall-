@@ -4,6 +4,10 @@ const supporting=Object.freeze({recent:90,important:500,pins:5,older:600});
 const leading=Object.freeze({recent:500,important:2000,pins:20,older:4000});
 export const memoryLimits=card=>card?.mainCharacter?leading:supporting;
 export const pinLimit=supporting.pins;
+export function speakerMemory(name,row){
+ const how=row.channel==='text'?' texted':row.channel==='call'?' said over the phone':'';
+ return name+how+': '+row.text.slice(0,row.channel==='text'?1800:620);
+}
 export function keepExperience(p,m,card){
  const limits=memoryLimits(card);
  p.memories.push(m);

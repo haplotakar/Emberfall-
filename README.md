@@ -10,6 +10,15 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## In-world phone
+
+**Modern** and **Modern magic** worlds have a simulated phone. In **New scene**, open the story list to start with **Text message** or **Incoming call**. To use a phone opening alongside a quest or other story, choose the story first and set **How does it start?** to **Text** or **Call**. Select a sender or create one. Their opening line can be written by you or suggested offline.
+
+* **Messages** keeps one thread per contact. Type a literal message, choose **Add to turn**, then press the scene’s **Send** button. The scene box can be blank or contain your other words, actions and thoughts. Unsent drafts last only for the current app session. If the scene requires a roll, delivery waits for the result.
+* **Show** previews one sent or received text. Choose a nearby character and confirm **Show message**. Only the selected viewer gets that new memory. The phone stores up to 520 text and call entries per timeline. Continuations retain the history. A fresh timeline starts empty.
+* **Calls** play as written dialogue. Answer, decline or call a contact yourself. During a call, plain words go to the caller. Your thoughts and actions stay on your side. **Hang up** returns to the scene. A call never moves anyone.
+* These are fictional conversations. The app requires no SMS, contacts, microphone or phone permissions. Backups can include the contents of fictional messages. Connected models receive the respective speaker’s context. When two characters reply in one turn, there can be two separately billed generations and an optional memory lookup for each. Android records the job IDs before starting work so a reopened app can collect completed replies.
+
 ## Android
 
 The current test build targets modern ARM64 Android phones with the ARM dot-product extension and an up-to-date Android System WebView. Its minimum platform is Android 9 (API 28) and it targets API 35. The package ID stays `app.fableweave` to preserve upgrades from the earlier name. The APK runs an embedded, offline copy of the web interface plus native model runtimes, storage and background services.
@@ -78,7 +87,7 @@ Use Node.js 24. No paid API call is required. The browser suites use Playwright 
 node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
 export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
-for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe funds release; do
+for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe funds phone phone-setup phone-ai release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
@@ -92,6 +101,7 @@ With extracted older builds, `node test/upgrade.cjs DIR_02 DIR_03 DIR_031 DIR_03
 ## Source map and licensing
 
 * `dist/app.js`, `home.js`, `maker.js` and `screen.js` implement navigation, creation and play.
+* `dist/phone.js`, `phone-ui.js` and `phone.css` implement private threads, message sharing, incoming calls and the in-world handset.
 * `dist/finance.js` and `funds-ui.js` calculate and preview starting balances, validate exact local amounts and handle transfers.
 * `dist/journey.js`, `discovery.js`, `environment.js`, `identity.js`, `heritage.js`, `wardrobe.js` and `clothing.js` handle travel, locations, hidden identities and attire.
 * `dist/engine.js`, `world.js`, `life.js`, `adventure.js`, `romance.js` and `magic.js` resolve turns, character schedules and outcomes.

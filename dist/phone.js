@@ -1,0 +1,265 @@
+// An in-world conversation has one remote participant. Physical visits,
+// bystanders and the in-person conversation target remain independent.
+import {modernWorld} from './regions.js';
+import {cast,activity,add,memory,adjust,spots,advance,present} from './world.js';
+import {bankFor} from './recall.js';
+import {speakerMemory} from './memory.js';
+import {eligible} from './romance.js';
+
+export const hasPhone=cfg=>modernWorld(cfg.preset);
+export const phoneContact=(cfg,id)=>hasPhone(cfg)&&typeof id==='string'&&Object.hasOwn(cfg.cast,id);
+export const connected=s=>hasPhone(s.config)?s.phone?.active:undefined;
+export const phoneOpening=(cfg,sc)=>['text','call'].includes(sc.contactMode)&&phoneContact(cfg,sc.contactId)&&sc.kind!=='letter';
+export const thread=(s,id)=>(s.phone?.book||[]).filter(row=>row.id===id);
+export const messageLimit=520;
+const start=s=>s.phone??={serial:0,book:[]};
+const strip=t=>t.trim().replace(/^[“"]|[”"]$/g,'').trim();
+const asSpeech=text=>'“'+strip(text)+'”';
+
+function record(s,id,who,text,tag){
+ const phone=start(s),row={key:++phone.serial,id,time:s.time,who,text,tag};
+ phone.book.push(row);
+ if(who===id&&tag==='text')row.unread=true;
+ if(phone.book.length>messageLimit)phone.book.shift();
+ return row.key;
+}
+export function markPhone(s,row,id,channel){
+ row.channel=channel;row.peer=id;row.literal=true;
+ if(channel==='text')row.phoneKey=record(s,id,row.who,row.text,'text');
+ return row;
+}
+export function refreshText(s,row){
+ if(!row.phoneKey)return;
+ const entry=s.phone?.book.find(e=>e.id===row.peer&&e.who===row.who&&e.key===row.phoneKey);
+ if(entry)entry.text=row.text;
+}
+const event=(s,text)=>add(s,'event',text,{literal:true});
+function firstLine(s,id,line,channel){
+ const text=channel==='call'?asSpeech(line):line.trim();
+ const row=markPhone(s,add(s,id,text),id,channel);
+ s.people[id].met=true;
+ memory(s,id,speakerMemory(cast[id].name,row),'private',null);
+}
+function callStatus(s,id,text){
+ record(s,id,'event',text,'call');
+ event(s,cast[id].name+' · '+text);
+}
+// The opener is chosen locally. A paid service is never called by starting a scene.
+export function openingIdea(cfg,sc,n=0){
+ const c=cfg.cast[sc.contactId];
+ if(!c)return '';
+ const l=cfg.locations||{},spot=l.landmark||l.park||l.tavern||'our usual spot';
+ const friend=['friend','partner','ally','family'].includes(c.relation);
+ const familiar=c.relation==='stranger'?'It’s '+c.name+'. ':'';
+ const first=cfg.preset==='arcane'&&cfg.magic?
+  'The clock at '+spot+' just struck thirteen. Did you hear it too?':
+  sc.kind==='rain'?'I have your umbrella. Where should I bring it?':
+  sc.kind==='festival'?'I found two tickets for the festival. Are you free tonight?':
+  sc.kind==='reunion'?'I wasn’t sure this number still worked. Do you remember the last time we spoke?':
+  sc.kind==='date'&&c.relation!=='family'&&sc.romance!=='off'?'I’ve been trying to find the courage to ask you something. Do you have a minute?':
+  sc.tone==='mysterious'||sc.kind==='mystery'?'Someone left an envelope for you at '+spot+'. The handwriting looks like mine.':
+  sc.tone==='adventure'?'I found a lead near '+spot+'. Can I talk you through it?':
+  sc.tone==='dramatic'?'I’m safe. I need you to hear what happened from me first.':
+  sc.tone==='wistful'?'I found a photo I thought I’d lost. Do you have a moment?':
+  c.relation==='family'?'Have you eaten yet? I made too much again.':
+  c.relation==='rival'?'I got there first. Want a hint, or are you still determined to beat me?':
+  c.dere==='Tsundere'?'I had a spare minute. Have you had breakfast yet?':
+  c.dere==='Dandere'?'I’ve started this three times. Is it okay if we talk?':
+  c.style==='Formal'?'Would you have a moment to discuss something in confidence?':
+  friend?'I’m passing '+spot+'. It made me think of you. Want to catch up?':
+  'Could I ask a favor? You’re the first person I thought of.';
+ const choices=[first,'I just found something of yours. How did it end up here?',
+   'I’m near '+spot+'. Do you have time to meet later?',
+   sc.contactMode==='call'?'I only have a minute before my train comes. Can you hear me?':'Are you up? Something funny happened and I had to tell someone.'];
+ return (familiar+choices[n%choices.length]).slice(0,650);
+}
+export function startByPhone(s){
+ const sc=s.scene;if(!phoneOpening(s.config,sc))return false;
+ const id=sc.contactId,mode=sc.contactMode;
+ const line=sc.contactLine?.trim().slice(0,900)||openingIdea(s.config,sc);
+ const phone=start(s);
+ if(mode==='text'){
+   firstLine(s,id,line,'text');
+ }else{
+   phone.active={mode:'ring',id,since:s.time,line};
+ }
+ return true;
+}
+export const unreadCount=(s,id)=>(s.phone?.book||[]).filter(row=>(!id||row.id===id)&&row.unread).length;
+export const messageByKey=(s,key)=>s.phone?.book.find(row=>row.key===key&&row.tag==='text');
+export function readThread(s,id){
+ if(!phoneContact(s.config,id))return false;
+ let changed=false;
+ for(const row of thread(s,id))if(row.unread){delete row.unread;changed=true;}
+ return changed;
+}
+export const canUsePhone=s=>hasPhone(s.config)&&!connected(s)&&!s.pendingCheck&&!s.trip&&!s.invite&&!s.pending;
+export function validText(cfg,sms){
+ return !!sms&&phoneContact(cfg,sms.id)&&typeof sms.text==='string'&&sms.text.trim().length>0&&sms.text.length<=1800;
+}
+export function canShow(s,key,id){
+ const row=messageByKey(s,key);
+ return !!row&&canUsePhone(s)&&present(s).includes(id)&&id!==row.id&&!row.shown?.includes(id);
+}
+export function showText(s,key,id,requests,answer,dialoguePrompt){
+ if(!canShow(s,key,id))return false;
+ const row=messageByKey(s,key),mine=row.who==='you',other=cast[row.id].name;
+ const from=mine?s.name:other,to=mine?other:s.name;
+ row.shown||=[];row.shown.push(id);
+ s.turn++;
+ event(s,'You show '+cast[id].name+' one text '+(mine?'to ':'from ')+other+'.');
+ const input='A single message from '+from+' to '+to+': “'+row.text+'”';
+ const important=/danger|help|afraid|scared|hurry|urgent|warning|please come|trouble/i.test(row.text);
+ const line=important?'“That sounds serious. Are you okay? Do you want me to come with you?”':
+   /meet|tomorrow|tonight|together|join me/i.test(row.text)?'“Are you thinking of going? I can help if you want.”':
+   mine?'“I see what you wrote. What were you hoping they’d say?”':
+   '“That’s what '+other+' sent you? What do you make of it?”';
+ answer(s,id,input,line,requests,{quiet:true,shown:true});
+ requests[0].row.shownKey=key;
+ requests[0].prompt=dialoguePrompt(s,requests[0]);
+ advance(s,1);
+ return true;
+}
+export function dial(s,id){
+ if(!canUsePhone(s)||!phoneContact(s.config,id))return false;
+ start(s).active={mode:'call',id,since:s.time};
+ const c=cast[id],p=s.people[id],task=activity(id,s.time,s)[2];
+ event(s,'Calling '+c.name+'…');
+ const hello=/sleep|rest/i.test(task)?'Mm… hello? Is everything okay?':
+    c.style==='Formal'?'This is '+c.name+' speaking. How can I help?':
+    c.dere==='Tsundere'?'Oh, it’s you. I was about to call you myself. What’s up?':
+    p.knownName?'Hey, '+p.knownName+'. What’s up?':'Hello? This is '+c.name+'.';
+ firstLine(s,id,hello,'call');return true;
+}
+export function answerCall(s){
+ const ring=connected(s);
+ if(ring?.mode!=='ring')return false;
+ const {id,line}=ring;
+ s.phone.active={mode:'call',id,since:s.time};
+ event(s,'You answer '+cast[id].name+'’s call.');
+ firstLine(s,id,line,'call');return true;
+}
+export function endCall(s,decline=false){
+ const active=connected(s);
+ if(!active||active.mode!==(decline?'ring':'call'))return false;
+ const {id,since}=active;
+ const length=s.time-since;
+ const text=decline?'Declined call':'Call ended · '+(length?length+' min':'Under a minute');
+ callStatus(s,id,text);
+ memory(s,id,decline?'I tried calling. They didn’t pick up.':'We finished a phone call.','private',null);
+ delete s.phone.active;
+ return true;
+}
+export function phoneLine(text,channel){
+ // Keep the content of a message separate from an AI's stage directions.
+ const plain=strip(text.replace(/\*[^*]*\*/g,'').replace(/^(?:text(?: message)?|sms|phone call|on the phone)\s*:\s*/i,''));
+ if(!plain)throw Error('No spoken words or message returned.');
+ return channel==='call'?asSpeech(plain):plain;
+}
+// This lookup is scoped to the listener's own memories, never the player's
+// phone. A viewer can refer to a text later even after the original entry rolls off.
+export function phoneRecall(s,id,words){
+ const a=words.toLowerCase().replaceAll('’',"'");
+ if(!hasPhone(s.config)||!/\b(remember|remind|recall|what|which|read back|repeat)\b/.test(a))return '';
+ const shown=/\b(?:showed|shown|show you|let you read)\b/.test(a);
+ const call=/\b(?:on (?:the |our )?(?:phone|call)|over the phone|during (?:the|our) call)\b/.test(a);
+ const text=/\b(?:texts?|texted|messages?|messaged|sms)\b/.test(a);
+ if(!shown&&!call&&!text)return '';
+ const incoming=/\b(?:you (?:sent|wrote|texted|messaged|said|send|write|text|say)|your (?:last )?(?:message|text))\b/.test(a);
+ const from=incoming?cast[id].name:'Traveler';
+ const prefix=shown?'Shown privately: ':from+(call?' said over the phone: ':' texted: ');
+ const item=bankFor(s.people[id]).find(m=>m.text.startsWith(prefix));
+ if(!item)return 'I don’t remember that one. Could you remind me?';
+ const line=item.text.slice(prefix.length);
+ if(shown)return 'I remember what you showed me. '+line.slice(0,230);
+ return (incoming?'I said':'You said')+' “'+strip(line).slice(0,195)+'”. Is that the one you mean?';
+}
+export function phoneReply(s,id,spoken,mode){
+ const c=cast[id],p=s.people[id],a=spoken.toLowerCase().replaceAll('’',"'");
+ const onCall=mode==='call';
+ const pick=(...lines)=>lines[(p.topics[mode]||0)%lines.length];
+ const [,place,task]=activity(id,s.time,s);
+ const remembered=phoneRecall(s,id,spoken);
+ const when=spoken.match(/\b(?:at|by|around|about|before|after)\s+((?:[0-2]?\d(?::[0-5]\d)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)(?:\s?(?:am|pm|o'clock|o’clock))?)\b/i)?.[1];
+ const name=spoken.match(/\b(?:call me|my name is)\s+(?!(?:at|in|on|about|when|once|before|after|tomorrow|tonight|soon|anytime|if|next|back|later|now|please)\b)([\p{L}'-]{1,28})/iu)?.[1];
+ let line;
+ if(remembered)line=remembered;
+ else if(name){p.knownName=name;line='Got it, '+name+'. Thanks for telling me.';}
+ else if(/where (?:are|r) (?:you|u)\b|what (?:are you|r u) doing/.test(a)){
+   line=place&&spots[place]?'I’m at '+spots[place].name+'. '+task+'. What’s up?':'I’m taking a little time to myself. Is something going on?';
+ }else if(/can you hear|bad (?:signal|connection)|still there/.test(a)){
+   line=onCall?'I can hear you now. Go ahead.':'I’m here. Your message came through.';
+ }else if(/(?:are you|you) (?:okay|ok|alright)\b|what happened|what is it|what's (?:up|wrong)/.test(a)){
+   line=pick('I’m okay. I’ve been trying to work out how to say this. Can I start from the beginning?','I could use a second opinion. Can you listen for a moment?');
+ }else if(/\b(?:promise|secret|between us|don'?t tell)\b/.test(a)&&!/remember|what did/.test(a)){
+   line='I understand. This stays between us.';
+ }else if(/(?:what|do you|can you).*(?:remember|tell you|told you|promise)/.test(a)){
+   const prior=bankFor(p).find(m=>/^Traveler (?:said|texted|said over the phone): /i.test(m.text));
+   line=prior?'You told me “'+prior.text.replace(/^Traveler [^:]+: /,'').slice(0,125)+'”. Is that what you mean?':'Can you remind me which part you mean?';
+ }else if(/\b(?:see you|good ?night|goodbye|bye|take care)\b/.test(a)){
+   line=onCall?'Okay. I’m glad we talked. Take care.':'Talk later. Let me know you got home okay.';
+ }else if(/\b(?:meet|join me|come over|pick me up|let's go)\b/.test(a)){
+   line=when?when.charAt(0).toUpperCase()+when.slice(1)+' sounds good. Let me know when you get there.':
+     /(?:tonight|tomorrow|today|this (?:morning|afternoon|evening))/.test(a)?'I’d like that. What time works for you?':'When were you thinking?';
+ }else if(/\b(?:scared|afraid|hurt|upset|lonely|need help)\b/.test(a)){
+   line=onCall?'Stay on the line with me. What happened?':'I’m here. Are you somewhere safe?';
+ }else if(/thank|appreciate/.test(a)){
+   if((p.topics[mode]||0)<4)adjust(s,id,1);
+   line=c.style==='Formal'?'Of course. I’m glad I could help.':'Anytime. You can always reach me.';
+ }else if(/miss you|love you|like you/.test(a)&&eligible(s,id)){
+   if((p.topics[mode]||0)<4)adjust(s,id,1,2);
+   line=p.dating?'I miss you too. When can we have some time together?':'That caught me a little off guard. Can we talk about it?';
+ }else if(/^(hi|hey|hello|morning|evening|good morning|good evening)\b/.test(a)){
+   line=onCall?'Hey. It’s good to hear your voice. How’s your day going?':'Hey! I was hoping you’d write. How’s your day going?';
+ }else if(c.style==='Formal')line=pick('I see. Would you mind explaining a little further?','May I ask what you’d like me to do?');
+ else if(c.dere==='Kuudere'||c.style==='Direct')line=pick('I’m listening. What’s the next step?','Okay. Tell me what happened next.');
+ else if(c.style==='Playful'||c.dere==='Deredere')line=pick('Now you’ve got my attention! Tell me everything.','I had a feeling you’d say that. What’s next?');
+ else line=pick('Tell me a little more. What are you thinking?','How do you feel about it?','I’m here. Take your time.');
+ p.topics[mode]=(p.topics[mode]||0)+1;
+ return onCall?asSpeech(line):line;
+}
+export function phoneTake(s,r,n){
+ const mode=s.log[r.index]?.channel;
+ if(!mode||!n)return r.base;
+ const plain=strip(r.base);
+ const prefix=mode==='call'?['Listen, ','Well… ','Okay, ']:['Hey, ','So… ','Hm. '];
+ return phoneLine(prefix[(n-1)%3]+plain.charAt(0).toLowerCase()+plain.slice(1),mode);
+}
+export function finishContactTurn(s,parsed,requests,answer,dialoguePrompt){
+ const active=connected(s);
+ if(active?.mode!=='call')return false;
+ const {id,mode}=active;
+ const spoken=parsed.spoken.join(' ').trim();
+ if(!spoken&&parsed.actions.some(x=>/^(?:i\s+)?(?:hang up|end the call)[.!]?$/i.test(x))){
+   s.turn++;return endCall(s);
+ }
+ // The player can think or act in the same entry. Only plain words make it
+ // through the phone. No nearby listener receives any part of this exchange.
+ if(!spoken){
+   if(parsed.thoughts.length||parsed.actions.length){
+     add(s,parsed.actions.length?'you':'thought',parsed.segments.map(t=>t.text).join(' '),{literal:true,segments:parsed.segments,unsent:true});
+   }
+   return true;
+ }
+ s.turn++;
+ const row=add(s,'you',spoken,{segments:parsed.segments});
+ markPhone(s,row,id,mode);
+ const result=phoneReply(s,id,spoken,mode);
+ answer(s,id,spoken,result,requests,{quiet:true,channel:mode});
+ for(const request of requests)request.prompt=dialoguePrompt(s,request);
+ advance(s,1);
+ return true;
+}
+
+// A text is a separately composed, literal message. It never enters the
+// scene parser or the list of witnesses to speech or actions in the room.
+export function sendText(s,sms,requests,answer,dialoguePrompt){
+ if(!validText(s.config,sms))throw Error('Choose someone from this world and write a message.');
+ const id=sms.id,input=sms.text.trim();
+ markPhone(s,add(s,'you',input),id,'text');
+ const replies=[];
+ answer(s,id,input,phoneReply(s,id,input,'text'),replies,{quiet:true,channel:'text'});
+ const remote=replies[0];
+ remote.prompt=dialoguePrompt(s,remote);
+ requests.push(remote);
+}

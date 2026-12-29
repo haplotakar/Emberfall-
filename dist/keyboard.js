@@ -28,6 +28,19 @@ export function bindKeyboard(){
    if(Math.abs(wide-innerWidth)>80){wide=innerWidth;base=innerHeight;}
    if(!focus&&!ime)base=innerHeight;
    else if(!ime)base=Math.max(base,innerHeight);
+   const panel=get('panel');
+   if(panel?.open&&panel.classList.contains('handset')){
+     const inset=normal&&innerHeight-height>80;
+     if(inset){
+       panel.style.setProperty('--phone-height',height+'px');
+       panel.style.setProperty('--phone-top',Math.round(viewport.offsetTop||0)+'px');
+     }else{
+       panel.style.removeProperty('--phone-height');
+       panel.style.removeProperty('--phone-top');
+     }
+     const history=panel.querySelector('.smsHistory');
+     if(history&&document.activeElement===get('smsInput'))history.scrollTop=history.scrollHeight;
+   }
    const open=focus&&normal&&(ime||base-height>95||innerHeight-height>95);
    app.classList.toggle('typingView',open);
    app.classList.toggle('shortTyping',open&&height<350);
@@ -52,6 +65,9 @@ export function bindKeyboard(){
    follow(false);schedule();
  });
  input.addEventListener('blur',schedule);
+ document.addEventListener('focusin',e=>{
+   if(e.target.id==='smsInput'||e.target.id==='findContact')schedule();
+ });
  input.addEventListener('input',schedule);
  window.addEventListener('resize',schedule);
  viewport?.addEventListener('resize',schedule);

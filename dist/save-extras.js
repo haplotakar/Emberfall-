@@ -3,6 +3,7 @@ import {siteTypes,siteLimit} from './discovery.js';
 import {occasions,outfitLimit,maxChanges} from './wardrobe.js';
 import {personCard,awarenessModes} from './identity.js';
 import {placeKeys} from './geography.js';
+import {hasPhone,messageLimit,validText} from './phone.js';
 const map=o=>o&&typeof o==='object'&&!Array.isArray(o);
 const text=(t,n)=>typeof t==='string'&&t.length<=n;
 const short=(t,n)=>text(t,n)&&t.trim().length>0;
@@ -12,6 +13,26 @@ const member=(o,key)=>typeof key==='string'&&Object.hasOwn(o,key);
 export function validateExtras(s,valid){
  const c=s.config,places=placeKeys(c),stage=k=>places.includes(k);
  const actor=id=>member(c.cast,id)&&member(s.people,id),person=id=>id==='player'||actor(id);
+ const sc=s.scene,phone=s.phone;
+ if(s.pendingCheck?.turn?.sms)valid(validText(c,s.pendingCheck.turn.sms));
+ if(sc.contactMode!=null||sc.contactId!=null||sc.contactLine!=null){
+   valid(hasPhone(c)&&['text','call'].includes(sc.contactMode)&&actor(sc.contactId)&&!sc.guests.includes(sc.contactId)&&
+     (sc.contactLine==null||text(sc.contactLine,900)));
+ }
+ if(phone!=null){
+   valid(hasPhone(c)&&map(phone)&&range(phone.serial,0,1e9)&&Array.isArray(phone.book)&&phone.book.length<=messageLimit);
+   let last=0;
+   for(const e of phone.book){
+     valid(map(e)&&range(e.key,last+1,phone.serial)&&actor(e.id)&&range(e.time,0,s.time)&&short(e.text,2500)&&
+       (e.tag==='text'?(e.who===e.id||e.who==='you'):e.tag==='call'&&e.who==='event'));
+     if(e.unread!=null)valid(e.unread===true&&e.tag==='text'&&e.who===e.id);
+     if(e.shown!=null)valid(e.tag==='text'&&Array.isArray(e.shown)&&e.shown.length<=64&&new Set(e.shown).size===e.shown.length&&e.shown.every(id=>actor(id)&&id!==e.id));
+     last=e.key;
+   }
+   const active=phone.active;
+   if(active!=null)valid(map(active)&&['ring','call'].includes(active.mode)&&actor(active.id)&&range(active.since,0,s.time)&&
+     !s.pendingCheck&&!s.trip&&!s.invite&&(active.mode!=='ring'||short(active.line,900)));
+ }
  const isOutfit=(id,key)=>person(id)&&(key==='base'||member(personCard(s,id).outfits||{},key));
  const site=x=>map(x)&&short(x.name,99)&&(x.key?stage(x.key):member(siteTypes,x.kind)&&text(x.description,460));
  if(c.atlas?.extra!=null){
@@ -55,6 +76,11 @@ export function validateExtras(s,valid){
    }
  }
  for(const row of s.log){
+   if(row.shownKey!=null)valid(hasPhone(c)&&actor(row.who)&&range(row.shownKey,1,phone?.serial));
+   if(row.channel!=null||row.peer!=null||row.phoneKey!=null){
+     valid(hasPhone(c)&&!!phone&&actor(row.peer)&&['text','call'].includes(row.channel)&&(row.who==='you'||row.who===row.peer)&&
+       (row.channel==='text'?range(row.phoneKey,1,phone.serial):row.phoneKey==null));
+   }
    if(row.placeOffer)valid(site(row.placeOffer)&&row.who!=='thought');
    if(row.shopOffer)valid(map(row.shopOffer)&&(!row.shopOffer.payer||['player','self'].includes(row.shopOffer.payer))&&person(row.shopOffer.id)&&short(row.shopOffer.name,60)&&text(row.shopOffer.detail,620)&&member(occasions,row.shopOffer.kind));
    if(row.outfit!=null)valid(isOutfit(['you','thought'].includes(row.who)?'player':row.who,row.outfit));

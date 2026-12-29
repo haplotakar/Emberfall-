@@ -9,6 +9,22 @@
 5. Send a message like **\*I fold the letter.\* (I recognize that seal.) Did anyone else see this?** Text inside asterisks describes visible action. Parentheses hold private thoughts. The rest is speech. Address someone by tapping their portrait. Use Whisper when only that listener should hear.
 6. The narrator describes the consequences. When the game calls for a check, roll the on-screen die or enter your own result. Watch health and mana on your character sheet. You can also change the roll mode in Settings.
 
+## Starting with a text or call
+
+In **Modern** and **Modern magic**, go to **New scene**. Tap the current story and choose **Text message** or **Incoming call**. Pick the sender, or create one if your world is empty. Write the first line or tap **Suggest a line**. To keep an existing story hook, choose your story first and use the **Text** or **Call** button under **How does it start?** A caller or sender starts away from the room.
+
+## Talking to two people in one turn
+
+1. Tap the phone at the top of the scene. Pick a name in **Messages**. Write **Meet me under the clock at eight.** Everything in this box is part of your text, including stars and parentheses.
+2. Tap **Add to turn**. Back in the scene, try **\*I put my phone down.\* (Can I trust him?) How was your day?** The attached text shows its recipient. Tap it to edit or use the × to remove it.
+3. Tap **Send** once. You can also leave the scene box blank. If the narrator asks you to roll, the text waits for the roll. Cancel the action to return to both drafts.
+4. Tap **New text** to open the reply. The person in the room hears the words you said aloud. The contact receives the text. Your scene thoughts stay private.
+5. To share a text later, tap **Show** beneath it. Choose someone nearby, check the exact text and tap **Show message**. That person can respond and remember that one message. Other nearby characters receive no copy.
+
+**Calls** work like written dialogue. Use the call button beside a contact, or answer or decline an incoming call. Only spoken words reach the caller. Tap **Hang up** when you are done. The phone does not move characters into the room. Open the **Calls** tab for recent calls.
+
+This is a fictional phone. Real contacts, your microphone and your device’s messaging app are never used. Phone history follows a continued scene, with up to 520 recent texts and call records. A fresh timeline has its own phone. Unsent drafts are temporary. Backups can contain messages. If OpenRouter is enabled, speaking and texting in one turn can create two separately billed replies, each with its own optional memory lookup.
+
 ## Coming back
 
 Open the globe for **Select scene** or **Exit world**. At the welcome screen, select a world, then a saved scene. The most recent one is marked. To branch, choose **New scene**. Continue from an existing scene to keep its clock, relationships, belongings and memories. A fresh timeline starts with the world and character definitions and new game state. Each branch saves separately.

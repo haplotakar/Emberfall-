@@ -518,3 +518,52 @@ body.intro #studioBadge{left:14px;right:auto}
 .fundPanel .field{grid-template-columns:minmax(0,1fr)}
 .fundPanel .pills button{min-height:44px}
 @media(max-width:360px){.fundMode button{font-size:.85rem}.fundTotal{padding:13px}.fundTotal strong{font-size:1.55rem}}
+.dialogueMode{font-size:.78rem;min-height:34px;gap:5px;border-radius:9px;padding:2px 8px;color:var(--dim);white-space:nowrap}
+.dialogueMode.on{color:var(--gold)}
+.dialogueMode svg{width:15px}
+.viaModel{font-size:.7rem;line-height:1;min-height:26px;padding:0 5px;border-radius:6px;color:#b7c7db;background:#8abdf610;white-space:nowrap}
+.byline .viaModel{margin:-3px 0}
+.replyDetails{display:grid;gap:16px;overflow-wrap:anywhere}
+.replyDetails b{display:block;user-select:text}
+.undelivered{display:flex;align-items:center;gap:12px;border-left:2px solid var(--gold2);background:#ecbf6b0b;padding:10px 14px;margin:12px 0 20px}
+.undelivered div{flex:1;min-width:0;overflow-wrap:anywhere}
+.undelivered b{font-size:.9rem;color:var(--gold)}
+.undelivered small{display:block;color:var(--dim);margin-top:5px}
+.castEntry{display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--line);padding:5px 0}
+.castEntry .row{flex:1;min-width:0;overflow-wrap:anywhere;border:none;padding:10px 4px}
+.castEntry .row>span:last-child{min-width:0}
+.castEntry .face{flex-shrink:0}
+.castEdit{gap:5px;padding:0 8px;color:var(--gold);font-size:.88rem;min-width:62px}
+@media(max-width:465px){.modes .mode{padding-inline:7px}.dialogueMode{padding-inline:6px;font-size:.74rem}.dialogueMode svg{display:none}.byline{gap:6px}.smsMeta{flex-wrap:wrap}}
+@media(max-width:404px){.modes .mode{gap:4px;padding-inline:6px}.modes .mode svg{display:none}.modes .ib{min-width:33px;width:33px}}
+@media(max-width:345px){.modes .mode{padding-inline:5px;font-size:.81rem}.dialogueMode{font-size:.68rem}}
+
+.hero-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0}
+.roomLink{min-height:32px;max-width:155px;gap:5px;font-size:.82rem;border:1px solid #efc88f54;background:#111722e0;color:#fff2da;border-radius:10px;padding:0 10px}
+.roomLink span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.roomLink svg{width:14px}
+.currentRoom,.walkWith{padding:12px 14px;background:#e4bb780e;color:var(--gold);border:1px solid #e4bb7859;border-radius:12px}
+.currentRoom{display:flex;gap:12px;align-items:center}
+.currentRoom small{display:block}
+.walkWith>summary{cursor:pointer}
+@media(max-width:700px){.hero-actions{max-width:min(148px,39%);flex-shrink:0;gap:5px}.roomLink{max-width:100%;font-size:.74rem;padding:0 7px}.hero-title{flex:1;min-width:0;padding-right:5px}}
+@media(max-height:470px){.hero-actions .roomLink{display:none}}
+.agendaCard{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;background:#171e2b;padding:16px}
+.agendaCard>b{font:550 1.13rem/1.5 var(--text);overflow-wrap:anywhere}
+.agendaStatus{display:flex;gap:6px;align-items:center;flex-wrap:wrap;color:var(--gold);font-size:.85rem}
+.agendaStatus span{margin-left:auto;color:#afdac8}
+.agendaCard .pairs{margin-top:6px}
+.planChip{font-size:.79rem;white-space:normal;text-align:left}
+.smsLine .planChip{margin:2px 0 0;padding:5px 8px}
+.pairs>.field{min-width:0}
+[data-field=planTime]{min-width:0;width:100%}
+.performance{margin:0 0 24px;position:relative}
+.performance .message{margin-bottom:12px;position:relative}
+.performance .message:last-child{margin-bottom:0}
+.performance .message:not(:last-child)::after{content:'';position:absolute;width:1px;top:55px;left:25px;bottom:-8px;background:linear-gradient(#66533777,#66533733);pointer-events:none}
+.performance .narrator .face{width:35px;height:35px}
+.performance .narrator .face svg{width:18px}
+.performance .narrator .byline b{font-size:.87rem}
+.performance .narrator .prose{font-size:.98rem;line-height:1.55}
+.performance .narrator:not(:last-child)::after{top:41px}
+@media(max-width:760px){.performance .message:not(:last-child)::after{left:18px;top:42px}.performance .narrator .face{width:29px;height:29px}.performance .narrator:not(:last-child)::after{top:34px}.performance{margin-bottom:20px}}

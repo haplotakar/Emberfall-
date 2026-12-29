@@ -18,6 +18,8 @@ public final class ReplyService extends Service {
     private static final class Job {
         final String id,sys,event,model,key,memories;
         int matches=-1;
+        String actualModel,generationId;
+        int totalTokens;
         volatile boolean cancelled;
         volatile HttpURLConnection request;
         Job(String i,String s,String e,String m,String k,String records){id=i;sys=s;event=e;model=m;key=k;memories=records;}
@@ -55,7 +57,11 @@ public final class ReplyService extends Service {
     static void finish(Context c,Job j,String text,String error){
         if(!j.cancelled){
             try{
-                String json=new JSONObject().put("text",text).put("error",error).put("matches",j.matches).toString();
+                JSONObject result=new JSONObject().put("text",text).put("error",error).put("matches",j.matches);
+                if(j.actualModel!=null)result.put("model",j.actualModel);
+                if(j.generationId!=null)result.put("id",j.generationId);
+                if(j.totalTokens>0)result.put("usage",new JSONObject().put("total_tokens",j.totalTokens));
+                String json=result.toString();
                 c.getSharedPreferences("answers",MODE_PRIVATE).edit().putString(j.id,json).commit();
             }catch(Exception ignored){}
         }
@@ -123,7 +129,57 @@ public final class ReplyService extends Service {
         if(!Main.available)throw new IOException("Local AI is unavailable.");
         File file=new File(getFilesDir(),"chat.gguf");
         if(!file.exists())throw new IOException("No local model installed.");
-        return new String(Main.localReply(bytes(file.getPath()),bytes(sys),bytes(event)),StandardCharsets.UTF_8);
+        return new String(Main.localReply(bytes(file.getPath()),bytes(sys),localMessages(sys,event)),StandardCharsets.UTF_8);
+    }
+    // The native template renderer takes complete user/assistant pairs
+    // followed by today's user input. A NUL from dialogue is data, never
+    // a role boundary. The system instruction is passed separately.
+    static byte[] localMessages(String sys,String event)throws JSONException{
+        JSONArray messages=chatMessages(sys,event);
+        StringBuilder turns=new StringBuilder();
+        for(int i=1;i<messages.length();i++){
+            if(i>1)turns.append('\0');
+            turns.append(messages.getJSONObject(i).getString("content").replace('\0',' '));
+        }
+        return bytes(turns.toString());
+    }
+    // Keep in sync with conversation.js. A role can only be user or assistant.
+    // Never turn cross-channel context or a dropped line into assistant speech.
+    static JSONArray chatMessages(String sys,String event)throws JSONException{
+        JSONArray messages=new JSONArray().put(new JSONObject().put("role","system").put("content",sys));
+        JSONObject context=null;
+        try{context=new JSONObject(event);}catch(JSONException ignored){}
+        JSONArray history=context==null?null:context.optJSONArray("conversation");
+        if(history!=null){
+            String kind=context.optString("kind","");
+            String medium=kind.equals("text")||kind.equals("call")||kind.equals("whisper")?kind:"room";
+            JSONArray related=new JSONArray();
+            JSONObject previous=null;
+            for(int i=0;i<history.length();i++){
+                JSONObject item=history.optJSONObject(i);
+                if(item==null)continue;
+                String role=item.optString("role",""),content=item.optString("content","");
+                if(!(role.equals("user")||role.equals("assistant"))||content.isEmpty())continue;
+                if(item.optBoolean("earlier",false)||!medium.equals(item.optString("channel",""))||previous==null&&!role.equals("user")){
+                    related.put(item);continue;
+                }
+                if(previous!=null&&previous.optString("role").equals(role)){
+                    previous.put("content",previous.getString("content")+"\n"+content);
+                }else{
+                    previous=new JSONObject().put("role",role).put("content",content);
+                    messages.put(previous);
+                }
+            }
+            if(previous!=null&&previous.optString("role").equals("user")){
+                related.put(previous);messages.remove(messages.length()-1);
+            }
+            if(messages.length()>1){
+                context.remove("conversation");
+                if(related.length()>0)context.put("relatedHistory",related);
+                event=context.toString();
+            }
+        }
+        return messages.put(new JSONObject().put("role","user").put("content",event));
     }
     static String remote(Job j,String sys,String event)throws Exception{
         HttpURLConnection conn=(HttpURLConnection)new URL("https://openrouter.ai/api/v1/chat/completions").openConnection();
@@ -133,9 +189,7 @@ public final class ReplyService extends Service {
             conn.setRequestMethod("POST");conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type","application/json");
             conn.setRequestProperty("Authorization","Bearer "+j.key);
-            JSONArray messages=new JSONArray()
-                .put(new JSONObject().put("role","system").put("content",sys))
-                .put(new JSONObject().put("role","user").put("content",event));
+            JSONArray messages=chatMessages(sys,event);
             JSONObject data=new JSONObject().put("model",j.model).put("messages",messages).put("temperature",.82).put("max_tokens",350);
             byte[] payload=bytes(data.toString());
             conn.setFixedLengthStreamingMode(payload.length);
@@ -146,7 +200,15 @@ public final class ReplyService extends Service {
             try(BufferedReader in=new BufferedReader(new InputStreamReader(conn.getInputStream(),StandardCharsets.UTF_8))){
                 StringBuilder b=new StringBuilder();String line;
                 while((line=in.readLine())!=null&&b.length()<500000)b.append(line);
-                return new JSONObject(b.toString()).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+                JSONObject reply=new JSONObject(b.toString());
+                String id=reply.optString("id",""),model=reply.optString("model","");
+                j.generationId=id.matches("gen-[A-Za-z0-9_-]{1,180}")?id:null;
+                j.actualModel=model.matches("[A-Za-z0-9_./:+-]{1,190}")&&!model.contains("sk-or-")?model:null;
+                JSONObject usage=reply.optJSONObject("usage");
+                if(usage!=null)j.totalTokens=usage.optInt("total_tokens",0);
+                Object content=reply.getJSONArray("choices").getJSONObject(0).getJSONObject("message").opt("content");
+                if(!(content instanceof String))throw new IOException("Missing model reply");
+                return (String)content;
             }
         }finally{conn.disconnect();}
     }

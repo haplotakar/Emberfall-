@@ -1,10 +1,14 @@
+import {localDialogue} from './local-dialogue.js';
+import {perform} from './performance.js';
+import {replyIntent} from './plans.js';
 import {notePlace} from './journey.js';
-import {phoneOpening,refreshText,phoneLine} from './phone.js';
+import {phoneOpening,refreshText,phoneLine,markPhone} from './phone.js';
 import {openingNarration} from './scenes.js';
 import {cardPortrait,kreaPayload,directionText,defaultStyle} from './portrait-card.js';
 import {pictureLook} from './appearance.js';
 import {presets,avatarFile,portraitKeys} from './settings.js';
-import {cast} from './world.js';
+import {cast,memory} from './world.js';
+import {receipt,checkReply,chatMessages} from './conversation.js';
 import {askMemory,finishMemory,recallRequest,isLookupOutput,noRecall,localIndex,memoryContext,searchBank} from './recall.js';
 import {keepImportant,speakerMemory} from './memory.js';
 import {eligible} from './romance.js';
@@ -38,7 +42,7 @@ export function localCall(messages,signal){
   });
 }
 if(typeof window!=='undefined')window.onEmberReply=(id,text,error)=>resolver?.(id,text,error);
-async function call(session,messages,signal){
+async function call(session,messages,signal,report){
   if(session.type==='local')return localCall(messages,signal);
   if(session.saved&&native()?.startReply){
     // Opening drafts use the native provider as well. The saved key never
@@ -46,7 +50,7 @@ async function call(session,messages,signal){
     const id='opening-'+crypto.randomUUID();
     const error=native().startReply(id,messages[0].content,messages[1].content,session.model,'');
     if(error)throw Error(error);
-    try{return await waitForReply(id,signal);}
+    try{return await waitForReply(id,signal,null,report);}
     finally{native().ackReply(id);}
   }
   const timeout=new AbortController(),timer=setTimeout(()=>timeout.abort(),75000);
@@ -55,16 +59,17 @@ async function call(session,messages,signal){
     const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
       method:'POST',signal:timeout.signal,credentials:'omit',redirect:'error',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.key},
-      body:JSON.stringify({model:session.model,messages,temperature:.82,max_tokens:350})
+      body:JSON.stringify({model:session.model,messages:chatMessages(messages),temperature:.82,max_tokens:350})
     });
     if(!response.ok)throw providerError(response.status);
-    const msg=(await response.json())?.choices?.[0]?.message;
+    const data=await response.json();report?.(data);
+    const msg=data?.choices?.[0]?.message;
     const result=msg?.content;
     if(typeof result!=='string'||!result.trim())throw new Error('The model did not return a usable reply.');
     return result;
   }finally{clearTimeout(timer);}
 }
-async function waitForReply(key,signal,lookup){
+async function waitForReply(key,signal,lookup,report){
   while(true){
     if(signal?.aborted){native().abortReply(key);throw new Error('Stopped');}
     const value=native().readReply(key);
@@ -73,28 +78,16 @@ async function waitForReply(key,signal,lookup){
       const result=JSON.parse(value);
       if(result.error)throw new Error(result.error);
       if(Number.isInteger(result.matches)&&result.matches>=0)lookup?.(result.matches);
+      report?.(result);
       return result.text;
     }
     await new Promise(resolve=>setTimeout(resolve,600));
   }
 }
-// Keep a model's extra role labels from turning an NPC bubble into a second
-// narrator, the player, or another actor. Preserve the engine line on failure.
+// Only this actor can supply a turn. Any visible motion is rendered by the
+// narrator without giving that model authority over other roles.
 export function speakerText(raw,s,id){
-  if(typeof raw!=='string')throw Error('No reply was returned.');
-  const speaker=cast[id]?.name?.trim().toLowerCase();
-  const otherNames=new Set(['narrator','player','user','you','system','game master',s.name,...Object.values(cast).map(c=>c.name)].filter(Boolean).map(t=>t.toLowerCase()));
-  const lines=[];
-  for(const line of raw.replace(/<think>[\s\S]*?(?:<\/think>|$)/gi,'').split(/\r?\n/)){
-    const match=line.match(/^\s*\*{0,2}([^:\n*]{1,80}?)\*{0,2}\s*:\*{0,2}\s*(.*)$/);
-    const label=match?.[1].trim().toLowerCase();
-    if(label&&label!==speaker&&otherNames.has(label)){if(lines.length)break;continue;}
-    const body=label===speaker||label==='assistant'?match[2]:line;
-    if(body.trim())lines.push(body.trim());
-  }
-  const text=lines.join(' ').trim().slice(0,1600);
-  if(!text)throw Error('The model did not give a character reply.');
-  return text;
+  return perform(raw,s,id).text;
 }
 export async function respond(session,s,r,signal,key,resuming=false){
   const limit=eligible(s,r.id)&&s.config.intimacy==='adult'?'Consensual adult intimacy is permitted only when explicitly initiated by the player and reciprocated, never required.':s.config.intimacy==='fade'?'Fade to black before sexual activity.':'Keep scenes non-explicit.';
@@ -106,16 +99,21 @@ export async function respond(session,s,r,signal,key,resuming=false){
     messages[1].content=JSON.stringify({...JSON.parse(messages[1].content),avoidRepeating:previous.slice(0,540)});
   }
   if(signal.aborted)throw new Error('Stopped');
-  let raw,matches=null;
+  const original=JSON.parse(messages[1].content);
+  let raw,matches=null,metadata;
+  const report=result=>{metadata=result;};
   const bridge=key&&native()?.startReply?native():null;
   if(bridge&&resuming){
     // The foreground service owns both passes, including while the WebView
     // was closed. Only collect its completed reply. Never re-bill on resume.
-    raw=await waitForReply(key,signal,n=>{matches=n;});
+    raw=await waitForReply(key,signal,n=>{matches=n;},report);
   }else{
     if(resuming)throw new Error('Generation was interrupted.');
     const allowed=session?.memoryCheck===true&&(!bridge||!!bridge.startCharacterReply);
-    const {body,remaining}=memoryContext(s,r,JSON.parse(messages[1].content),allowed);
+    const data=memoryContext(s,r,original,allowed);
+    const short=session.type==='local'&&localDialogue(data.body,limit);
+    const body=short?short.body:data.body,remaining=data.remaining;
+    if(short)messages[0].content=short.system;
     const instructions=messages[0].content;
     if(remaining.length)messages[0].content+=' '+askMemory;
     else messages[0].content+=' If you cannot remember a detail, ask for a reminder instead of inventing it.';
@@ -124,9 +122,9 @@ export async function respond(session,s,r,signal,key,resuming=false){
       const args=[key,messages[0].content,messages[1].content,session.type==='cloud'?session.model:'',session.key||''];
       const error=remaining.length?bridge.startCharacterReply(...args,localIndex(remaining)):bridge.startReply(...args);
       if(error)throw Error(error);
-      raw=await waitForReply(key,signal,n=>{matches=n;});
+      raw=await waitForReply(key,signal,n=>{matches=n;},report);
     }else{
-      raw=await call(session,messages,signal);
+      raw=await call(session,messages,signal,report);
       const query=recallRequest(raw);
       if(query&&remaining.length){
         if(signal.aborted)throw Error('Stopped');
@@ -134,25 +132,50 @@ export async function respond(session,s,r,signal,key,resuming=false){
         matches=memories.length;
         const checked={...body,memoryLookup:{result:matches?'found':'no_match',memories}};
         raw=await call(session,[{role:'system',content:instructions+' '+finishMemory},
-           {role:'user',content:JSON.stringify(checked)}],signal);
+           {role:'user',content:JSON.stringify(checked)}],signal,report);
       }
     }
   }
-  const text=isLookupOutput(raw)?noRecall:speakerText(raw,s,r.id);
+  if(isLookupOutput(raw)&&r.backend)throw Error('The model asked for another lookup without answering.');
+  const row=r.row||s.log[r.index];
+  const {text,beats}=perform(isLookupOutput(raw)?noRecall:raw,s,r.id,row?.channel||false);
   if(matches!==null&&!signal.aborted)s.people[r.id].lastRecall={time:s.time,matches};
   if(signal.aborted)return;
-  replaceLine(s,r,text);
+  const spoken=row?.channel?phoneLine(text,row.channel):text;
+  checkReply(spoken,original);
+  const source=receipt(r.backend||session?.type,r.model||session?.model,metadata);
+  if(matches!==null)source.matches=matches;
+  // These are counts of material sent, not a claim the model used it.
+  // Never copy prompts, private messages or keys into the receipt.
+  if(source.backend==='openrouter'){
+    source.lines=original.conversation?.length||0;
+    source.agreements=original.plansWithPlayer?.agreements?.length||0;
+    if(original.olderMemories?.length)source.older=original.olderMemories.length;
+  }
+  replaceLine(s,r,text,source,beats);
 }
-export function replaceLine(s,r,text){
+export function replaceLine(s,r,text,source={backend:'builtin'},beats=null){
   const row=r.row||s.log[r.index];
   if(!row||row.who!==r.id)return;
   const before=speakerMemory(cast[r.id].name,row);
   if(row.channel)text=phoneLine(text,row.channel);
-  row.text=text;row.literal=true;
+  const first=!row.text;
+  if(beats&&!row.channel)row.beats=beats;
+  else delete row.beats;
+  row.text=text;row.literal=true;row.source=source;delete row.delivery;delete row.problem;
+  if(row.channel==='text'){
+    if(!row.phoneKey)markPhone(s,row,r.id,'text');
+  }
+  if(!r.fixed||r.beforeDecision)replyIntent(s,r,row,!first);
   if(row.channel==='text')refreshText(s,row);
-  notePlace(s,row,!r.enRoute&&!row.channel&&!row.shownKey);
+  notePlace(s,row,!r.departed&&!r.enRoute&&!row.channel&&!row.shownKey);
   for(const id of r.witnesses){
     const p=s.people[id];
+    if(first){
+      const m=memory(s,id,speakerMemory(cast[r.id].name,row),r.quiet?'private':'witnessed',row.channel?null:r.place||s.place);
+      m.partner=r.id;m.literal=true;m.time=row.time;
+      continue;
+    }
     const rec=p.memories.slice().reverse().find(item=>item.text===before&&item.time===row.time);
     for(const pin of p.pins||[])if(pin.time===row.time&&pin.text===before){
       pin.text=speakerMemory(cast[r.id].name,row);pin.literal=true;

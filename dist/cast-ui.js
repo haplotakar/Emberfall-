@@ -1,0 +1,55 @@
+import {$,esc,btn,icon,choice,panel} from './ui.js';
+import {cast,ids,present,spots,bond} from './world.js';
+import {dressed} from './wardrobe.js';
+import {portrait} from './screen.js';
+import {backendName} from './conversation.js';
+
+// A director can edit an absent character without summoning them into the scene.
+export function characters(s){
+ const here=present(s);
+ const list=['player',...ids.slice().sort((a,b)=>Number(!!cast[b].mainCharacter)-Number(!!cast[a].mainCharacter)||cast[a].name.localeCompare(cast[b].name))];
+ const entry=id=>{
+   const mine=id==='player',c=mine?s.config.player:cast[id],p=s.people[id];
+   const status=mine?'Your character':here.includes(id)?'Here with you':p.lastPlace?'Last seen at '+spots[p.lastPlace].name:'Elsewhere';
+   const details=mine?status:[c.mainCharacter?'Main':'',c.role,bond(p)].filter(Boolean).join(' · ');
+   const edit=mine?'playerEdit':'change:'+id;
+   return '<div class="castEntry" data-person="'+esc(id)+'"><button type="button" class="row" data-act="'+(mine?'player':'who:'+esc(id))+'">'+
+    portrait(dressed(s,id))+'<span><b>'+esc(c.name)+'</b><small>'+esc(details)+'</small>'+(!mine?'<small>'+esc(status)+'</small>':'')+'</span></button>'+
+    '<button type="button" class="castEdit" data-act="'+esc(edit)+'" aria-label="Edit '+esc(c.name)+'">'+icon('edit',16)+'Edit</button></div>';
+ };
+ const canAdd=!!s.config.atlas&&ids.length<64;
+ panel('Characters','<small>Edit the people in this scene, wherever they are. Changes carry into continuations. Earlier saves stay as they were.</small>'+
+  '<input id="findCharacter" type="search" aria-label="Find a character" class="searchbox" autocomplete="off" placeholder="Search by name or role">'+
+  '<div class="castEntries">'+list.map(entry).join('')+'<small id="emptyCast" hidden>No matches. Try a different name or role.</small></div>',
+  canAdd?btn('author','Create a character','plus','primary'):'','actions');
+ const search=$('#findCharacter');
+ search.oninput=()=>{
+    const q=search.value.trim().toLowerCase();
+    let count=0;
+    for(const row of document.querySelectorAll('.castEntry')){
+      row.hidden=!row.querySelector('.row').textContent.toLowerCase().includes(q);
+      if(!row.hidden)count++;
+    }
+    $('#emptyCast').hidden=!!count;
+ };
+}
+export function replyDetails(s,row){
+ const source=row?.source;
+ if(!source)return;
+ const model=source.backend==='openrouter',id=row.peer||row.id||row.who;
+ const info=source.backend==='builtin'?'This line came from the game or a scene opening. It did not use model credits.':
+   model?'OpenRouter returned this character’s reply. Check the generation ID in your OpenRouter Activity for the request details.':
+   'An on-device model wrote this reply. No cloud request was used.';
+ const values=[
+   ['Speaker',cast[id]?.name],['Source',backendName(source.backend)],
+   ['Model',source.model],['Generation ID',source.id],
+   ['Tokens in the response and prompt',source.tokens],
+   ['Earlier lines sent',source.lines],
+   ['Meeting records sent',source.agreements],
+   ['Older memories sent',source.older],
+   ['Extra memory search results',source.matches]
+ ];
+ panel('Reply details','<div class="replyDetails">'+values.filter(([,v])=>v!=null&&v!=='').map(([k,v])=>'<div><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>').join('')+
+   '<p>'+esc(model&&!source.id?'This reply was received from OpenRouter. The provider supplied no generation ID.':info)+'</p></div>',
+   btn('ai','Dialogue settings','spark','secondary'),row.tag==='text'?'sms:'+id:'');
+}

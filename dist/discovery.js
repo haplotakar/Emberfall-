@@ -90,7 +90,7 @@ export function destination(cfg,visible){
    if(titled)candidates.push(titled[1]);
    for(const label of candidates){
      const name=clean(label.replace(/^the\s+/i,''));
-     if(!name||/^(?:i|we|you|there|now|here|home|together|tomorrow|today)$/i.test(name))continue;
+     if(!name||/^\d{1,2}\s*[ap]m$/i.test(name)||/^(?:i|we|you|there|now|here|home|together|tomorrow|today)$/i.test(name))continue;
      if([cfg.player,...Object.values(cfg.cast||{})].some(c=>fold(c?.name)===fold(name)))continue;
      if(match&&(fold(match[1]).includes(fold(name))||fold(name).includes(fold(match[1]))))return {key:match[0],name:match[1]};
      if(!/\s/.test(name)&&signals.some(([,r])=>r.test(fold(name))))continue;

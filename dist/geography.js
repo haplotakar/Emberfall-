@@ -203,7 +203,7 @@ export function placeAliases(key){
    tavern:/\b(tavern|bar|pub|lounge|inn|coffee house|kissaten|caf[eé]|tea house|guildhouse)\b/i,
    market:/\b(market(?:place)?|bazaar|shops?|shopping|general store|arcade)\b/i,
    docks:/\b(docks?|station|terminal|bus stop|gate|crossroads|pier|harbou?r|transit)\b/i,
-   work:/\b(work|office|studio|campus|university|workplace|guild hall|workshop|archives|barracks)\b/i,
+   work:/\b(work|office|studio|campus|university|college|school|workplace|guild hall|workshop|archives|barracks)\b/i,
    park:/\b(park|gardens?|grove|trail|beach|outdoors)\b/i,
    landmark:/\b(landmark|temple|shrine|monument|lookout|tower)\b/i,
    veil:/\b(veil|hidden district|secret market|other side|hidden place)\b/i

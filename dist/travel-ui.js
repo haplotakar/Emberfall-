@@ -20,6 +20,7 @@ export function placeChip(s,r){
  return btn('road:place:'+s.log.indexOf(r),found?'View '+name:'Discover '+name,'pin','placeChip');
 }
 const line=x=>'<small>'+esc(x)+'</small>';
+import {areas,areaKey} from './rooms.js';
 export function tripCard(s){
  if(s.trip){
    const {id,to,mode,due,started}=s.trip;
@@ -29,6 +30,9 @@ export function tripCard(s){
      '<div class="pairs">'+btn('road:next','Continue','','secondary')+btn('road:finish','Arrive now','pin','primary')+'</div></section>';
  }
  const q=s.invite;if(!q)return '';
+ if(q.site.room)return '<section class="ticket" aria-label="Walk together"><div class="leg">'+icon('pin',18)+'<b>Go with '+esc(cast[q.id].name)+'?</b></div>'+
+    '<h3>'+esc(q.site.name)+'</h3>'+line('Inside '+spots[s.place].name+' · A short walk')+
+    '<div class="pairs">'+btn('road:no','No','','secondary')+btn('road:yes','Yes','chev','primary')+'</div></section>';
  const options=travelOptions(s,q.id);
  if(!options.includes(q.mode))options.push(q.mode);
  const choices={...arr(options),custom:'Something else…'};
@@ -80,6 +84,7 @@ export function bindTrip(s){
 export function travelTogether(s,id){
  const c=s.config;
  panel('Travel together','<h3>'+esc(cast[id].name)+'</h3>'+line('Choose a destination. You’ll confirm how to travel next.')+
+   (c.atlas?choice('rooms:'+id,'Walk somewhere here',spots[s.place].name,'pin',icon('chev',18)):'')+
    Object.keys(spots).filter(k=>k!==s.place).map(k=>choice('road:invite:'+id+':'+k,spots[k].name,travelTime(c,s.place,k)+' min by your usual route','pin',icon('chev',18))).join('')+
    (c.atlas?field('newDestination','Or name a new place','','maxlength=64 placeholder="Silver Lantern Café"')+btn('road:invite:'+id+':new','Suggest a new place','plus','secondary'):''),'','who:'+id);
 }
@@ -96,14 +101,19 @@ export function roadAction(s,key,storyChoice,places){
    return storyChoice(next=>decide(next,a==='yes',mode,preferred));
  }
  if(a==='next'||a==='finish')return storyChoice(next=>stepTrip(next,a==='finish'));
+ if(a==='inside'&&present(s).includes(k)){
+   const room=areas(s).find(([key])=>key===v&&key!==areaKey(s));
+   if(room)return storyChoice(next=>propose(next,k,{key:next.place,room:v,name:room[1]}));
+   return;
+ }
  if(a==='together'&&present(s).includes(k))return travelTogether(s,k);
  if(a==='invite'){
    const name=v==='new'?$('[data-field=newDestination]').value:spots[v]?.name;
    return storyChoice(next=>{
      const site=v==='new'?makeSite(next.config,name):{key:v,name};
-     if(next.people[k].anger>=15){add(next,k,'“Can we do this another time?”',{literal:true});return true;}
+     if(next.people[k].anger>=15){add(next,'narrator',cast[k].name+' declines the invitation.',{literal:true});return true;}
      if(!propose(next,k,site))return false;
-     add(next,k,'“Let’s go to '+site.name+' together. Ready?”',{literal:true});
+     if(!next.usingModel)add(next,k,'“Let’s go to '+site.name+' together. Ready?”',{literal:true});
      memory(next,k,'We talked about going to '+site.name+' together.');
    });
  }

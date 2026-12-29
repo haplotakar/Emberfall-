@@ -100,7 +100,8 @@ test('An empty home, invitation-only scene and private thoughts do not create st
  s=act(s,'Meet a woman');assert.equal(s.config.cast.guest0.gender,'Female');
  const cfg=tokyo();s=buildScene(cfg,{...sceneDefaults(cfg),closed:true,place:'park'});
  s=act(s,'Look around');assert.deepEqual(s.people,{});
- advance(s,95);s=act(s,'Look around');assert.equal(Object.keys(s.people).length,1);
+ advance(s,95);s=act(s,'Look around');assert.equal(Object.keys(s.people).length,0);
+ s=act(s,'Meet someone new');assert.equal(Object.keys(s.people).length,1);
 });
 test('Thirty design questions and six background prompts for every race, male and female',()=>{
  const cfg=tokyo();
@@ -129,7 +130,8 @@ test('Kitsune everyday appearance, secret and revealed form are distinct in port
  assert.doesNotMatch(JSON.stringify(z.requests),/Nine tails|secret-071/);
  s=act(z.s,'Reveal my identity to '+s.config.cast.guest0.name);
  assert.equal(seenForm(s,'guest0').nature,'Kitsune');
- s=act(s,'Go to the park');assert.equal(seenForm(s,'guest1').nature,'Human');
+ s=act(s,'Go to the park');assert.equal(Object.keys(s.people).length,1);
+ s=act(s,'Meet someone new');assert.equal(seenForm(s,'guest1').nature,'Human');
 });
 test('Generated and legacy saves can switch in any order without map, name or cast bleed',()=>{
  const first=start(tokyo());const second=demo();assert.equal(Object.keys(spots).length,3);

@@ -316,7 +316,7 @@ public class Main extends Activity {
             modelThread.execute(()->{
                 try{
                     if(!hasModel())throw new IllegalStateException("No local model is loaded.");
-                    String result=new String(localReply(bytes(model.getPath()),bytes(sys),bytes(user)),StandardCharsets.UTF_8);
+                    String result=new String(localReply(bytes(model.getPath()),bytes(sys),ReplyService.localMessages(sys,user)),StandardCharsets.UTF_8);
                     js("window.onEmberReply?.("+quote(id)+","+quote(result)+",'')");
                 }catch(Throwable e){js("window.onEmberReply?.("+quote(id)+",'',"+quote(e.getMessage()==null?"Could not run this model.":e.getMessage())+")");}
             });

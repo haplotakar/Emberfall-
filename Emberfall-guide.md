@@ -1,5 +1,11 @@
 # Emberfall player guide
 
+## Updating on Android
+
+If you already play on this phone, open the new APK and choose **Update**. Keep your existing installation. Uninstalling or clearing storage erases local worlds and keys. If Android refuses the update, check that you have the build signed by the same developer before going further.
+
+Open your existing scene and check **Journal → Plans** for agreements recovered from recent texts. To check the voice behind a new reply, tap its source label. **Built-in** means the game supplied that line. **Local AI** uses your installed model. **OpenRouter** opens details you can compare with [OpenRouter Activity](https://openrouter.ai/activity). No one needs your API key to help check a generation ID.
+
 ## Your first scene
 
 1. Choose **New world**. Pick its setting, then answer the follow-up questions. Write your own answers for details the options don’t cover. For a modern setting, start with a country, city and neighborhood. Check the generated places before playing.
@@ -8,6 +14,18 @@
 4. Pick a scene, location, time, tone and guests. Use a quest if you want a clear objective. Decide whether romance belongs in this scene.
 5. Send a message like **\*I fold the letter.\* (I recognize that seal.) Did anyone else see this?** Text inside asterisks describes visible action. Parentheses hold private thoughts. The rest is speech. Address someone by tapping their portrait. Use Whisper when only that listener should hear.
 6. The narrator describes the consequences. When the game calls for a check, roll the on-screen die or enter your own result. Watch health and mana on your character sheet. You can also change the roll mode in Settings.
+
+## Giving each character a voice
+
+Open **Journal → Characters**. Search by name or role and tap **Edit**, even if the character is elsewhere. Give them something they care about and a reason they might hesitate. Under **Voice & mannerisms**, describe the differences between seeing them in person, reading a text and hearing them on the phone. In a world without a phone, the editor shows just the in-person fields.
+
+Try a potter who hates wasting good clay. In person she turns a chipped mug in her hands while she decides what to say. In texts she sends one dry line, then follows up with practical help. On a call she sounds warmer and waits for you to finish. A sample line like “The handle’s a little crooked. So am I.” shows her rhythm. The model decides what fits the moment.
+
+Open **Settings → Character dialogue** or tap the active source beside the message box. **Built-in** uses local game rules. For generated dialogue, install a local chat model on Android or choose a model and tap **Connect OpenRouter**. Saving an image key alone leaves the dialogue setting unchanged. An AI turn may be speech, visible action or a combination in any order. A narrator line can belong to the same response.
+
+You can stay quiet. With AI connected, tap **Let … lead** for a nearby character or open their profile and choose **Give them a turn**. **Get a text** lets a contact write first. In a call, tap **+ → Let them speak**. Each of these requests one character turn. An OpenRouter request can cost credits.
+
+Tap the source next to a reply to open **Reply details**. For OpenRouter, look for the returned model, generation ID, usage when available and the number of earlier lines and meeting records sent. These counts tell you what was provided. The model can still misunderstand. A failed or repeated completion offers **Retry**. Check your provider activity before retrying, as a new request may cost credits.
 
 ## Starting with a text or call
 
@@ -25,11 +43,26 @@ In **Modern** and **Modern magic**, go to **New scene**. Tap the current story a
 
 This is a fictional phone. Real contacts, your microphone and your device’s messaging app are never used. Phone history follows a continued scene, with up to 520 recent texts and call records. A fresh timeline has its own phone. Unsent drafts are temporary. Backups can contain messages. If OpenRouter is enabled, speaking and texting in one turn can create two separately billed replies, each with its own optional memory lookup.
 
+## Making and keeping plans
+
+1. Try **“Want to meet at the garden gate today at three?”** Use a place on your map. The other person can say yes, decline, ask for details or propose a different time.
+2. Look for **Plan confirmed**. A proposal stays under **Journal → Plans → Still discussing** until there is agreement. A counteroffer needs a new yes. Tap the plan to see its location, room and time.
+3. You control your own travel. Check **Journal → Plans** for the estimated time to get there. The other character leaves their routine for the meeting. They normally wait for an hour. Being in the same building in a different room does not count.
+4. If you miss each other, try a call asking **“Which entrance are you at?”** The speaker gets the agreed time, who proposed it, their own position and whether you have already met.
+
+The calendar recognizes common English phrases. For unusual wording, a place you just added, or a date further ahead, record the agreement yourself in **Journal → Plans**. You can add, edit or cancel meetings there. When you first load an earlier version’s save, the game checks the last day of in-world texts once for agreements it can recover. Check anything marked **Recovered from saved texts**.
+
+## Rooms and goodbyes
+
+Tap the area beside the location title. At a college you can move between the entrance, lecture hall, library, cafeteria and other rooms. Choose **Add an area** to create a specific place like the pottery studio. You can also type **\*I go to Room 302.\*** as an action. Invite a companion if you want to go together.
+
+Say goodbye to end the exchange. A character you left has their own schedule and may cross paths with you again. To deliberately meet someone new, seek out a person at a plausible location or create one in **Characters**. Looking around can simply describe the room.
+
 ## Coming back
 
 Open the globe for **Select scene** or **Exit world**. At the welcome screen, select a world, then a saved scene. The most recent one is marked. To branch, choose **New scene**. Continue from an existing scene to keep its clock, relationships, belongings and memories. A fresh timeline starts with the world and character definitions and new game state. Each branch saves separately.
 
-**Regenerate** changes the character’s wording for the same outcome. **Rewind** opens a saved turn in another scene. Review an individual character’s memories in their profile if you don’t mind learning secrets. Back up important scenes with Export before clearing app storage or changing devices. Exported files contain your story and may include private thoughts.
+**Regenerate** requests another version of the character’s response. A different answer to a proposal can change that character’s decision. The game keeps the original clock, your actions and dice results. If regeneration fails, the original reply stays in place. **Rewind** opens a saved turn in another scene. Review an individual character’s memories in their profile if you don’t mind learning secrets. Back up important scenes with Export before clearing app storage or changing devices. Exported files contain your story and may include private thoughts.
 
 ## Hidden identities and backgrounds
 

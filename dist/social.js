@@ -1,6 +1,8 @@
 // Everyday conversations have consequences even without a dialogue provider.
 // Stored plans use stable character IDs, absolute game minutes and place IDs.
 import {formatMoney} from './regions.js';
+import {actorRoom,areaKey} from './rooms.js';
+import {meetingAt,conflicts} from './agenda.js';
 export const meetTime=18*60+45;
 export const meetEnd=meetTime+30;
 const life=(s,id)=>s.people[id].life;
@@ -96,12 +98,12 @@ function exchange(s,cast,a,b,place){
    return act('rest','Would you mind taking over for a minute?','I can manage. Go sit down.',
      B+' took over a task so '+A+' could rest.',B+' gave me a break when I needed it.',A+' looked worn out. I took over for a bit.',4);
  }
- const existing=x.meeting||y.meeting;
+ const at=(day+(s.time%1440>meetTime-60?1:0))*1440+meetTime;
+ const existing=x.meeting||y.meeting||[a,b].some(id=>conflicts(s.people[id],at,at+30));
  // Late shifts and existing arrangements take priority over a new invitation.
  if(!existing&&both(s,a,b)>=42&&cast[a].routine!=='late'&&cast[b].routine!=='late'&&
     !x.encounters.slice(0,2).some(r=>r.topic==='plans'||r.topic==='meeting')&&
     (cast[a].goal==='social'||cast[b].goal==='social'||seed%4===0)){
-   const at=(day+(s.time%1440>meetTime-60?1:0))*1440+meetTime;
    const destination=seed%2?'park':'tavern',spot=placeName(s,destination);
    const details={place:destination,time:at,status:'planned'};
    x.meeting={...details,other:b};y.meeting={...details,other:a};
@@ -133,49 +135,55 @@ function rememberExchange(s,e,place,listeners,memory,add,visible){
  }
  // Only the most audible conversation at a location reaches bystanders.
  for(const id of listeners)if(id!==a&&id!==b)memory(s,id,text,'overheard',place);
- if(visible){
+ if(visible&&s.usingModel){
+   // Incidental background conversations cost no model requests and never
+   // masquerade as the personal reply the player is waiting for.
+   add(s,'narrator',text,{literal:true,ambient:true});
+ }else if(visible){
    add(s,a,'“'+q+'”',{literal:true,ambient:true});
    add(s,b,'“'+r+'”',{literal:true,ambient:true});
    if(important)add(s,'narrator',text,{literal:true,ambient:true});
  }
 }
 export function socialStep(s,cast,activity,memory,add,witness){
- const ids=Object.keys(cast),rooms=new Map(),used=new Set(),heard=new Set(),where={};
+ const ids=Object.keys(cast),rooms=new Map(),used=new Set(),heard=new Set(),where={},position={};
  for(const id of ids){
    const l=life(s,id);
    if(l.meeting&&s.time>=l.meeting.time+30)delete l.meeting;
    const place=where[id]=activity(id,s.time,s)[1];if(!place)continue;
-   if(!rooms.has(place))rooms.set(place,[]);
-   rooms.get(place).push(id);
+   const room=position[id]=place+'/'+actorRoom(s,id,s.time,place);
+   if(!rooms.has(room))rooms.set(room,[]);
+   rooms.get(room).push(id);
  }
  function play(e,place){
-   const audible=!heard.has(place);
-   const listeners=audible?rooms.get(place).filter(id=>activity(id,s.time,s)[1]===place):[];
-   rememberExchange(s,e,place,listeners,memory,add,witness&&s.place===place&&audible);
-   heard.add(place);
+   const room=position[e.a],audible=!heard.has(room);
+   const listeners=audible?rooms.get(room):[];
+   rememberExchange(s,e,place,listeners,memory,add,witness&&room===s.place+'/'+areaKey(s)&&audible);
+   heard.add(room);
  }
  for(const a of ids){
    const e=life(s,a).meeting;
    if(!e||e.time!==s.time||used.has(a))continue;
    const b=e.other,A=cast[a].name,B=cast[b].name,spot=placeName(s,e.place);
    used.add(a);used.add(b);
-   const arrived=where[a]===e.place&&where[b]===e.place;
+   const arrived=position[a]===e.place+'/main'&&position[b]===position[a]&&![a,b].some(id=>meetingAt(s.people[id],s.time));
    e.status=life(s,b).meeting.status=arrived?'kept':'missed';
    if(arrived){
      play({a,b,topic:'meeting',q:'I’m glad you came.',r:'I was looking forward to this.',text:A+' and '+B+' kept their appointment at '+spot+'.',
            one:'I caught up with '+B+' at '+spot+'.',two:'I caught up with '+A+' at '+spot+'.',delta:5},e.place);
    }else for(const [id,other] of [[a,b],[b,a]]){
-     const waited=where[id]===e.place,otherName=cast[other].name;
+     const waited=position[id]===e.place+'/main'&&!meetingAt(s.people[id],s.time),otherName=cast[other].name;
      const line=waited?'I waited for '+otherName+' at '+spot+', but we missed each other.':'I couldn’t make my meeting with '+otherName+'.';
      if(waited)adjust(s,id,other,-3);
      logEvent(s,id,other,where[id],'missed',line,line);
      memory(s,id,line,'important',where[id]||null);
-     if(waited&&witness&&s.place===e.place)add(s,'narrator',cast[id].name+' keeps checking the time, then leaves.',{literal:true,ambient:true});
+     if(waited&&witness&&s.place===e.place&&areaKey(s)==='main')add(s,'narrator',cast[id].name+' keeps checking the time, then leaves.',{literal:true,ambient:true});
    }
  }
  if(s.time%1440===meetEnd)return;
- for(const [place,occupants] of rooms){
-   const available=occupants.filter(id=>!used.has(id));
+ for(const occupants of rooms.values()){
+   const place=where[occupants[0]];
+   const available=occupants.filter(id=>!used.has(id)&&!meetingAt(s.people[id],s.time)&&!(s.people[id].visit?.reason==='Finishing a conversation.'&&s.people[id].visit.until>s.time));
    if(available.length<2)continue;
    for(let [a,b] of pairsFor(s,available)){
      const x=life(s,a),y=life(s,b);

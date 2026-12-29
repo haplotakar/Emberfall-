@@ -1,4 +1,9 @@
 import {$,esc,btn,ib,choice,icon,panel,close,toast,area,sel,field,toggle,readFields,pickFile,arr} from './ui.js';
+import {planLink,plansAction} from './plans-ui.js';
+import {restoreTextPlans} from './plans.js';
+import {areaKey,areas,roomTitle} from './rooms.js';
+import {moveRoom,useModel} from './world.js';
+import {characters,replyDetails} from './cast-ui.js';
 import {connected,hasPhone,canUsePhone,canShow,phoneContact,dial,answerCall,endCall,readThread} from './phone.js';
 import {phoneHome,openMessages,reviewMessage,attached,attach,detach} from './phone-ui.js';
 import {cast,ids,items,spots,add,advance,awayMinutes,activity,clock,day,journey,bond,present,observe,note,arrival} from './world.js';
@@ -15,7 +20,8 @@ import {locationsPanel,sitesAction} from './environment.js';
 import {drawingAction,outfitTrial} from './illustrate.js';
 import {roadAction} from './travel-ui.js';
 import {bindKeyboard} from './keyboard.js';
-import {preservePins} from './memory.js';
+import {planDay} from './life.js';
+import {preservePins,renameVoice} from './memory.js';
 import {preferredArt,artChoices,stylePanel} from './art-direction.js';
 import {trialAction,trialPanel} from './tryart.js';
 import {startStudio,studioAction} from './studio.js';
@@ -25,7 +31,7 @@ import {currency,presets,diceModes,activate,themeText,sceneFile,relations,skills
 import {buildScene,sceneDefaults} from './scenes.js';
 import {paintHome,sceneList,startSceneMenu} from './home.js';
 import {providers as keyProviders,openKeys,hasKey,keyControls,chooseKey,forget,savedCredential} from './credentials.js';
-import {stageTurn,resolveCheck,suggestions} from './engine.js';
+import {stageTurn,resolveCheck,suggestions,addressedDraft} from './engine.js';
 import {showRoll} from './dice.js';
 import {alternateTake} from './dialogue.js';
 import {portrait,stats,refresh,setMode,currentAim,pic,display} from './screen.js';
@@ -87,8 +93,9 @@ async function openSave(id){
 function draw(scroll=true){
   if(!s){welcome();return;}
   document.body.classList.remove('intro');$('#welcome').replaceChildren();
+  useModel(s,sessionAI);
   if(!present(s).includes(target))target=null;
-  refresh(s,mode,target,busy,!!sessionAI,scroll);
+  refresh(s,mode,target,busy,sessionAI?.type,scroll);
 }
 async function resume(){
   await openKeys();
@@ -121,6 +128,9 @@ async function generate(resuming=false){
   if(!r)return;
   close();
   if(!sessionAI&&!resuming){
+    if(r.backend||s.log[r.index]?.delivery==='failed'){
+      toast('Choose a dialogue model to retry this reply.');return ai();
+    }
     r.variant=((r.variant||0)+1)%4;
     replaceLine(s,r,alternateTake(s,r,r.variant));
     draw();await commit();return;
@@ -131,7 +141,9 @@ async function generate(resuming=false){
   // before submitting either. Android can finish both after the UI closes.
   const requests=[r,...(r.follow?[r.follow]:[])];
   if(!resuming){
-    for(const request of requests)request.backend=sessionAI.type;
+    for(const request of requests){
+      request.backend=sessionAI.type;request.model=sessionAI.model||native()?.modelName?.()||'On-device model';
+    }
     if(r.follow)r.follow.job=uid();
   }
   const keys=[key,...(r.follow?[r.follow.job]:[])];
@@ -150,15 +162,33 @@ async function generate(resuming=false){
   };
   const results=await Promise.allSettled(requests.map(run));
   const failed=results.findIndex(item=>item.status==='rejected');
+  for(const [i,result] of results.entries()){
+    if(result.status!=='rejected')continue;
+    const request=requests[i],row=s.log[request.index];
+    if(!row||row.text)continue;
+    row.delivery='failed';
+    row.problem=controller.signal.aborted?'Stopped.':String(result.reason?.message||'No reply received.').slice(0,450);
+    row.source={backend:request.backend==='cloud'?'openrouter':'local',model:request.model};
+    if(request.playerPlan)row.planChange=request.playerPlan;
+  }
   delete r.follow;delete s.pending;
   for(const request of requests)delete request.job;
-  s.lastReply=failed<0?requests.at(-1):requests[failed];
+  // Each half of a mixed turn can be retried independently. No tap may
+  // resubmit the successful half, or silently pay for two failed requests.
+  const failures=requests.filter((_,i)=>results[i].status==='rejected');
+  s.lastReply=failures[0]||r.retryNext||requests.at(-1);
+  if(failures[1])s.lastReply.retryNext=failures[1];
   if(ending&&connected(s)?.mode==='call'){
+    const last=s.log[r.index];
+    if(last?.delivery==='failed'&&last.channel==='call')s.log.splice(r.index,1);
     const before={...s,phone:{...s.phone}};
     endCall(s);callTransition(before,s);delete s.lastReply;
   }else if(failed>=0){
     const reason=controller.signal.aborted?'Stopped.':results[failed].reason?.message||'No reply received.';
-    toast(reason+' Previous reply kept.');add(s,'event',reason+' Tap regenerate to try again.');
+    const kept=!!s.log[requests[failed].index]?.text;
+    // Failed deliveries already own a live status and a Retry button.
+    // A second floating message would obscure the player's next input.
+    if(kept)add(s,'event',reason+' Previous reply kept.',{literal:true});
   }
   ending=false;
   await commit();
@@ -167,11 +197,11 @@ async function generate(resuming=false){
 }
 async function send(turn){
   if(busy){controller?.abort();return;}
-  if((!turn.text.trim()&&!turn.sms&&!turn.show)||s.pendingCheck||s.invite||connected(s)?.mode==='ring')return;
+  if((!turn.text.trim()&&!turn.sms&&!turn.show&&!turn.lead)||s.pendingCheck||s.invite||connected(s)?.mode==='ring')return;
   let result;
-  try{result=stageTurn(s,turn);}catch(e){toast(e.message);return;}
+  try{result=stageTurn(s,turn,Math.random,!!sessionAI);}catch(e){toast(e.message);return;}
   if(turn.sms)detach(s,true);
-  if(!turn.show){$('#input').value='';$('#input').style.height='';}
+  if(!turn.show&&!turn.lead){$('#input').value='';$('#input').style.height='';}
   close();
   if(result.waiting){s=result.s;draw();await commit();return;}
   return finishTurn(result);
@@ -180,6 +210,7 @@ async function storyChoice(fn){
   if(!s||s.pendingCheck||busy||navigating)return;
   const next={...structuredClone({...s,config:null}),config:s.config};
   try{
+    useModel(next,sessionAI);
     if(fn(next)===false){activate(s.config);return toast('This choice is no longer available.');}
   }catch(e){activate(s.config);return toast(e.message);}
   next.turn++;observe(next);
@@ -195,12 +226,12 @@ async function finishTurn(result,manual=false){
   if(result.requests.length){
     // Save each speaker's own prompt. A mixed turn can have a local reply
     // and a private text. Each generation receives only its own prompt.
-    const packed=r=>({id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,prompt:r.prompt,base:r.row.text,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
+    const packed=r=>({id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
     const first=result.requests[0],second=result.requests.find(r=>r!==first&&r.channel==='text');
-    const r=second&&(first.fixed||first.id===second.id||!sessionAI)?second:first;
+    const r=second&&!sessionAI?second:first;
     s.lastReply=packed(r);
-    if(sessionAI&&!r.fixed){
-      if(second&&r!==second&&!second.fixed)s.lastReply.follow=packed(second);
+    if(sessionAI){
+      if(second&&r!==second)s.lastReply.follow=packed(second);
       return generate();
     }
     s.lastReply.started=true;
@@ -213,7 +244,7 @@ function nearby(){
     '<p>It’s quiet here. Try visiting a public place or waiting for someone.</p>'+
     (s.config.atlas&&s.place==='home'&&!sharesHome(s.config)?minor('You live alone. Nobody will appear here unless invited.'):'')+
     '' ,
-    btn('travel','Travel','map','primary'));
+    btn('characters','Characters','group','secondary')+btn('travel','Travel','map','primary'));
   if(s.config.atlas){
     if(canMeet(s)&&(s.place!=='home'||sharesHome(s.config)))$('.pbody').insertAdjacentHTML('beforeend',choice('meet','Meet someone',s.place==='home'?'Look for someone who lives here.':'Introduce a new person here.','group',arrow));
     if(ids.length<64)$('.pbody').insertAdjacentHTML('beforeend',choice('author','Create a character','Design someone to join this scene.','plus',arrow));
@@ -227,6 +258,7 @@ const modeLabel=()=>!sessionAI?'Built-in responses':sessionAI.type==='local'?'Lo
 function ai(){
   const installed=native()?.hasModel(),model=installed?native().modelName():'';
   panel('Character dialogue','<p>Now using <b>'+esc(modeLabel())+'</b></p>'+
+    (!sessionAI&&hasKey('openrouter')?hintLine('Your OpenRouter key is saved. Choose a chat model and tap Connect OpenRouter to use it for replies.'):'')+
     choice('builtin','Built-in responses','Offline story rules and scripted replies. No model or key required.','feather',!sessionAI?icon('check'):'')+
     (native()?choice(installed?'local':'pickmodel','On-device AI',installed?model:'Import a compatible GGUF chat model from your phone.','spark',sessionAI?.type==='local'?icon('check'):arrow)+
       (!installed?btn('chatDownload','Download Stheno · 4.92 GB','drop','secondary'):'')+
@@ -282,6 +314,8 @@ function who(id){
   const c=inCostume(dressed(s,id),garment(s,id)),p=s.people[id],here=present(s).includes(id);
   panel(c.name,'<div class="preview">'+portrait(dressed(s,id),'large')+'<span><h3>'+esc(c.role)+'</h3>'+minor(c.age+' · '+(sexOf(c)||'Adult'))+minor(here?activity(id,s.time,s)[2]:p.lastPlace?'Last seen at '+spots[p.lastPlace].name:'Not here')+'</span></div>'+
     (canUsePhone(s)?'<div class="pairs">'+btn('sms:'+id,'Text','message','secondary')+btn('dial:'+id,'Call','phone','secondary')+'</div>':'')+
+    (here&&sessionAI&&!connected(s)&&!s.trip&&!s.invite?choice('lead:'+id,'Give them a turn','Let '+c.name+' react or take the lead. Uses one AI reply.','spark',arrow):'')+
+    (sessionAI&&canUsePhone(s)?choice('lead:'+id+':text','Get a text','Let '+c.name+' write first. Uses one private AI reply.','message',arrow):'')+
     choice('wardrobe:'+id,'Wardrobe',garment(s,id).name,'bag',arrow)+
     (illustration(c)?choice('art:'+id,'Full illustration','View character artwork.','eye',arrow):'')+
     (s.config.magic?hintLine('Mana   '+p.mana.toLocaleString()+' / '+c.maxMana.toLocaleString()+' MP'):'')+
@@ -293,6 +327,7 @@ function who(id){
     (here?choice('whisper:'+id,'Whisper privately','Only '+c.name+' hears your words.','lock',arrow)+
       (!s.trip&&selfAware(s,id)&&mayCast(s.config,c)&&c.maxMana?choice('healer:'+id,'Ask for healing','Costs '+c.name+' 15 MP.','drop',arrow):'')+
       (!s.trip&&selfAware(s)&&s.config.player.hidden&&!p.knowsForm?choice('confide:'+id,'Reveal your secret','Tell only '+c.name+' your true identity.','eye',arrow):''):'')+
+    choice('planEdit:'+id,'Make a plan','Set a time, location and activity.','hourglass',arrow)+
     choice('change:'+id,'Edit character','Portrait, personality and voice.','edit',arrow)+choice('mind:'+id,'Character memory','Director view · Savings '+formatMoney(s.config,p.life.money),'journal',arrow),
     here?foot('to:'+id,'Talk to '+c.name,'chat'):'','nearby');
 }
@@ -325,8 +360,9 @@ function magic(){
     (l.rules?minor(l.rules):'')+minor('Other spells can be described in chat. Custom lore guides the story, while game rules handle these actions.'),'','actions');
 }
 function journal(){
-  panel('Journal','<h3>'+esc(s.scene.title)+'</h3>'+hintLine(currentAim(s))+
+  panel('Journal','<h3>'+esc(s.scene.title)+'</h3>'+hintLine(currentAim(s))+planLink(s)+
     btn('scene','Start another scene','spark','secondary')+choice('player','Your character',s.name+' · '+speciesOf(s.config.player),'user',arrow)+
+    choice('characters','Characters','View and edit your whole cast.','group',arrow)+
     '<h3>Recent events</h3>'+(s.journal.slice(0,60).map(m=>'<div>'+minor('Day '+day(m.time)+' · '+clock(m.time)+' · '+spots[m.place].name)+'<p>'+esc(themeText(m.text))+'</p></div>').join('')||minor('Important discoveries and decisions will appear here.'))+
     area('notes','Private notes',s.notes||'','Record a clue or a plan…',5000),foot('notes','Save notes','check'));
 }
@@ -347,9 +383,22 @@ function openPlaces(key=''){
     s.config=cfg;activate(cfg);delete s.lastReply;undo=null;await commit();draw(false);
   }},key);
 }
+function areaPanel(id=null){
+  if(!s.config.atlas||id&&!present(s).includes(id))return;
+  const group=id?'Where will you go with '+cast[id].name+'?':'You walk alone unless you invite someone.';
+  const here=areaKey(s),title=spots[s.place].name;
+  const together=present(s).map(other=>choice('rooms:'+other,cast[other].name,'Invite to walk with you','',portrait(dressed(s,other)))).join('');
+  const destinations=areas(s).map(([key,name,description])=>key===here?
+    '<div class="currentRoom">'+icon('pin',17)+'<span><b>'+esc(name)+'</b><small>You are here</small></span></div>':
+    choice(id?'road:inside:'+id+':'+key:'walkRoom:'+key,name,description,'',arrow)).join('');
+  panel('Explore here','<h3>'+esc(title)+'</h3>'+minor(group)+
+    (together&&!id?'<details class="walkWith"><summary>Invite someone along</summary>'+together+'</details>':'')+
+    destinations, id?'':btn('newRoom','Add an area','plus','secondary'),id?'rooms':'travel');
+}
 function travelPanel(){
   const c=s.config,t=c.atlas;
   panel('Travel',(t?'<h3>'+esc(t.region)+'</h3>'+minor(t.season+' · '+travelMode(c)+' · Day '+day(s.time)+' · '+clock(s.time)):'')+
+    (t?choice('rooms','Explore here',roomTitle(s)+' · '+spots[s.place].name,'pin',arrow):'')+
     choice('places','Places & scenery','Add a destination or create location artwork.','pin',arrow)+
     (present(s).length?choice('travelWith','Travel together','Ask someone nearby to join you.','group',arrow):'')+
     '<div class="cards mapcards">'+Object.entries(spots).map(([k,spot])=>{
@@ -370,8 +419,9 @@ function worldDetails(t,c){
     '<h3>Life here</h3>'+minor([c.locations.home,t.household,t.job,t.people].filter(Boolean).join(' · ')):'';
 }
 function actions(){
-  const handy=[...(s.lastReply?[['regenerate','Regenerate','refresh']]:[]),['checkpoint','Rewind','back'],['player','Character','user'],['nearby','Nearby','group'],['travel','Travel','map'],['wait','Pass time','hourglass'],['dice','Roll dice','dice'],...(s.config.magic?[['magic','Abilities','spark']]:[]),['journal','Journal','journal'],['pack','Inventory','bag'],['selectScene','Select scene','journal'],['worlds','World menu','world'],['home','Exit world','home'],['help','How to play','help'],['settings','Settings','settings']];
+  const handy=[...(s.lastReply?[['regenerate','Regenerate','refresh']]:[]),['checkpoint','Rewind','back'],['characters','Characters','group'],['plans','Plans','hourglass'],['player','My profile','user'],['nearby','Nearby','group'],['travel','Travel','map'],['wait','Pass time','hourglass'],['dice','Roll dice','dice'],...(s.config.magic?[['magic','Abilities','spark']]:[]),['journal','Journal','journal'],['pack','Inventory','bag'],['selectScene','Select scene','journal'],['worlds','World menu','world'],['home','Exit world','home'],['help','How to play','help'],['settings','Settings','settings']];
   if(connected(s))return panel('On a call',minor('Only plain speech reaches the caller. Use *actions* or (thoughts) for what happens on your side.')+
+    (sessionAI?choice('lead:'+connected(s).id+':call','Let them speak','Uses one AI reply on the call.','spark',arrow):'')+
     btn('hangup','Hang up','hangup','endCall')+(undo?btn('undo','Undo last turn','back','light'):'')+btn('settings','Settings','settings','secondary'));
   if(hasPhone(s.config))handy.unshift(['phone','Phone','mobile']);
   if(atShop(s))handy.unshift(['shopOutfit','Shop for clothes','bag']);
@@ -432,6 +482,7 @@ async function worlds(){
   panel('World menu','<h3>'+esc(s.config.title)+'</h3>'+minor(s.scene.title+' · '+s.name)+
     choice('selectScene','Select scene','Resume a saved scene or create a new one.','journal',arrow)+
     choice('home','Exit world','Save your progress and return to Select world.','home',arrow)+
+    choice('characters','Characters','Edit your character and everyone in this story.','group',arrow)+
     choice('facts','World details',s.config.atlas?.region||s.config.title,'map',arrow)+
     choice('places','Places & scenery','Discover, create and illustrate destinations.','pin',arrow)+
     (draft?'<div class="linepair">'+choice('resumeSetup','Resume world creation',draft.cfg.title||presets[draft.cfg.preset].title+' · Draft','edit',arrow)+ib('discardDraft','close','Discard setup draft')+'</div>':'')+
@@ -466,8 +517,8 @@ async function route(key){
   if(a==='studio')return studioAction(k,key.split(':')[2]);
   if(a==='hangup'&&busy&&connected(s)?.mode==='call'){ending=true;controller?.abort();return;}
   if(busy&&a!=='close')return toast('Finish or stop the current reply first.');
-  if(s&&connected(s)&&['go','meet','travel','travelWith','road','wait','rest','until','waitFor','to','whisper','roll','work','magic','spell','dice','item','buy','give','dial','healer','confide','nature','reviewBuy','wardrobe','author','change','playerEdit','tip','shopOutfit','closet','places','sites'].includes(a))return toast('Finish your call first.');
-  if((s?.trip||s?.invite)&&['go','wait','until','waitFor','rest','work','item','give','buy','meet','author','change','playerEdit','magic','spell','healer','confide','nature','roll','dice','actions','travel','scene','startScene'].includes(a)){close();$('#story').scrollTop=$('#story').scrollHeight;return toast(s.invite?'Choose Yes or No on the invitation.':'Finish this journey first.');}
+  if(s&&connected(s)&&['go','walkRoom','newRoom','saveRoom','meet','travel','travelWith','road','wait','rest','until','waitFor','to','whisper','roll','work','magic','spell','dice','item','buy','give','dial','healer','confide','nature','reviewBuy','wardrobe','author','change','playerEdit','tip','shopOutfit','closet','places','sites'].includes(a))return toast('Finish your call first.');
+  if((s?.trip||s?.invite)&&['go','planEdit','savePlan','planCancel','dropPlan','rooms','walkRoom','newRoom','saveRoom','wait','until','waitFor','rest','work','item','give','buy','meet','author','change','playerEdit','magic','spell','healer','confide','nature','roll','dice','actions','travel','scene','startScene'].includes(a)){close();$('#story').scrollTop=$('#story').scrollHeight;return toast(s.invite?'Choose Yes or No on the invitation.':'Finish this journey first.');}
   if(s?.pendingCheck&&!['home','worlds','selectScene','saves','load','rollCheck','manualRoll','enterRoll','cancelRoll','close','art','who','player','mind','help','nearby','journal','notes','export'].includes(a)){close();return toast('Roll the die or cancel the action first.');}
   switch(a){
     case 'phone':if(s&&hasPhone(s.config))return phoneHome(s,k);break;
@@ -490,7 +541,7 @@ async function route(key){
       if(!canShow(s,+k,id))return reviewMessage(s,+k);
       return send({text:'',show:{key:+k,id}});
     }
-    case 'dial':return storyChoice(next=>dial(next,k));
+    case 'dial':return storyChoice(next=>dial(next,k,!!sessionAI));
     case 'answerCall':return storyChoice(answerCall);
     case 'hangup':return storyChoice(next=>endCall(next));
     case 'decline':return storyChoice(next=>endCall(next,true));
@@ -526,7 +577,7 @@ async function route(key){
     case 'scene':case 'fresh':return createScene(k||s.id,a==='fresh');
     case 'facts':worldFacts();break;
     case 'meet':return doIt('Meet someone new');
-    case 'rollCheck':if(s.pendingCheck)return finishTurn(resolveCheck(s));break;
+    case 'rollCheck':if(s.pendingCheck)return finishTurn(resolveCheck(s,null,Math.random,!!sessionAI));break;
     case 'manualRoll':{
       const q=s.pendingCheck;if(!q)break;
       panel('Enter your d20 roll',hintLine(q.title+' +'+q.bonus+' · Target '+q.dc)+
@@ -538,7 +589,7 @@ async function route(key){
       if(!s.pendingCheck)break;
       const input=$('[data-field=face]'),value=Number(input.value);
       if(!Number.isInteger(value)||value<1||value>20){input.setCustomValidity('Enter a whole number from 1 to 20.');input.reportValidity();input.oninput=()=>input.setCustomValidity('');return;}
-      return finishTurn(resolveCheck(s,value),true);
+      return finishTurn(resolveCheck(s,value,Math.random,!!sessionAI),true);
     }
     case 'cancelRoll':{
       const q=s.pendingCheck;if(!q)break;
@@ -554,6 +605,8 @@ async function route(key){
     case 'author':case 'resumeSetup':case 'change':case 'create':case 'clone':case 'playerEdit':
       wizard(a==='change'?key:a,s,async (newState,cfg,balanceEdit)=>{
         if(cfg){
+          const before=k?s.config.cast[k]:s.config.player,after=k?cfg.cast[k]:cfg.player;
+          renameVoice(s,k||'player',before.name,after.name);
           if(balanceEdit!=null)setBalance(s,k||'player',balanceEdit);
           if(k&&cfg.cast[k]){
             const p=s.people[k],c=cfg.cast[k];
@@ -576,6 +629,7 @@ async function route(key){
           }
           delete s.lastReply;
           s.config=cfg;s.name=cfg.player.name;s.mana=Math.min(k?s.mana:cfg.player.mana,cfg.player.maxMana);activate(cfg);
+          if(k&&cfg.atlas&&['goal','base','routine','resides'].some(f=>before[f]!==after[f]))planDay(s,cast,k);
         }
         else if(a==='author'){undo=s;s=newState;target=s.last;mode='say';close();draw();await commit(undo);return;}
         else {newState.world=uid();newState.id=uid();s=newState;$('#input').value='';$('#input').style.height='';lastHidden=null;}
@@ -583,11 +637,22 @@ async function route(key){
       },a==='resumeSetup'?await getPref('setupDraft'):null);break;
     case 'mk':await makeAction(key,sessionAI,forgetKey);break;
     case 'close':close();break;
-    case 'mode':mode=k;setMode(mode,target,!!sessionAI,connected(s));break;
+    case 'mode':mode=k;setMode(mode,target,sessionAI?.type,connected(s));break;
+    case 'lead':return send({text:'',lead:{id:k,channel:key.split(':')[2]||null}});
     case 'tip':await send(suggestions(s)[+k]);break;
     case 'nearby':nearby();break;
+    case 'characters':return characters(s);
+    case 'plans':case 'planEdit':case 'savePlan':case 'planCancel':case 'dropPlan':return plansAction(s,key,storyChoice,()=>s);
+    case 'receipt':return replyDetails(s,s.log[+k]);
+    case 'smsReceipt':return replyDetails(s,s.phone?.book.find(entry=>entry.key===+k));
     case 'worlds':return worlds();
-    case 'regenerate':if(s.lastReply&&sessionAI)s.lastReply.variant=(s.lastReply.variant||0)+1;return generate();
+    case 'retryNext':{
+      const current=s.lastReply,other=current?.retryNext;
+      if(!other)return;
+      delete current.retryNext;other.retryNext=current;s.lastReply=other;
+      return generate();
+    }
+    case 'regenerate':if(s.lastReply&&sessionAI&&s.log[s.lastReply.index]?.text)s.lastReply.variant=(s.lastReply.variant||0)+1;return generate();
     case 'notices':native().notifications();break;
     case 'actions':actions();break;
     case 'help':help();break;
@@ -608,11 +673,28 @@ async function route(key){
     }
     case 'give':return doIt('Give the flower to '+cast[k].name,k);
     case 'buy':return doIt('Buy '+items[k].name);
-    case 'to':case 'whisper':target=k;mode='say';close();draw(false);if(a==='whisper')$('#input').value='*whisper* ';$('#input').focus();break;
+    case 'to':case 'whisper':{
+      const box=$('#input');
+      // Preserve any action or private thought already drafted. Switching
+      // addressees must never convert an unsent thought to spoken dialogue.
+      const next=addressedDraft(box.value,mode,a==='whisper');
+      if(next.length>box.maxLength)return toast('Shorten your draft before switching speakers.');
+      box.value=next;target=k;mode='say';close();draw(false);
+      box.dispatchEvent(new Event('input'));box.focus();break;
+    }
     case 'confide':return doIt('Reveal my identity to '+cast[k].name,k);
     case 'healer':return send({text:cast[k].name+', can you heal me?',mode:'say',target:k});
     case 'magic':magic();break;
     case 'spell':return doIt(({light:'Cast light',form:s.transformed?'Shift back':'Transform',fire:'Breathe fire',heal:'Cast healing',fireball:'Cast fireball'})[k]);
+    case 'rooms':return areaPanel(k);
+    case 'walkRoom':return storyChoice(next=>moveRoom(next,{room:k}));
+    case 'newRoom':return panel('Add an area',minor('Create a room or another area inside '+spots[s.place].name+'. It stays in this story.')+
+      field('newArea','Area name','','maxlength=48 placeholder="Room 302"'),foot('saveRoom','Create & enter','pin'),'rooms');
+    case 'saveRoom':{
+      const title=$('[data-field=newArea]').value.trim();
+      if(!title)return toast('Enter an area name.');
+      return storyChoice(next=>moveRoom(next,{title}));
+    }
     case 'travel':travelPanel();break;
     case 'go':if(k===s.place){close();return;}return doIt((s.config.atlas?'Go to ':'Walk to ')+spots[k].name);
     case 'wait':waitPanel();break;
@@ -721,6 +803,11 @@ async function load(copy){
   if(!copy)return;
   if(s&&s.id!==copy.id&&hasPhone(s.config))detach(s);
   activate(copy.config);s=copy;heldScene=null;target=null;undo=null;mode='say';lastHidden=null;$('#input').value='';$('#input').style.height='';
+  useModel(s,sessionAI);
+  const recovered=restoreTextPlans(s);
+  if(recovered){
+    observe(s);toast('Recovered '+recovered+' plan'+(recovered>1?'s':'')+' from texts. Review in Journal.');
+  }
   if(s.pending&&s.lastReply)return generate(true);
   const n=s.pendingCheck?0:awayMinutes(s);if(n){advance(s,n,false);observe(s);add(s,'event',n+' minutes passed while you were away.');}
   close();draw();await commit();

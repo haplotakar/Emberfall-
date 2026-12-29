@@ -1,0 +1,71 @@
+package app.fableweave;
+
+import java.io.*;
+import java.net.*;
+import java.nio.file.*;
+import java.lang.reflect.*;
+import org.json.*;
+
+/** Capture the real Android request without connecting to a provider. */
+public final class DialogueWire {
+    static ByteArrayOutputStream body;
+
+    static final class Recorded extends HttpURLConnection {
+        Recorded(URL url) {super(url);body=new ByteArrayOutputStream();}
+        public void connect() {throw new AssertionError("Unexpected network connection");}
+        public void disconnect() {}
+        public boolean usingProxy() {return false;}
+        public OutputStream getOutputStream() {
+            if(!"POST".equals(getRequestMethod())||!"Bearer test".equals(getRequestProperty("Authorization"))
+               ||getInstanceFollowRedirects())throw new AssertionError("Request headers");
+            return body;
+        }
+        public int getResponseCode() {return 200;}
+        public InputStream getInputStream() throws IOException {
+            String answer="{\"model\":\"test/served\",\"id\":\"gen-ab_12\",\"usage\":{\"total_tokens\":495},"
+                +"\"choices\":[{\"message\":{\"content\":\"I kept the cup.\"}}]}";
+            return new ByteArrayInputStream(answer.getBytes("UTF-8"));
+        }
+    }
+    static void check(Object job,String key,Object expected) throws Exception {
+        Field f=job.getClass().getDeclaredField(key);
+        f.setAccessible(true);
+        if(!expected.equals(f.get(job)))throw new AssertionError("Receipt field "+key);
+    }
+    public static void main(String[] args) throws Exception {
+        URL.setURLStreamHandlerFactory(protocol->new URLStreamHandler(){
+            protected URLConnection openConnection(URL u) {
+                if(!u.toString().equals("https://openrouter.ai/api/v1/chat/completions"))throw new AssertionError(u);
+                return new Recorded(u);
+            }
+        });
+        Class<?> actor=Class.forName("app.fableweave.ReplyService$Job");
+        Constructor<?> create=actor.getDeclaredConstructor(String.class,String.class,String.class,String.class,String.class,String.class);
+        create.setAccessible(true);
+        Method remote=ReplyService.class.getDeclaredMethod("remote",actor,String.class,String.class);
+        remote.setAccessible(true);
+        JSONArray tests=new JSONArray(new String(Files.readAllBytes(Paths.get(args[0])),"UTF-8"));
+        JSONArray actual=new JSONArray();
+        for(int i=0;i<tests.length();i++){
+            JSONObject row=tests.getJSONObject(i);
+            String system=row.getString("system"),event=row.getString("event");
+            Object job=create.newInstance("test"+i,system,event,"test/selected","test","");
+            if(!"I kept the cup.".equals(remote.invoke(null,job,system,event)))throw new AssertionError("Reply content");
+            check(job,"generationId","gen-ab_12");
+            check(job,"actualModel","test/served");
+            check(job,"totalTokens",495);
+            JSONObject post=new JSONObject(body.toString("UTF-8"));
+            JSONArray sent=post.getJSONArray("messages");
+            String[] local=new String(ReplyService.localMessages(system,event),"UTF-8").split("\0",-1);
+            if(local.length!=sent.length()-1||local.length%2!=1)throw new AssertionError("Local count");
+            for(int j=0;j<local.length;j++){
+                JSONObject line=sent.getJSONObject(j+1);
+                if(!(j%2==0?"user":"assistant").equals(line.getString("role"))
+                        ||!local[j].equals(line.getString("content").replace('\0',' ')))
+                    throw new AssertionError("Local dialogue role");
+            }
+            actual.put(post);
+        }
+        Files.write(Paths.get(args[1]),actual.toString().getBytes("UTF-8"));
+    }
+}

@@ -6,7 +6,8 @@ import {planDay} from './life.js';
 import {placeAliases,placeKeys,placeScene,placeArt} from './geography.js';
 import {formatMoney} from './regions.js';
 import {fundWorld,startingMoney} from './finance.js';
-import {setGender} from './names.js';
+import {setGender,seedOf} from './names.js';
+import {campusAt} from './rooms.js';
 const originals=structuredClone(cast),baseSpots=structuredClone(spots);
 export const core=Object.keys(originals);
 export const presets={
@@ -87,7 +88,7 @@ export function blankConfig(type='fantasy'){
   Object.assign(cfg.player,{name:'',goal:''});setGender(cfg.player,'');
   return cfg;
 }
-export function dailyRoute(c){
+export function dailyRoute(c,id='',cfg=null){
   const home=c.resides?'home':null,base=c.base||'work';
   const route=[[0,home,'Resting at home'],[390,home,'Getting ready for the day'],[480,'docks','On the way to work'],
     [510,base,'Working as '+c.role.toLowerCase()],[720,base==='tavern'?'park':'tavern','Taking a lunch break'],
@@ -96,6 +97,26 @@ export function dailyRoute(c){
   if(c.routine==='late')return [[0,base,'Working a late shift'],[150,home,'Getting some sleep'],[700,'market','Picking up supplies'],[1020,'park','Taking a walk'],[1080,base,'Starting a late shift']];
   if(c.routine==='home')return [[0,home,'Resting'],[420,home,'Preparing breakfast'],[620,'market','Running errands'],[720,home,'Making lunch'],[1020,'park','Taking a walk'],[1100,home,'Reading at home']];
   if(c.routine==='traveler')return [[0,home,'Resting'],[440,'docks','Checking the route'],[570,'market','Picking up supplies'],[730,'tavern','Having lunch'],[845,base,'Exploring'],[1040,'landmark','Taking in the view'],[1150,'tavern','Catching up on the news'],[1340,home,'Resting']];
+  if(!cfg?.atlas)return route;
+  // Stagger ordinary breaks and commutes. A stable id keeps the timing
+  // unchanged when someone edits a portrait, name or voice.
+  const seed=seedOf(id),shift=5*(seed%5-2);
+  const campus=campusAt(cfg,base),student=campus&&/student|classmate|pupil|scholar/i.test(c.role);
+  const teaching=campus&&/teacher|professor|lecturer|instructor/i.test(c.role);
+  const evening=seed%3;
+  if(student||teaching){
+    return [[0,home,'Sleeping at home'],[390+shift,home,'Getting ready for class'],
+      [470+shift,'docks','On the way to campus'],[510,base,student?'Attending a morning lecture':'Teaching a morning class'],
+      [720,base,'Having lunch between classes'],[785,base,student?'In an afternoon class':'Teaching an afternoon class'],
+      [900,base,student?'Studying after class':'Preparing tomorrow’s lesson'],
+      [1020+shift,evening===0?'park':evening===1?'market':base,evening===0?'Walking after class':evening===1?'Picking up something for dinner':'Finishing a project'],
+      [1110+shift,home,'Having dinner at home'],[1260+shift,home,'Winding down at home'],[1380+shift,home,'Sleeping at home']];
+  }
+  route[1][0]+=shift;route[2][0]+=shift;
+  route[3][0]-=5*(seed%4);route[4][0]+=shift;route[5][0]+=shift;
+  route[6]=[1020+Math.max(0,shift),c.resides||evening===1?'market':evening===0?'park':'tavern',
+       c.resides||evening===1?'Picking up groceries':evening===0?'Taking a walk after work':'Stopping for a drink'];
+  route[7]=[1120+shift,home,'Winding down at home'];
   return route;
 }
 let current;
@@ -105,7 +126,7 @@ export function activate(cfg){
   for(const key of Object.keys(cast))delete cast[key];
   ids.splice(0,ids.length,...Object.keys(cfg.cast));
   for(const [id,c] of Object.entries(cfg.cast)){
-    const schedule=cfg.atlas&&!core.includes(id)?dailyRoute(c):originals[core.includes(id)?id:c.route].schedule;
+    const schedule=cfg.atlas&&!core.includes(id)?dailyRoute(c,id,cfg):originals[core.includes(id)?id:c.route].schedule;
     cast[id]={...c,voice:c.personality,schedule:cfg.atlas||core.includes(id)?schedule:schedule.map(([m,k])=>[m,k,'Taking a break'])};
   }
   for(const key of Object.keys(spots))delete spots[key];

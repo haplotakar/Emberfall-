@@ -10,6 +10,22 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Dialogue and character editing in 0.3.9
+
+Open **Journal → Characters** and choose **Edit** for anyone in the timeline. **Voice & mannerisms** can give a person different habits when talking face to face, texting and calling. Enter an interest, a motive and a sample line. The model receives relevant details from this speaker’s card, their own memories and calendar, and their knowledge of the scene. A single turn may contain dialogue, visible action or both in any order.
+
+**Settings → Character dialogue** selects the built-in rules, an installed Android model or OpenRouter. An image key alone does not activate cloud chat. Tap the active source in the composer to change it. Tap the label on a received line for **Reply details**. A cloud receipt can show the model, generation ID, token count and the number of previous lines and meeting records sent. Check the generation ID against OpenRouter Activity when available. A failed or rejected model reply leaves a retry control. Retrying can incur another charge. The engine does not spend credits on background routines or fill a failed request with a scripted answer.
+
+To invite an AI character to take a turn, choose **Let … lead**, **Give them a turn** in their profile, **Get a text** or **+ → Let them speak** during a call. Sending nothing on the player’s behalf lets the character choose the next move. The player initiates each generation.
+
+## Meetings and rooms
+
+Ask someone to meet at a named map location and give a time. Both parties need to agree. An accepted plan takes priority over a daily routine, includes travel time and normally reserves an hour. Room-level presence controls whether two people find one another. A phone conversation alone never counts as arriving. For a direct request to locate a waiting contact, the Android model’s decoder constrains the opening to include the meeting area. Cloud replies are checked for usable directions and obvious contradictions before display. These language checks are approximate and can miss errors or reject good replies. A supported example is “Want to meet at the garden gate today at three?” followed by “Sounds like a plan.”
+
+**Journal → Plans** shows pending proposals, confirmed times, travel, waiting, meetings, cancellations and missed appointments. Add or correct plans manually when the English phrase matcher misses a detail. Pre-calendar scenes get a one-time check for agreements in the last 24 hours of in-world texts. A restored plan is marked for review. Automatic recognition is approximate.
+
+In generated worlds, tap the area name beside **Travel** to change rooms or add one. A campus has its own entrance, classroom, library and other spaces. Leaving a room or saying goodbye ends the immediate exchange. Automatic encounters are limited by the setting, current activity and available space. A deliberate introduction is still possible.
+
 ## In-world phone
 
 **Modern** and **Modern magic** worlds have a simulated phone. In **New scene**, open the story list to start with **Text message** or **Incoming call**. To use a phone opening alongside a quest or other story, choose the story first and set **How does it start?** to **Text** or **Call**. Select a sender or create one. Their opening line can be written by you or suggested offline.
@@ -59,7 +75,7 @@ Krea 2 Medium is the initial model. The selector also offers Krea 2 Medium Turbo
 
 ## Social simulation and memory
 
-In generated worlds, people make plans, meet and repay small loans in local currency. A rotating partner schedule gives even quiet residents a chance to talk. Appointments yield to private visits. An absent resident never learns the location of a private visit from a missed meeting. Background events run entirely in the rules engine. The original scripted interactions remain available in older campaign saves.
+In generated worlds, people make plans, meet and repay small loans in local currency. Staggered daily routines and a rotating partner schedule give quiet residents a chance to talk. Confirmed plans with the player take priority over background meetings. An absent resident never learns the location of a private visit from a missed meeting. Background events run entirely in the rules engine. The original scripted interactions remain available in older campaign saves.
 
 Open **Character memory** for a searchable director view. Supporting characters have room for 90 recent entries, 500 important entries, 600 older entries and 5 pins. The **Main character** switch raises these to 500 recent, 2,000 important, 4,000 older and 20 pins. The categories overlap. Labels are local to a world and changes preserve existing records.
 
@@ -96,7 +112,7 @@ Use Node.js 24. No paid API call is required. The browser suites use Playwright 
 node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
 export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
-for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit release; do
+for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
@@ -105,11 +121,17 @@ To exercise browser storage compatibility, pass the extracted asset directories 
 
 With extracted older builds, `node test/upgrade.cjs DIR_02 DIR_03 DIR_031 DIR_035` also verifies saved scenes, wardrobe entries, wallet continuity and a synthetic credential at the Android origin.
 
+Append the 0.3.8 assets as a fifth directory to test loading an old invitation twice. The test checks the previous text history, clock, agreed time and actual location.
+
+To inspect model behavior without a network, run `node test/local-dialogue.mjs OUT` with an empty output directory. It writes synthetic call, text and in-room prompts for two character profiles. The host target in `android/CMakeLists.txt` accepts a locally supplied GGUF followed by the generated prompt files. The optional host target `contact-format-test` takes a GGUF path and checks valid and invalid local dialogue formats using its vocabulary only. `test/meeting.cjs` exercises two rejected replies followed by the player’s explicit retry, then verifies that moving to the right room completes the appointment. Set `LOCAL_MEETING_REPLY` to the path of a host call sample to replay that final reply with the local bridge. Save an individual host response under the prompt name with a `.answer` suffix and rerun the command to verify how the app would render it. The Android and browser transport comparison in `test/dialogue-wire.mjs` uses a host JSON implementation and a fake HTTPS connection. No API credentials are required.
+
 `node guide.mjs` refreshes the guide. The geographic lookup table is already bundled. To regenerate it, see [test/build-places.py](test/build-places.py).
 
 ## Source map and licensing
 
 * `dist/app.js`, `home.js`, `maker.js` and `screen.js` implement navigation, creation and play.
+* `dist/conversation.js`, `voice.js`, `performance.js`, `perspective.js` and `local-dialogue.js` prepare speaker context, render model output and record the reply source.
+* `dist/plans.js`, `plan-language.js`, `agenda.js`, `plans-ui.js` and `rooms.js` handle proposals, appointments, the calendar and room occupancy.
 * `dist/phone.js`, `phone-ui.js` and `phone.css` implement private threads, message sharing, incoming calls and the in-world handset.
 * `dist/finance.js` and `funds-ui.js` calculate and preview starting balances, validate exact local amounts and handle transfers.
 * `dist/journey.js`, `discovery.js`, `environment.js`, `identity.js`, `heritage.js`, `wardrobe.js` and `clothing.js` handle travel, locations, hidden identities and attire.

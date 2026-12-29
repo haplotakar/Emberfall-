@@ -1,4 +1,5 @@
-import {cast,ids,present,add,observe,memory,note,adjust,clamp,spots,advance,day,clock} from './world.js';
+import {cast,ids,present,add,useModel,observe,memory,note,adjust,clamp,spots,advance,day,clock} from './world.js';
+import {socialCues} from './social-cues.js';
 import {newStory,activate,relations,core,themeText} from './settings.js';
 import {dynamics,dere,routes,eligible,arcOf,vibeOf,romanceStage} from './romance.js';
 import {missions,findMission,objective} from './adventure.js';
@@ -22,6 +23,7 @@ export const openers={
 for(const m of missions)openers[m.key]=[m.title,m.hook,m.hook];
 export const tones={cozy:'Cozy',anime:'Anime comedy',dramatic:'Drama',mysterious:'Suspense',wistful:'Bittersweet',adventure:'Adventure'};
 export const toneLine={cozy:'There’s a comfortable pause.',anime:'Somewhere, at precisely the wrong moment, a stomach growls.',dramatic:'All nearby conversation stops.',mysterious:'A shadow moves at the edge of your vision.',wistful:'For a moment it feels like the last day of summer.',adventure:'In the distance, a signal flare shoots skyward.'};
+import {proposeFromOpening} from './plans.js';
 export function openingNarration(cfg,sc){
   if(phoneOpening(cfg,sc)&&sc.contactFirst){
     return [sc.premise?.trim(),sc.contactMode==='text'?'Your phone lights up with a new message.':'Your phone rings.'].filter(Boolean).join(' ');
@@ -47,7 +49,7 @@ export function invite(s,id){
   if(['They fall first','One-sided crush','Secret admirer','Love at first sight'].includes(arc.name))p.affection=Math.max(16,p.affection);
   if(['harem','reverse','triangle'].includes(s.scene.dynamic))p.affection=Math.max(8,p.affection);
 }
-export function buildScene(cfg,options,prev=null){
+export function buildScene(cfg,options,prev=null,viaModel=false){
   const sc=structuredClone(options);
   const linked=!!(prev&&sc.follow);
   if(sc.kind==='letter'&&!core.every(k=>cfg.cast[k]))sc.kind=cfg.atlas?'local':'daily';
@@ -59,6 +61,7 @@ export function buildScene(cfg,options,prev=null){
   const config={...cfg,story:letter,romance:sc.romance};
   activate(config);
   const s=linked?{...structuredClone({...prev,config:null}),config}:newStory(config);
+  useModel(s,viaModel);
   delete s.lastReply;delete s.pending;delete s.invite;delete s.trip;
   if(s.phone?.active){
     if(s.phone.active.mode==='call')endCall(s);
@@ -73,9 +76,9 @@ export function buildScene(cfg,options,prev=null){
     else s.time=time;
   }
   sc.since=s.time;sc.until=s.time+(letter?0:90);
-  s.scene=sc;s.place=sc.place;
+  s.scene=sc;s.place=sc.place;delete s.room;delete s.awaitAddress;
   if(!linked)planDay(s,cast);
-  for(const key of ids)delete s.people[key].visit;
+  for(const key of ids){delete s.people[key].visit;if(sc.guests.includes(key))delete s.people[key].dismissed;}
   delete s.discovery;
   if(!letter){
     // An old scene's scheduled mystery never overrides a new story premise.
@@ -96,18 +99,21 @@ export function buildScene(cfg,options,prev=null){
     else {s.log=[];add(s,'event',sc.title+'   ·   Day '+day(s.time)+'   ·   '+clock(s.time));}
     const opening=sc.opening.trim()||openingNarration(cfg,sc);
     add(s,'narrator',opening||spots[s.place].scene,{literal:true});
-    s.last=sc.guests[0]||null;
+    s.last=sc.guests.find(k=>present(s).includes(k))||null;
     for(const id of present(s))memory(s,id,opening.slice(0,480));
     if(!linked&&cfg.preset==='isekai'&&cfg.answers?.arrival)note(s,'A previous life — '+[cfg.answers.hometown,cfg.answers.earth,cfg.answers.arrival,cfg.answers.keepsake,cfg.answers.returning].filter(Boolean).join(' · '));
     if(remote)startByPhone(s);
-    else if(s.last){
+    // An example is a voice reference. Never make an AI character say
+    // the same sample on each new scene, or bill just for opening a scene.
+    else if(s.last&&!viaModel){
       const c=shieldBackground(s,s.last,cast[s.last]),arc=arcOf(s,s.last);
       const intro=mission?'We should start here. '+objective(s):eligible(s,s.last)&&arc.name!=='Open-ended'?arc.cue:c.sample||({
         portal:'Did you just fall out of thin air? Are you hurt?',festival:'If you could make one wish, what would it be?',rain:'There’s room here. Do you want to share?',rivalry:'Feeling lucky? Best of three?',mystery:'I saw who dropped that. Want me to tell you?',date:'I wasn’t sure you’d come. I’m glad you did.',reunion:'I almost couldn’t believe it was you.'
       }[sc.kind]||relationGreeting(s,s.last));
       const text='“'+intro+'”';
-      add(s,s.last,text,{literal:true});s.people[s.last].met=true;
-      for(const id of present(s))memory(s,id,c.name+': '+text);
+      const row=add(s,s.last,text,{literal:true});s.people[s.last].met=true;
+      proposeFromOpening(s,s.last,row);
+      for(const id of present(s))memory(s,id,c.name+': '+text).partner=s.last;
       if(eligible(s,s.last)&&arc.name!=='Open-ended')s.people[s.last].arcHeard=sc.title;
     }
     note(s,'New scene — '+sc.title+' at '+spots[s.place].name+'.');
@@ -123,9 +129,8 @@ export function relationGreeting(s,id){
 // NPC feelings belong to that NPC. A confession never assigns a choice to the player.
 export function romanticReply(s,id,input){
   const a=input.toLowerCase().replaceAll('’',"'"),p=s.people[id],c=cast[id],sc=s.scene,arc=arcOf(s,id);
-  const feelings=/\b(love|date|like you|crush|crushes|feelings|romance|flirt|kiss|hug|hold hands|hand in mine|dance|heart|confess|wink|cute|attractive|pretty|beautiful|gorgeous|handsome|blush|compliment|ask you out|marry|like me)\b/.test(a);
-  const platonic=/\b(just friends|stay friends|only friends|stop flirting|not interested|don'?t like you|leave me alone|no thanks|i don'?t feel the same|keep it platonic)\b/.test(a);
-  if(platonic||p.confessed&&/^(no\b|sorry\b)/.test(a)){
+  const {feelings,reject,decline,accept,kind}=socialCues(a);
+  if(reject||p.confessed&&decline){
     p.rejected=true;p.dating=false;p.affection=0;p.confessed=false;
     return '“I understand. Thank you for telling me. I’ll respect that.”';
   }
@@ -133,11 +138,11 @@ export function romanticReply(s,id,input){
     if(feelings)return '“I’m glad we can be friends. Let’s keep it that way.”';
     return;
   }
-  if(!p.dating&&p.confessed&&/^(yes\b|i (?:do|feel the same|love you too|like you too|accept)|me too|let'?s date|kiss)/.test(a)){
+  if(!p.dating&&p.confessed&&accept){
     p.dating=true;p.confessed=false;p.rejected=false;note(s,'You and '+c.name+' decided to start dating.');
     return '“Then let’s do this properly.” A nervous smile gives way to a laugh. “Just us, tomorrow?”';
   }
-  if(!p.dating&&sc&&arc.name!=='Open-ended'&&p.arcHeard!==sc.title&&p.anger<15){
+  if(!s.usingModel&&!p.dating&&sc&&arc.name!=='Open-ended'&&p.arcHeard!==sc.title&&p.anger<15){
     p.arcHeard=sc.title;return '“'+arc.cue+'”';
   }
   if(/remember|childhood|when we were|hiding place|growing up/.test(a)&&arc.name.startsWith('Childhood')){
@@ -148,18 +153,18 @@ export function romanticReply(s,id,input){
   if((/^.*(challenge|rematch|bet|wager|apologi|truce)/.test(a))&&/rival|enemies|frenemies/i.test(arc.name)){
     adjust(s,id,8,4,-5);return '“All right. A truce until sunset. I suppose you’ve earned that much.”';
   }
-  if(/be honest|what about us|feel about me|like me|what are we/.test(a)){
+  if(/\b(?:what about us|feel about me|do you like me|what are we)\b/.test(a)){
     if(p.dating)return '“We’re together. If you’re asking whether I’d choose you again, yes.”';
     if(p.affection<15||p.trust<40)return '“I’m still figuring that out. Give me a little time?”';
   }
-  const kind=/\b(thank|smile|joke|sit with|listen|help|comfort|care|grin|laugh|share|offer|cheer|kind|friend|remember|encourage|protect|promise|support|welcome)\b/.test(a);
+
   const first=sc.arcAnswers?.[id]?.first;
   if(kind)adjust(s,id,2,first==='A slow discovery'?1:3);
   if(feelings&&p.anger<15){
     if(!p.dating&&/kiss|marry|come to bed|embrace/.test(a)&&p.affection<22)return '“Slow down. I want to know you better first.”';
     adjust(s,id,3,6);
   }
-  if(!p.dating&&!p.confessed&&p.affection>=(first==='They deny their feelings'?38:24)&&p.trust>=46&&(kind||feelings||/confess/.test(a))){
+  if(!p.dating&&!p.confessed&&p.affection>=(first==='They deny their feelings'?38:24)&&p.trust>=46&&(feelings||kind&&first==='They fall first')){
     p.confessed=true;note(s,c.name+' confessed feelings for you.');
     const prefix={Tsundere:'Fine, I’ll say it.',Kuudere:'I’ve thought about this carefully.',Dandere:'I… I wrote this down, but my hands are shaking.',Deredere:'I can’t keep this to myself any longer!',Yandere:'I think about you far too often.'}[c.dere]||'I need to tell you something.';
     return '“'+prefix+' I’ve fallen for you. Would you like to go on a date with me?”';
@@ -183,7 +188,7 @@ export function groupReaction(s,speaker,text){
     const line=cast[other].name+' quietly offers '+cast[b].name+' a seat. Their hands brush, and both look away smiling.';
     add(s,'narrator',line,{literal:true});for(const id of present(s))memory(s,id,line);sc.reactions=(sc.reactions||0)+1;return;
   }
-  if(!/date|flirt|love|kiss|beautiful|dance|cute|handsome|flower|heart|wink|like you/i.test(text)||sc.lastReaction>=s.turn-1)return;
+  if(!socialCues(text).feelings||sc.lastReaction>=s.turn-1)return;
   sc.lastReaction=s.turn;sc.reactions=(sc.reactions||0)+1;
   const line=sc.dynamic==='poly'?'“I’m happy for you. Can we talk about what everyone wants before we make plans?”':sc.dynamic==='triangle'?'“Oh. I didn’t realize there was something between you two.”':'“Hold on. I was hoping to spend some time with you too.”';
   add(s,other,line);adjust(s,other,1,2);

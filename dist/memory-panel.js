@@ -3,14 +3,16 @@ import {day,clock,spots,cast,activity} from './world.js';
 import {portrait} from './screen.js';
 import {romanceStage} from './romance.js';
 import {fold,formatMoney} from './regions.js';
+import {planNotes} from './plans.js';
+import {actorRoom,locationLabel} from './rooms.js';
 import {socialNotes} from './social.js';
 import {remembered,togglePin,memoryLimits} from './memory.js';
 
 export function memoryPanel(s,id,commit){
  const c=cast[id],p=s.people[id],l=p.life;
  const [,now,task,why]=activity(id,s.time,s);
- const commitments=socialNotes(s,id),limits=memoryLimits(c);
- const location=now?spots[now].name:'Away';
+ const commitments=[...planNotes(s,id),...socialNotes(s,id)],limits=memoryLimits(c);
+ const location=now?locationLabel(s,now,actorRoom(s,id,s.time,now)):'Away';
  const lines=Object.entries(l.contacts).sort(([,a],[,b])=>b-a);
  const heading='<div class="recollectTitle">'+portrait(c)+'<div><b>'+esc(location)+'</b><small>'+esc(task)+'</small></div></div>';
  const details='<details class="lifeDetail"><summary>Daily life and relationships</summary>'+

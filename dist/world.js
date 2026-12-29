@@ -1,6 +1,9 @@
+import {meetingAt,planTimes,dayTime,clockAt,dayOf} from './agenda.js';
+import {actorRoom,areaKey,areas,createRoom,locationLabel,roomTitle} from './rooms.js';
 import {dressForDay,wornKey} from './wardrobe.js';
 import {keepExperience,keepImportant} from './memory.js';
-import {interaction} from './life.js';
+import {seedOf} from './names.js';
+import {interaction,dailyBoundaries} from './life.js';
 import {appointment,meetEnd} from './social.js';
 import {offerSite,discoveryText} from './discovery.js';
 import {travelMode,travelTime,localNotes} from './geography.js';
@@ -29,12 +32,21 @@ export const items = {
   token:{name:'Hearth token',info:'A gift from Elara. Drinks at the tavern are on the house.',icon:'flame'}
 };
 export const ids = Object.keys(cast);
-export const day = t=>1+Math.floor(t/1440);
-export const clock = t=> (Math.floor(t/60)%12 || 12)+':'+String(t%60).padStart(2,'0')+(t%1440>=720?' PM':' AM');
+export const day=dayOf;
+export const clock=clockAt;
 export function activity(id,t,s){
   if(s?.trip?.id===id&&t>=s.trip.started&&t<=s.trip.due)return [s.trip.started,null,'Traveling together · '+s.trip.mode,'On the way to '+spots[s.trip.to].name+'.'];
   const sc=s?.scene;
-  const visit=s?.people[id]?.visit;
+  const p=s?.people[id],meetingWithYou=meetingAt(p,t);
+  if(meetingWithYou){
+    const a=meetingWithYou;
+    const other=p.knownName||'my contact';
+    const reason='Agreed to meet '+other+' at '+spots[a.place].name+' at '+clock(a.time)+'.';
+    if(t<a.arrival)return [a.depart,null,'On the way to '+spots[a.place].name,reason];
+    return [a.arrival,a.place,a.status==='kept'?'Spending time with '+other:'Waiting for '+other,reason];
+  }
+  if(p?.dismissed&&t>=p.dismissed.since&&t<p.dismissed.until)return [p.dismissed.since,null,'Away','Said goodbye and left.'];
+  const visit=p?.visit;
   if(visit&&t>=visit.since&&t<visit.until)return [visit.since,visit.place,visit.task||'Visiting',visit.reason||'A recent meeting.'];
   const usual=cast[id].schedule.filter(([m])=>m<=t%1440).at(-1);
   const plan=s?.people[id]?.life?.plans.find(p=>p.from<=t&&p.to>t);
@@ -47,19 +59,29 @@ export function activity(id,t,s){
   }
   if(meeting)return [0,meeting.place,meeting.task,meeting.reason];
   if(plan)return [0,plan.loc,plan.task,plan.reason];
+  if(s?.config?.atlas&&usual[2]==='Having lunch between classes'&&(day(t)+seedOf(id))%2===0)
+    return [usual[0],'tavern','Having lunch near campus','Getting out between classes.'];
   return [...usual,usual[1]?'Following the usual daily routine.':'Off duty at home.'];
 }
-export const present = s=>s.trip?[s.trip.id]:ids.filter(id=>activity(id,s.time,s)[1]===s.place);
+const sameArea=(s,id,t)=>activity(id,t,s)[1]===s.place&&actorRoom(s,id,t,s.place)===areaKey(s);
+export const present = s=>s.trip?[s.trip.id]:ids.filter(id=>sameArea(s,id,s.time));
 export const journey = (from,to,cfg) => travelTime(cfg,from,to);
 export const names = list=>list.map(id=>cast[id].name).join(', ').replace(/, ([^,]+)$/,' and $1');
 export const clamp = (n,lo=0,hi=100)=>Math.min(hi,Math.max(lo,n));
+// This runtime flag is never part of a save, character card or checkpoint.
+export function useModel(s,enabled){
+  if(s)Object.defineProperty(s,'usingModel',{value:!!enabled,configurable:true,enumerable:false});
+  return s;
+}
 export function add(s,who,text,extra={}) {
   const person=who==='you'||who==='thought'?'player':who;
   const outfit=s.config&&(person==='player'?s.config.player:s.config.cast[person])?.outfits?wornKey(s,person):null;
-  s.log.push({who,text,time:s.time,...(outfit?{outfit}:{}),...extra});
+  const source=s.people[who]&&!extra.delivery?{source:{backend:'builtin'}}:{};
+  s.log.push({who,text,time:s.time,...source,...(outfit?{outfit}:{}),...extra});
   if(s.log.length>450){
     s.log.shift();
     if(s.lastReply?.follow)s.lastReply.follow.index--;
+    if(s.lastReply?.retryNext)s.lastReply.retryNext.index--;
     if(s.lastReply&&--s.lastReply.index<0)delete s.lastReply;
   }
   return s.log.at(-1);
@@ -70,17 +92,18 @@ export function note(s,text) {
 }
 export function memory(s,id,text,kind='witnessed',place=s.place) {
   let p=s.people[id];
-  const m={time:s.time,text,kind,place};
+  const m={time:s.time,turn:s.turn,text,kind,place};
   const card=s.config?.cast?.[id];
   keepExperience(p,m,card);
   p.important||=[];
   if(kind==='private'||kind==='important'||/promis|secret|my name is|call me|true nature|debt|received|receipt|paid|transform|confess|fallen for|forgive|apolog|died|love you|remember this|birthday|allergic|favorite|favourite|my family|marry|owe you|dating/i.test(text)){
     keepImportant(p,m,card);
   }
+  return m;
 }
 export function makePerson(){return {trust:28,affection:0,anger:0,memories:[],important:[],topics:{},seen:false,met:false};}
 export function begin(includeDemo=!!cast.elara) {
-  let s={version:1,time:1182,place:'tavern',coins:12,hp:10,bag:{bread:1,tonic:1},name:'Traveler',
+  let s={version:1,calendarVersion:1,time:1182,place:'tavern',coins:12,hp:10,bag:{bread:1,tonic:1},name:'Traveler',
     people:{},last:'elara',quest:{stage:0,visit:false,taken:false,resolved:false,attempts:0},
     log:[],journal:[],turn:0,away:'paused',savedAt:Date.now()};
   for(let id of ids)s.people[id]={...makePerson(),trust:id==='elara'?40:28};
@@ -105,7 +128,14 @@ export function grant(s,id,n=1) {
 }
 export function observe(s) {
   for(let id of present(s)){
-    let p=s.people[id];if(s.transformed)p.knowsForm=p.sawForm=true;p.seen=true;p.lastPlace=s.place;p.lastSeen=s.time;
+    let p=s.people[id];if(s.transformed)p.knowsForm=p.sawForm=true;p.seen=true;p.lastPlace=s.place;p.lastRoom=areaKey(s);p.lastSeen=s.time;
+    const a=meetingAt(p,s.time);
+    if(!s.trip&&a&&a.status==='confirmed'&&a.arrival<=s.time&&a.place===s.place&&(a.room||'main')===areaKey(s)){
+      a.status='kept';a.metAt=s.time;p.met=true;
+      const fact='Met '+cast[id].name+' for '+a.title+' at '+locationLabel(s)+'.';
+      note(s,fact);memory(s,id,'I met '+(p.knownName||'my contact')+' for '+a.title+' as agreed at '+clock(a.time)+'.','important');
+      s.last=id;delete s.awaitAddress;
+    }
   }
 }
 export function hint(s){
@@ -149,13 +179,25 @@ export function advance(s,minutes,witness=true){
   const end=s.time+Math.round(clamp(minutes,0,10080)),start=s.time;
   let changes=[];
   for(let d=day(start)-1;d<day(end);d++){
-    const ticks=new Set([0,390,465,480,510,785,1120,1280,1380,750,900,950,1020,1125,meetEnd,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...cast[id].schedule.map(a=>a[0]),s.people[id].visit?.until%1440||0])]);
+    const ticks=new Set([0,390,465,480,510,785,1120,1280,1380,750,900,950,1020,1125,meetEnd,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...cast[id].schedule.map(a=>a[0]),s.people[id].visit?.until%1440||0,s.people[id].dismissed?.until%1440||0,...planTimes(s.people[id])])]);
+    if(s.config?.atlas)for(const minute of [720,...dailyBoundaries])ticks.add(minute);
     for(const m of [...ticks].sort((a,b)=>a-b)){
       let t=d*1440+m;
       if(t<=start||t>end)continue;
       s.time=t;
       if(m===0) for(let p of Object.values(s.people))p.anger=Math.max(0,p.anger-5);
-      const before=ids.filter(id=>activity(id,t-1,s)[1]===s.place);
+      const before=s.trip?[s.trip.id]:ids.filter(id=>sameArea(s,id,t-1));
+      for(const id of ids){
+        const p=s.people[id];
+        for(const a of p.arrangements||[]){
+          if(t===a.until&&a.status==='confirmed'){
+            a.status='missed';
+            const at=locationLabel(s,a.place,a.room||'main');
+            memory(s,id,'We missed each other at '+at+' for our '+dayTime(a.time)+' plan.','important',a.place);
+            note(s,'Missed '+a.title+' with '+cast[id].name+' at '+at+'.');
+          }
+        }
+      }
       interaction(s,cast,activity,memory,add,witness);
       const after=present(s);
       dressForDay(s,activity,(id,item,why)=>{
@@ -196,12 +238,12 @@ export function awayMinutes(s,now=Date.now()){
 }
 export function arrival(s){
   const idsHere=present(s);
-  let line=spots[s.place].scene;
+  let line=areaKey(s)!=='main'?areas(s).find(([id])=>id===s.room)?.[2]||spots[s.place].scene:spots[s.place].scene;
   if(!s.config?.atlas&&s.place==='docks'&&(s.bag.receipt||s.quest.resolved))line='River water laps at the pilings. The blue skiff rocks against its mooring.';
   if(!s.config?.atlas&&s.place==='tavern'&&!idsHere.includes('elara'))line='The common room is quiet. A few coals still glow in the grate.';
   if(!s.config?.atlas&&s.quest.free&&s.place==='docks')line=spots.docks.scene.split('. ')[0]+'.';
   if(idsHere.length)line+=' '+idsHere.map(id=>cast[id].name+' is '+activity(id,s.time,s)[2].toLowerCase()+'.').join(' ');
-  else line+=' There’s nobody here to talk to.';
+  else if(!s.config?.atlas)line+=' There’s nobody here to talk to.';
   add(s,'narrator',line,s.config?.atlas?{literal:true}:{});
   observe(s);
 }
@@ -223,7 +265,8 @@ export function roadside(s,to){
 export function travel(s,to,onArrival){
   if(to===s.place){arrival(s);return;}
   const cost=journey(s.place,to,s.config);
-  advance(s,cost,false);roadside(s,to);s.place=to;s.last=null;
+  leaveCompany(s);
+  advance(s,cost,false);roadside(s,to);s.place=to;s.last=null;delete s.room;delete s.awaitAddress;
   add(s,'event',spots[to].name+' · '+cost+' min '+travelMode(s.config),{literal:true});
   onArrival?.();
   arrival(s);
@@ -245,4 +288,58 @@ export function parseWait(str,t){
     total+=(nums[m[1]]||+m[1])*(m[2][0]==='h'?60:m[2][0]==='d'?1440:1);
   }
   return Math.min(1440,total||(/sleep/.test(a)?480:/nap/.test(a)?60:15));
+}
+
+// A real exchange gets a little time to finish across a shift boundary.
+// Personal appointments and agreed journeys take precedence over this hold.
+export function holdConversation(s,id){
+ if(!s.config?.atlas||s.trip||!present(s).includes(id))return;
+ const p=s.people[id];
+ const appointment=meetingAt(p,s.time);
+ if(appointment&&appointment.until>s.time+12||p.visit&&p.visit.until>s.time+12)return;
+ p.visit={place:s.place,room:areaKey(s),since:s.time,until:s.time+12,task:'In conversation',reason:'Finishing a conversation.'};
+}
+export function leaveCompany(s,companion=null){
+ for(const id of present(s)){
+   const p=s.people[id],plan=meetingAt(p,s.time);
+   if(plan?.status==='kept')plan.until=s.time;
+   if(id===companion)continue;
+   if(s.config?.atlas&&id===s.last&&(!p.visit||p.visit.until<s.time+10)){
+     p.visit={place:s.place,room:areaKey(s),since:s.time,until:s.time+10,task:'Taking a short break',reason:'Remaining behind after a conversation.'};
+   }else if(p.visit?.reason==='Finishing a conversation.'){
+     p.visit.task='Taking a short break';p.visit.reason='Remaining behind after a conversation.';
+   }
+ }
+ s.last=null;
+}
+export function partWays(s,id){
+ if(s.trip||!present(s).includes(id))return;
+ const p=s.people[id],a=meetingAt(p,s.time);
+ if(a?.status==='kept')a.until=s.time;
+ delete p.visit;
+ const until=s.scene?.guests.includes(id)&&s.scene.place===s.place?s.scene.until:0;
+ p.dismissed={since:s.time,until:Math.max(s.time+30,until)};
+ memory(s,id,'We said goodbye at '+locationLabel(s)+' and went our separate ways.');
+ s.last=null;s.awaitAddress=true;
+ add(s,'event',cast[id].name+' heads off.',{literal:true});
+}
+export function moveRoom(s,{room,title},companion=null){
+ if(!s.config?.atlas||s.trip||s.invite||s.pendingCheck||s.phone?.active)return false;
+ if(companion&&!present(s).includes(companion))return false;
+ if(title)room=createRoom(s,title);
+ if(!areas(s).some(([key])=>key===room))return false;
+ if(room===areaKey(s))return false;
+ const old=roomTitle(s);
+ leaveCompany(s,companion);
+ const duration=room==='main'||areaKey(s)==='main'?1:2;
+ advance(s,duration,false);
+ s.room=room;s.last=null;delete s.awaitAddress;
+ if(companion){
+   s.people[companion].visit={since:s.time,until:s.time+60,place:s.place,room,task:'Spending time with you',reason:'You came here together.'};
+   s.last=companion;
+   memory(s,companion,'We left '+old+' and went to '+roomTitle(s)+' together.');
+ }
+ add(s,'event',roomTitle(s)+(companion?' with '+cast[companion].name:'')+' · '+duration+' min',{literal:true});
+ arrival(s);
+ return true;
 }

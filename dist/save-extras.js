@@ -1,4 +1,6 @@
 // Extra fields are optional so earlier Emberfall saves keep working.
+import {planLimit} from './agenda.js';
+import {areas} from './rooms.js';
 import {siteTypes,siteLimit} from './discovery.js';
 import {occasions,outfitLimit,maxChanges} from './wardrobe.js';
 import {personCard,awarenessModes} from './identity.js';
@@ -14,6 +16,37 @@ export function validateExtras(s,valid){
  const c=s.config,places=placeKeys(c),stage=k=>places.includes(k);
  const actor=id=>member(c.cast,id)&&member(s.people,id),person=id=>id==='player'||actor(id);
  const sc=s.scene,phone=s.phone;
+ if(s.rooms!=null){
+   valid(!!c.atlas&&map(s.rooms));
+   for(const [place,list] of Object.entries(s.rooms)){
+     valid(stage(place)&&Array.isArray(list)&&list.length<=24&&list.every((row,i)=>Array.isArray(row)&&row.length===3&&row[0]==='area'+(i+1)&&short(row[1],48)&&short(row[2],210)));
+   }
+ }
+ const area=(place,id)=>areas(s,place).some(([k])=>k===id);
+ if(s.room!=null)valid(area(s.place,s.room));
+ if(s.lastEncounter!=null)valid(range(s.lastEncounter,0,s.time));
+ for(const p of Object.values(s.people)){
+   if(p.arrangements!=null){
+     valid(Array.isArray(p.arrangements)&&p.arrangements.length<=planLimit);
+     for(const a of p.arrangements){
+       valid(map(a)&&range(a.created,0,s.time)&&range(a.time,a.created,1e12)&&stage(a.place)&&area(a.place,a.room)&&short(a.title,70)&&
+         ['confirmed','kept','missed','cancelled'].includes(a.status)&&['manual','text','call','room'].includes(a.channel)&&['player','npc'].includes(a.from));
+       valid(range(a.depart,a.created,a.time)&&range(a.arrival,a.time,a.time+10080)&&range(a.until,a.arrival,a.arrival+1440));
+       if(a.original!=null)valid(map(a.original)&&['player','npc'].includes(a.original.from)&&
+         ['manual','text','call','room'].includes(a.original.channel)&&range(a.original.time,0,1e12));
+       if(a.metAt!=null)valid(range(a.metAt,a.arrival,s.time));
+       if(a.cancelledAt!=null)valid(range(a.cancelledAt,a.created,s.time));
+     }
+   }
+   if(p.proposal){
+     const q=p.proposal;
+     valid(map(q)&&(q.paused==null||typeof q.paused==='boolean')&&short(q.title,70)&&range(q.updated,0,s.time)&&['text','call','room'].includes(q.channel)&&['player','npc'].includes(q.from)&&
+       (q.time==null||range(q.time,0,1e12))&&(q.place==null||stage(q.place)&&area(q.place,q.room))&&(!q.unmapped||short(q.unmapped,70))&&
+       (q.nextDay==null||range(q.nextDay,0,2))&&(q.replace==null||range(q.replace,0,1e12)));
+   }
+   if(p.visit?.room!=null)valid(area(p.visit.place,p.visit.room));
+   if(p.dismissed)valid(range(p.dismissed.since,0,s.time)&&range(p.dismissed.until,p.dismissed.since,p.dismissed.since+1440));
+ }
  if(s.pendingCheck?.turn?.sms)valid(validText(c,s.pendingCheck.turn.sms));
  if(sc.contactMode!=null||sc.contactId!=null||sc.contactLine!=null){
    valid(hasPhone(c)&&['text','call'].includes(sc.contactMode)&&actor(sc.contactId)&&!sc.guests.includes(sc.contactId)&&
@@ -68,7 +101,7 @@ export function validateExtras(s,valid){
    const q=s.trip||s.invite;
    valid(!s.pendingCheck&&!(s.trip&&s.invite)&&map(q)&&actor(q.id)&&q.from===s.place&&short(q.mode,220));
    if(s.invite){
-     valid(site(q.site)&&q.site.key!==s.place&&['npc','player'].includes(q.source)&&q.at===s.time);
+     valid(map(q.site)&&(q.site.room?short(q.site.name,48)&&q.site.key===s.place&&area(s.place,q.site.room)&&q.site.room!==(s.room||'main'):site(q.site)&&q.site.key!==s.place)&&['npc','player'].includes(q.source)&&q.at===s.time);
      if(q.row!=null)valid(range(q.row,0,s.log.length-1)&&s.log[q.row].who===q.id);
    }else{
      valid(stage(q.to)&&q.to!==s.place&&range(q.started,0,s.time)&&range(q.due,s.time+1,q.started+10080)&&range(q.step,0,2));
@@ -76,10 +109,15 @@ export function validateExtras(s,valid){
    }
  }
  for(const row of s.log){
+   if(row.beats!=null)valid(actor(row.who)&&!row.channel&&Array.isArray(row.beats)&&row.beats.length>0&&row.beats.length<=12&&
+     row.beats.every(b=>map(b)&&['speech','action'].includes(b.kind)&&short(b.text,1250))&&
+     row.beats.map(b=>b.kind==='speech'?'“'+b.text+'”':b.text).join(' ')===row.text);
+   if(row.delivery!=null)valid(row.delivery==='failed'&&actor(row.who)&&row.text===''&&text(row.problem,600));
+   if(row.source!=null)valid(map(row.source)&&actor(row.who)&&['openrouter','local','builtin'].includes(row.source.backend));
    if(row.shownKey!=null)valid(hasPhone(c)&&actor(row.who)&&range(row.shownKey,1,phone?.serial));
    if(row.channel!=null||row.peer!=null||row.phoneKey!=null){
      valid(hasPhone(c)&&!!phone&&actor(row.peer)&&['text','call'].includes(row.channel)&&(row.who==='you'||row.who===row.peer)&&
-       (row.channel==='text'?range(row.phoneKey,1,phone.serial):row.phoneKey==null));
+       (row.channel==='text'?range(row.phoneKey,1,phone.serial)||row.who===row.peer&&!row.text&&row.delivery==='failed'&&row.phoneKey==null:row.phoneKey==null));
    }
    if(row.placeOffer)valid(site(row.placeOffer)&&row.who!=='thought');
    if(row.shopOffer)valid(map(row.shopOffer)&&(!row.shopOffer.payer||['player','self'].includes(row.shopOffer.payer))&&person(row.shopOffer.id)&&short(row.shopOffer.name,60)&&text(row.shopOffer.detail,620)&&member(occasions,row.shopOffer.kind));

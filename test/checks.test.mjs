@@ -59,6 +59,20 @@ test('Automatic, explicit, story and no-cost rolls stay distinct',()=>{
   s.config.dice='story';
   const u=stageTurn(s,{text:'*I cast light*'},()=>assert.fail());assert.ok(!u.s.log.some(r=>r.die));assert.equal(u.s.mana,95);
 });
+test('A spell after a manual roll and a jump spends mana once and retains all three rolls',()=>{
+  const spell=stageTurn(demo(),{text:'*I cast a light spell*'}).s;
+  const jump=stageTurn(resolveCheck(restore(spell),16).s,{text:'*I jump over a fallen log*'}).s;
+  for(let first=1;first<=20;first++){
+    const before=resolveCheck(jump,first).s;
+    before.config={...before.config,dice:'auto',animateDice:false};
+    for(let second=1;second<=20;second++){
+      const {s}=stageTurn(before,{text:'*I cast another light spell*'},()=>(second-.5)/20);
+      assert.equal(s.mana,90);
+      assert.deepEqual(s.log.filter(r=>r.die).map(r=>r.die),[16,first,second]);
+      assert.equal(s.turn,3);
+    }
+  }
+});
 test('Private scenes take priority over a competing off-screen plan',()=>{
   let s=start({time:'16:00',place:'docks',closed:true,guests:['nia']});
   assert.deepEqual(present(s),['nia']);assert.equal(activity('marcus',s.time,s)[1],null);

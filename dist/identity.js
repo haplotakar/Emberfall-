@@ -51,9 +51,9 @@ export function shieldBackground(s,id,card){
  const c=personCard(s,id),real=natureName(c);
  const re=new RegExp('(?<![\\p{L}0-9])'+real.replace(/[.*+?^$()|[\]\\]/g,'\\$&')+'(?![\\p{L}0-9])','giu');
  const filtered={...card};
- delete filtered.background;delete filtered.voiceNotes;
+ delete filtered.background;delete filtered.voiceNotes;delete filtered.answers;
  if(filtered.childhood)filtered.childhood=Object.fromEntries(Object.entries(filtered.childhood).map(([key,text])=>[key,typeof text==='string'?text.replace(re,()=>c.form||'Human'):text]));
- for(const k of ['personality','role','appearance','exampleLine','interest','priority','style','sharedHistory','sample','history','voice'])if(typeof filtered[k]==='string'){
+ for(const k of ['personality','role','appearance','exampleLine','interest','priority','style','textStyle','callStyle','mannerisms','care','sharedHistory','sample','history','voice'])if(typeof filtered[k]==='string'){
    filtered[k]=filtered[k].replace(re,()=>c.form||'Human');
  }
  return filtered;

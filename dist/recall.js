@@ -63,7 +63,8 @@ export function memoryContext(s,r,body,allow){
  const row=r.row||s.log[r.index];
  const own=speakerMemory(s.config.cast[r.id].name,row||{text:''});
  const input=(body.event||'').slice(0,row?.channel==='text'?1800:row?.shownKey?2200:520);
- const bank=bankFor(p,body,[own,'Shown privately: '+input,'Traveler acted: '+input,'Traveler said: '+input,'Traveler texted: '+input,'Traveler said over the phone: '+input]);
+ const previous=p.memories.slice(-64).filter(m=>(!m.partner||m.partner===r.id)&&body.conversation?.some(turn=>turn.time===m.time&&m.text.includes(turn.content.replace(/^\*|\*$/g,'').slice(0,60)))).map(m=>m.text);
+ const bank=bankFor(p,body,[...previous,own,'Shown privately: '+input,'Traveler acted: '+input,'Traveler said: '+input,'Traveler texted: '+input,'Traveler said over the phone: '+input]);
  const found=searchBank(bank,body.event,3);
  if(found.length)body.olderMemories=found;
  const remaining=allow?bank.filter(m=>!found.includes(m)):[];

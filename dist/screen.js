@@ -1,5 +1,9 @@
 import {$,esc,btn,ib,icon} from './ui.js';
 import {queuedNote,phoneButton,notification,callBar,ringingCard} from './phone-ui.js';
+import {roomTitle} from './rooms.js';
+import {planChip} from './plans-ui.js';
+import {activePlans,currentProposal} from './agenda.js';
+import {backendName} from './conversation.js';
 import {connected,hasPhone} from './phone.js';
 import {dressed,garment,atShop} from './wardrobe.js';
 import {tripCard,bindTrip,placeChip,routeView} from './travel-ui.js';
@@ -19,18 +23,31 @@ export function stats(s){
   return '<div class="stats">'+stat('heart','hp','HP',s.hp,10)+(s.config.magic?stat('drop','mp','MP',s.mana,cap):'')+'</div>';
 }
 export const display=(r,s)=>r.literal||['you','thought'].includes(r.who)?r.text:themeText(r.text,r.who,s.config);
-export function message(r,s,busy=false){
+export function message(r,s,busy=false,beat=null,index=0){
+  if(!beat&&r.beats?.length&&!r.channel){
+    const flow=r.beats.map((part,n)=>message(r,s,busy,part,n)).join('');
+    return '<section class="performance" aria-label="Reply from '+esc(cast[r.who]?.name)+'">'+flow+'</section>';
+  }
+  if(r.delivery==='pending')return '';
+  if(r.delivery==='failed'){
+    const action=s.lastReply&&s.log[s.lastReply.index]===r?'regenerate':s.lastReply?.retryNext&&s.log[s.lastReply.retryNext.index]===r?'retryNext':null;
+    return '<div class="undelivered" role="status"><div><b>'+esc(cast[r.who]?.name)+' · '+esc(backendName(r.source?.backend))+'</b><small>'+esc(r.problem||'No answer received.')+'</small>'+planChip(r)+'</div>'+
+      (!busy&&action?btn(action,'Retry','refresh','light'):'')+'</div>';
+  }
   if(r.channel==='text')return notification(s,r,busy);
-  const who=r.who,person=cast[who],you=who==='you',own=you||who==='thought';
+  const motion=beat?.kind==='action',first=!index,last=!beat||index===r.beats.length-1;
+  const who=motion?'narrator':r.who,person=cast[who],you=who==='you',own=you||who==='thought';
   if(who==='event'||who==='roll')return '<div class="event '+(r.ok===false?'miss':'')+'">'+(who==='roll'?icon('dice',18):'<i></i>')+esc(display(r,s))+'</div>';
   const name=person?.name||(own?who==='thought'?'Private thought':s.name==='Traveler'?'You':s.name:'Narrator');
-  const prose=r.segments?r.segments.map(seg=>seg.kind==='think'?'<span class="mind">'+icon('lock',13)+' ('+esc(seg.text)+')</span>':seg.kind==='do'?'<em>'+esc(seg.text)+'</em>':esc(seg.text)).join(' '):esc(display(r,s)).replace(/“([^”]*)”/g,'<q>$1</q>');
+  const prose=beat?(motion?esc(beat.text):'<q>'+esc(beat.text)+'</q>'):r.segments?r.segments.map(seg=>seg.kind==='think'?'<span class="mind">'+icon('lock',13)+' ('+esc(seg.text)+')</span>':seg.kind==='do'?'<em>'+esc(seg.text)+'</em>':esc(seg.text)).join(' '):esc(display(r,s)).replace(/“([^”]*)”/g,'<q>$1</q>');
   const id=own?'player':r.who,look=r.outfit||'base';
-  const clothing=r.channel!=='call'&&r.outfit&&(person||own)?'<button type="button" class="wornLabel" data-act="wardrobe:'+esc(id)+':'+esc(look)+'">'+esc(garment(s,id,look).name)+'</button>':'';
+  const clothing=(!beat||person&&index===r.beats.findIndex(p=>p.kind==='speech'))&&r.channel!=='call'&&r.outfit&&(person||own)?'<button type="button" class="wornLabel" data-act="wardrobe:'+esc(id)+':'+esc(look)+'">'+esc(garment(s,id,look).name)+'</button>':'';
   const buy=r.shopOffer&&atShop(s)?btn('reviewBuy:'+s.log.indexOf(r),'Review purchase','bag','placeChip'):'';
   const avatar=person||own?portrait(dressed(s,id,look)):'<span class="face storyteller">'+icon('feather',24)+'</span>';
-  const connection=r.channel==='call'?'<span class="callMark">'+icon('phone',14)+' Call</span>':r.unsent?'<span>Only you</span>':'';
-  return '<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+connection+(r.target&&cast[r.target]?'<span>to '+esc(cast[r.target].name)+'</span>':'')+(who==='thought'?icon('lock',14):'')+'<time>'+esc(clock(r.time))+'</time>'+(s.lastReply&&s.log[s.lastReply.index]===r?ib('regenerate','refresh','Regenerate reply','retry'):'')+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+placeChip(s,r)+buy+'</div></article>';
+  const label=first&&r.source?btn('receipt:'+s.log.indexOf(r),backendName(r.source.backend),'','viaModel'):'';
+  const metadata=(first?'<time>'+esc(clock(r.time))+'</time>'+label:'')+(last&&s.lastReply&&s.log[s.lastReply.index]===r?ib('regenerate','refresh','Regenerate reply','retry'):'');
+  const connection=motion&&first?'<span>'+esc(cast[r.who].name)+'</span>':r.channel==='call'?'<span class="callMark">'+icon('phone',14)+' Call</span>':r.unsent?'<span>Only you</span>':'';
+  return '<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(motion?'who:'+r.who:person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+connection+(r.target&&cast[r.target]?'<span>to '+esc(cast[r.target].name)+'</span>':'')+(who==='thought'?icon('lock',14):'')+metadata+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+(last?planChip(r)+placeChip(s,r)+buy:'')+'</div></article>';
 }
 function askRoll(s){
   const q=s.pendingCheck;if(!q)return '';
@@ -60,18 +77,32 @@ export function refresh(s,mode,target,busy,ai,scroll=true){
   $('#nav').innerHTML=btn('worlds','Worlds','world','toplink')+phoneButton(s)+btn('journal','Journal','journal','toplink')+btn('pack','Inventory','bag','toplink')+ib('settings','settings','Settings','gear');
   $('#routeView').innerHTML=routeView(s);
   $('#hero').style.backgroundImage=s.trip?'none':'url("'+sceneFile(s.config,s.place)+'")';
-  $('#location').innerHTML='<div class="hero-title"><button class="eyebrow" data-act="worlds">'+icon('pin',15)+esc(s.config.title)+icon('down',13)+'</button><h1>'+esc(s.trip?'To '+spots[s.trip.to].name:spots[s.place].name)+'</h1><button class="time" data-act="wait">'+icon(time>=1080||time<360?'moon':'sun',18)+' Day '+day(s.time)+'<i></i>'+clock(s.time)+icon('down',14)+'</button></div><div class="hero-actions">'+btn(s.trip?'road:view':'travel',s.trip?'Route':'Travel','map','travel')+'</div>';
+  const roomLink=s.config.atlas&&!s.trip?btn('rooms',roomTitle(s),'pin','roomLink'):'';
+  $('#location').innerHTML='<div class="hero-title"><button class="eyebrow" data-act="worlds">'+icon('pin',15)+esc(s.config.title)+icon('down',13)+'</button><h1>'+esc(s.trip?'To '+spots[s.trip.to].name:spots[s.place].name)+'</h1><button class="time" data-act="wait">'+icon(time>=1080||time<360?'moon':'sun',18)+' Day '+day(s.time)+'<i></i>'+clock(s.time)+icon('down',14)+'</button></div><div class="hero-actions">'+roomLink+btn(s.trip?'road:view':'travel',s.trip?'Route':'Travel','map','travel')+'</div>';
   const people=here.map(id=>'<button class="resident" data-act="who:'+id+'">'+portrait(dressed(s,id))+'<span><b>'+esc(cast[id].name)+'</b><small>'+esc(cast[id].role)+'</small></span>'+icon('chev',16)+'</button>').join('')||'<small>It’s quiet here.</small>';
   $('#side').innerHTML='<button class="playerline" data-act="player">'+portrait(dressed(s,'player'))+'<span>'+esc(s.name)+'</span>'+icon('chev',16)+'</button><button class="vitals" data-act="player">'+stats(s)+'</button><div class="near"><h3>Nearby <span class="count">'+here.length+'</span></h3>'+people+'</div><button class="cluster" data-act="nearby" aria-label="Nearby characters">'+(here.map(id=>portrait(dressed(s,id))).join('')||icon('group'))+icon('chev',15)+'</button><div class="worldmenu">'+btn('wait','Pass time','hourglass')+btn('dice','Roll dice','dice')+btn('selectScene','Select scene','journal')+'</div>';
   const story=$('#story'),old=story.scrollTop;
-  story.innerHTML=ringing?ringingCard(s):s.log.map((r,i)=>busy&&(s.lastReply?.index===i||s.lastReply?.follow?.index===i)?'':message(r,s,busy)).join('')+(busy?'<div class="event typing">Writing a reply…</div>':askRoll(s)+tripCard(s));
+  story.innerHTML=ringing?ringingCard(s):s.log.map((r,i)=>busy&&(s.lastReply?.index===i||s.lastReply?.follow?.index===i)?'':message(r,s,busy)).join('')+(busy?'<div class="event typing" role="status">Waiting for '+backendName(s.lastReply?.backend||ai)+' · '+esc(cast[s.lastReply?.id]?.name||'Reply')+'</div>':askRoll(s)+tripCard(s));
   bindTrip(s);
   $('#app').classList.toggle('awaiting',!!s.pendingCheck||!!s.invite||ringing);
   $('#attached').innerHTML=queuedNote(s,ai);
-  $('#suggestions').innerHTML=suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('');
+  const lead=target&&here.includes(target)?target:here.includes(s.last)?s.last:!s.awaitAddress&&here.length===1?here[0]:null;
+  const prompt=ai&&lead&&!active&&!s.pendingCheck&&!s.trip&&!s.invite?btn('lead:'+lead,'Let '+cast[lead].name.split(' ')[0]+' lead','spark','pill'):'';
+  const controls=[];
+  if(ai&&s.config.atlas&&here.length&&!active&&!s.pendingCheck&&!s.trip&&!s.invite){
+    if(here.length>1||!lead)controls.push(btn('nearby','Nearby','group','pill'));
+    if(lead){
+      const person=s.people[lead];
+      if(activePlans(person,s.time).length||currentProposal(person,s.time))controls.push(btn('plans','Plans','hourglass','pill'));
+      if(here.length>1)controls.push(btn('whisper:'+lead,'Whisper','chat','pill'));
+      controls.push(btn('road:together:'+lead,'Travel together','map','pill'));
+    }
+    controls.push(btn('rooms','Explore here','pin','pill'));
+  }
+  $('#suggestions').innerHTML=prompt+suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('')+controls.join('');
   setMode(mode,target,ai,active);
   $('#send').innerHTML=icon(busy?'close':'send',21);
-  $('#send').setAttribute('aria-label',busy?'Skip AI reply':'Send');
+  $('#send').setAttribute('aria-label',busy?'Stop generation':'Send');
   $('#app').classList.toggle('busy',busy);
   // The composer and suggestions change the remaining height on phones.
   // Scroll after they have rendered, and once fonts settle if still reading
@@ -86,7 +117,7 @@ export function refresh(s,mode,target,busy,ai,scroll=true){
   }
 }
 export function setMode(mode,target,ai,active=null){
-  $('#modes').innerHTML=['say','do','think'].map(key=>btn('mode:'+key,key[0].toUpperCase()+key.slice(1),key==='say'?'chat':key,'mode '+(mode===key?'active':''),'aria-pressed="'+(key===mode)+'"')).join('')+'<span class="spacer"></span>'+ib('ai','spark',ai?'AI dialogue on':'Dialogue settings',ai?'on':'')+ib('actions','plus','More actions');
+  $('#modes').innerHTML=['say','do','think'].map(key=>btn('mode:'+key,key[0].toUpperCase()+key.slice(1),key==='say'?'chat':key,'mode '+(mode===key?'active':''),'aria-pressed="'+(key===mode)+'"')).join('')+'<span class="spacer"></span>'+btn('ai',backendName(ai),'spark','dialogueMode'+(ai?' on':''),'title="Character dialogue settings"')+ib('actions','plus','More actions');
   $('#input').placeholder=mode==='think'?'Only you can see this thought…':mode==='do'?'What do you do?':active?'Speak to '+cast[active.id].name+'…':target?'Say something to '+cast[target].name+'…':'Say, *act*, or (think)…';
   $('#target').innerHTML=target&&mode!=='think'?'<button data-act="untarget">To '+esc(cast[target].name)+' '+icon('close',15)+'</button>':'';
 }

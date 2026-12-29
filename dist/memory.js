@@ -49,3 +49,20 @@ export function togglePin(p,m,card){
 export function dialoguePins(p){
  return p.pins?.length?p.pins.map(m=>m.text.slice(0,620)):undefined;
 }
+
+// Character ids never change. Upgrade stored speaker prefixes on an edit,
+// leaving the words they actually said (and quoted old names) intact.
+export function renameVoice(s,id,oldName,newName){
+ if(!oldName||!newName||oldName===newName)return;
+ if(id==='player'){
+   for(const p of Object.values(s.people))if(p.knownName===oldName)p.knownName=newName;
+   return;
+ }
+ const prefixes=[': ',' texted: ',' said over the phone: '].map(v=>oldName+v);
+ for(const p of Object.values(s.people)){
+    for(const bank of [p.memories,p.pins,p.important,p.older])for(const item of bank||[]){
+      if(item.partner&&item.partner!==id)continue;
+      if(prefixes.some(prefix=>item.text.startsWith(prefix)))item.text=newName+item.text.slice(oldName.length);
+    }
+ }
+}

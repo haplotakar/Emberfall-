@@ -1,10 +1,10 @@
 // Verify previous release assets and new assets share a database and key origin.
-// Supply extracted 0.2, 0.3, 0.3.1 and optionally 0.3.5 in that order.
+// Supply extracted 0.2, 0.3, 0.3.1 and optionally 0.3.5 then 0.3.8 in that order.
 const {webview,errors}=require('./mobile.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 (async()=>{
  const dirs=process.argv.slice(2);
- assert.ok([3,4].includes(dirs.length),'Pass three or four directories of previous release assets.');
+ assert.ok([3,4,5].includes(dirs.length),'Pass three to five directories of previous release assets.');
  const {page:p,browser}=await webview(undefined,false);
  p.setDefaultTimeout(110000);
  const origin='https://appassets.androidplatform.net/';
@@ -29,7 +29,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
  const modern=await p.evaluate(async()=>{
    const {blankConfig}=await import('./settings.js'),{fillWorld,generateWorld}=await import('./geography.js');
    const {sceneDefaults,buildScene}=await import('./scenes.js'),db=await import('./store.js');
-   const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',people:'Nobody yet'}));
+   const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',job:'University studies as an adult',land:'A university district',people:'Nobody yet'}));
    cfg.player.name='Sora';cfg.title='New arrival';
    const s=buildScene(cfg,sceneDefaults(cfg));s.savedAt=Date.now();await db.save(s);return s.id;
  });
@@ -55,6 +55,26 @@ const assert=require('node:assert/strict'),path=require('node:path');
      const s=buildScene(cfg,{...sceneDefaults(cfg),guests:['guest0'],place:'market',time:'11:00'});
      s.coins=0;s.people.guest0.life.money=2;
      await db.save(s);return s.id;
+   });
+ }
+ // Exercise the 0.3.8 phone and store, then load the same scene through
+ // the new UI. This specifically covers a pre-calendar NPC invitation.
+ let garden;
+ if(dirs[4]){
+   await old(4);
+   garden=await p.evaluate(async()=>{
+     const {blankConfig,extraPerson}=await import('./settings.js'),{fillWorld,generateWorld}=await import('./geography.js');
+     const {sceneDefaults,buildScene}=await import('./scenes.js'),db=await import('./store.js');
+     const {play}=await import('./engine.js'),{advance}=await import('./world.js');
+     const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',job:'University studies as an adult',land:'A university district',people:'Nobody yet'}));
+     if(!/Garden/.test(cfg.locations.park))throw Error('Choose the campus garden fixture.');
+     cfg.title='Before calendars';cfg.player.name='Ren';cfg.encounters='off';
+     cfg.cast.guest0={...extraPerson(0),name:'Kaede Ito',role:'Classmate',relation:'friend',base:'work'};
+     const opened=buildScene(cfg,{...sceneDefaults(cfg),title:'A promise',kind:'daily',time:'11:00',place:'home',contactMode:'text',contactId:'guest0',contactLine:'Want to meet at the garden gate today at 3?'});
+     const s=play(opened,{sms:{id:'guest0',text:'Yes, see you there at three.'}}).s;
+     advance(s,918-s.time);s.savedAt=Date.now();
+     if(s.calendarVersion||s.phone.book.length<2)throw Error('Use the previous phone release for this fixture.');
+     await db.save(s);return {id:s.id,texts:s.phone.book.map(m=>m.text)};
    });
  }
  await p.unroute(origin+'**',serve);await p.reload();
@@ -88,6 +108,30 @@ const assert=require('node:assert/strict'),path=require('node:path');
    },priorId);
    assert.deepEqual(balances,[0,2,'Night coat',true]);
    console.log('0.3.5 cash, zero player balance, main cast and wardrobe survived import, continuation and resave.');
+ }
+ if(garden){
+   for(let load=1;load<=2;load++){
+     await p.reload();
+     await p.locator('#welcome .enterWorld').filter({hasText:'Before calendars'}).click();
+     await p.locator('#panel .sceneChoice').filter({hasText:'A promise'}).click();
+     await p.locator('#story .message').first().waitFor();
+     await p.waitForFunction(async id=>{
+       const db=await import('./store.js');
+       return (await db.loadStory(id))?.calendarVersion===1;
+     },garden.id);
+     const state=await p.evaluate(async id=>{
+       const db=await import('./store.js'),{activity}=await import('./world.js');
+       const s=db.readSave(JSON.stringify(await db.loadStory(id)));
+       const rows=s.people.guest0.arrangements||[];
+       return {texts:s.phone.book.map(m=>m.text),count:rows.length,at:rows[0]?.time,
+        by:rows[0]?.from,where:activity('guest0',s.time,s)[1],time:s.time};
+     },garden.id);
+     assert.deepEqual(state,{texts:garden.texts,count:1,at:900,by:'npc',where:'park',time:918});
+     await p.locator('[data-act="journal"]:visible').last().click();
+     await p.locator('[data-act="plans"]:visible').last().click();
+     assert.match(await p.locator('#panel').innerText(),/Garden/);
+   }
+   console.log('0.3.8 invitation recovered once. The 3 PM garden meeting, text history and 3:18 PM clock survived two scene loads.');
  }
  await browser.close();assert.deepEqual(errors,[]);
  console.log('Prior signed Android assets from three releases retained two scenes, mana, portrait, private memory, generated world and browser credentials at the same origin.');

@@ -1,6 +1,7 @@
 // A single inference thread owns the model. Each message gets a completely new
 // KV context, so the last speaker's hidden context cannot cross to another NPC.
 #include <llama.h>
+#include "dialogue-format.h"
 #include <algorithm>
 #include <atomic>
 #include <string>
@@ -30,11 +31,23 @@ static string reply(const string& path,const string& sys,const string& msg){
     params.n_threads=4;params.n_threads_batch=4;params.abort_callback=aborted;
     unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(model,params),llama_free);
     if(!ctx)throw runtime_error("Insufficient memory for the local model.");
-    const llama_chat_message turns[]={{"system",sys.c_str()},{"user",msg.c_str()}};
+    // ReplyService packs an alternating series of complete pairs and
+    // the current user turn. The system prompt never shares this stream.
+    vector<string> history;
+    size_t pos=0,end;
+    while((end=msg.find('\0',pos))!=string::npos){
+        history.push_back(msg.substr(pos,end-pos));
+        pos=end+1;
+    }
+    if(history.size()%2||history.size()>24)throw runtime_error("Invalid dialogue history.");
+    history.push_back(msg.substr(pos));
+    vector<llama_chat_message> turns{{"system",sys.c_str()}};
+    for(size_t i=0;i<history.size();i++)
+        turns.push_back({i%2?"assistant":"user",history[i].c_str()});
     vector<char> buf(2*(sys.size()+msg.size())+8192);
     const char* tmpl=llama_model_chat_template(model,nullptr);
-    int n=llama_chat_apply_template(tmpl,turns,2,true,buf.data(),(int)buf.size());
-    if(n<0)n=llama_chat_apply_template("chatml",turns,2,true,buf.data(),(int)buf.size());
+    int n=llama_chat_apply_template(tmpl,turns.data(),turns.size(),true,buf.data(),(int)buf.size());
+    if(n<0)n=llama_chat_apply_template("chatml",turns.data(),turns.size(),true,buf.data(),(int)buf.size());
     if(n<=0||n>(int)buf.size())throw runtime_error("Unsupported chat template.");
     vector<llama_token> tokens(n+8);
     int count=llama_tokenize(v,buf.data(),n,tokens.data(),(int)tokens.size(),true,true);
@@ -45,6 +58,15 @@ static string reply(const string& path,const string& sys,const string& msg){
     unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(chainParams),llama_sampler_free);
     auto chain=sampler.get();
     llama_sampler_chain_add(chain,llama_sampler_init_penalties(64,1.10f,0.0f,0.0f));
+    // Phone calls have only an audible channel. Keep local roleplay models
+    // from filling the entire turn with a silent prologue. If recall is
+    // enabled, the first pass can still choose a private lookup instead.
+    const auto rules=emberfall::contactGrammar(history.back());
+    if(!rules.empty()){
+        auto grammar=llama_sampler_init_grammar(v,rules.c_str(),sys.find("{\"recall\":")!=string::npos?"root":"speech");
+        if(!grammar)throw runtime_error("Could not prepare phone dialogue.");
+        llama_sampler_chain_add(chain,grammar);
+    }
     llama_sampler_chain_add(chain,llama_sampler_init_top_k(40));
     llama_sampler_chain_add(chain,llama_sampler_init_top_p(.93f,1));
     llama_sampler_chain_add(chain,llama_sampler_init_temp(.83f));
@@ -59,10 +81,10 @@ static string reply(const string& path,const string& sys,const string& msg){
         if(llama_vocab_is_eog(v,token))break;
         char chunk[2048];int len=llama_token_to_piece(v,token,chunk,sizeof(chunk),0,false);
         if(len>0)result.append(chunk,len);
-        if(result.find("\n\n")!=string::npos&&result.size()>100)break;
         if(llama_decode(ctx.get(),llama_batch_get_one(&token,1)))break;
     }
     if(result.empty()||stopped)throw runtime_error("No text generated.");
+    if(!rules.empty()&&result.front()=='"'&&result.find('"',1)==string::npos)result.push_back('"');
     return result;
 }
 #ifdef __ANDROID__
@@ -93,8 +115,9 @@ int main(int argc,char** argv){
         for(const char *topic:{"The bar door opens","The forest is dark"})
             cout<<reply(argv[1],"You are Elara. Respond in character.",topic)<<endl;
     }else for(int i=2;i<argc;i++){
-        ifstream stream(argv[i]);
-        string sys,user;getline(stream,sys,'\0');getline(stream,user,'\0');
+        ifstream stream(argv[i],ios::binary);
+        string sys;getline(stream,sys,'\0');
+        string user((istreambuf_iterator<char>(stream)),istreambuf_iterator<char>());
         if(sys.empty()||user.empty())return 3;
         cout<<reply(argv[1],sys,user)<<endl;
     }

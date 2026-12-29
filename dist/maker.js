@@ -174,7 +174,14 @@ function character(){
       go('askHistory','Answer relationship questions','light')+area('history','Your shared history',c.history,'A memory you both have, a favor or an old grudge…')+
       choice('mk:types','Personality · '+c.dere,dere[c.dere][0],'heart',icon('chev',18))+
       area('personality','Personality and motives',c.personality,'What do they want? What do they hide?')+
-      sel('style','Speaking style',arr(styles),c.style)+area('sample','Example greeting',c.sample,'A line in their own voice, without quotation marks.')+
+      sel('style','Speaking style',arr(styles),c.style)+area('sample','Example dialogue',c.sample,'A line in their voice. The AI uses it for style.')+
+      sections('voiceDesign','Voice & mannerisms',
+        desc('Optional direction for AI dialogue. Describe habits and phrasing. Leave any field blank to let the model decide.')+
+        field('interest','Interests and passions',c.interest||'','maxlength=220 placeholder="Repairing old cameras"')+
+        area('mannerisms','In person',c.mannerisms,'Folds paper when nervous. Talks faster when excited.',360)+
+        (hasPhone(cfg)?area('textStyle','Text messages',c.textStyle,'Short lowercase texts, dry jokes, no emoji.',360)+
+        area('callStyle','Phone calls',c.callStyle,'Warmer than in person. Goes quiet when choosing words.',360):''))+
+
       sections('persona','Daily routine',routine+sel('goal','Personal priority',aims,c.goal||'social')+
         (cfg.atlas?'':!core.includes(editing)?sel('route','Daily routine',{elara:'Host',marcus:'Patrol',nia:'Deliveries',darius:'Trade'},c.route):desc('This founding character has a regular job in town.')))+
       (mana?sections('pools','Mana pool · '+c.maxMana.toLocaleString()+' MP',mana):'');
@@ -354,17 +361,17 @@ function makeContact(){
   sc.draftContact=nextId(cfg);
   addPerson();
 }
-function sceneWithContacts(){
-  if(!sc.follow)return buildScene(cfg,sc);
+function sceneWithContacts(viaModel){
+  if(!sc.follow)return buildScene(cfg,sc,null,viaModel);
   const added=Object.keys(cfg.cast).filter(id=>!Object.hasOwn(original.config.cast,id));
-  if(!added.length)return buildScene(cfg,sc,original);
+  if(!added.length)return buildScene(cfg,sc,original,viaModel);
   // Register a remote contact on the new branch only. No greeting, visit,
   // elapsed turn or "met here" memory belongs to the previous scene.
   const base={...structuredClone({...original,config:null}),config:original.config};
   for(const id of added){
     if(introduce(base,cfg.cast[id],{source:'contact'})!==id)throw Error('Unable to add this contact.');
   }
-  return buildScene({...cfg,cast:base.config.cast},sc,base);
+  return buildScene({...cfg,cast:base.config.cast},sc,base,viaModel);
 }
 function chooseOpening(mode,fromList=false){
   if(!fromList)read(sc);
@@ -584,7 +591,7 @@ async function executeAction(key,session,forgetKey){
         if(sc.kind==='custom'&&!sc.opening&&!sc.premise&&!phoneOpening(cfg,sc)){scenes();return err('Add scene notes or an opening for a custom story.');}
         if(!(cfg.atlas&&sc.newRomance!==false)&&sc.romance!=='off'&&sc.dynamic==='triangle'&&sc.focus.length!==2)return err('Choose two love interests for a triangle.');
         if(!(cfg.atlas&&sc.newRomance!==false)&&sc.romance!=='off'&&['harem','reverse','poly'].includes(sc.dynamic)&&sc.focus.length<2)return err('Choose at least two potential love interests.');
-        const story=sceneWithContacts();await callback(story);break;
+        const story=sceneWithContacts(!!session);await callback(story);break;
       }
       case 'cardFiles':if(pageId==='character')saveCharacter();filesPanel();break;
       case 'importCard':chooseCard();break;

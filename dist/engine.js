@@ -1,3 +1,6 @@
+import {laterPlan} from './plan-language.js';
+import {roomMove,farewell,areaKey} from './rooms.js';
+import {moveRoom,partWays,useModel} from './world.js';
 import {clothingTurn,prepareForTrip} from './clothing.js';
 import {onRoad,inviteTurn,notePlace} from './journey.js';
 import {investigate} from './heritage.js';
@@ -8,7 +11,7 @@ import {meet,canMeet,seeksContact,sharesHome} from './encounters.js';
 import {formatMoney} from './regions.js';
 import {transfer,walletAmount} from './finance.js';
 import {dialoguePrompt} from "./dialogue.js";
-import {connected,finishContactTurn,sendText,showText,canUsePhone,validText} from './phone.js';
+import {connected,phoneContact,finishContactTurn,sendText,showText,canUsePhone,validText} from './phone.js';
 import {cast,ids,spots,items,begin,clock,day,add,adjust,advance,arrival,clamp,clue,grant,memory,note,observe,parseWait,present,travel} from './world.js';
 import {answer,targetOf,talk,settle} from './dialogue.js';
 
@@ -37,6 +40,26 @@ export function interpret(text,mode='say'){
   const actions=part('do'),thoughts=part('think'),spoken=part('say');
   const visible=segments.filter(x=>x.kind!=='think').map(x=>x.kind==='do'&&spoken.length?'*'+x.text+'*':x.text).join(' ');
   return {segments,visible,actions,thoughts,spoken,mode:actions.length?'do':spoken.length?'say':'think'};
+}
+// Addressing another person can switch the composer to Say. Preserve a
+// drafted thought, including literal or unbalanced brackets within it.
+export function addressedDraft(text,mode,whisper=false){
+  let draft=text;
+  if(text.trim()&&(mode!=='say'||/^\s*\/(?:do|me|think|say)\b/i.test(text))){
+    const {segments}=interpret(text,mode);
+    draft=segments.map(({kind,text})=>{
+      if(kind==='say')return text;
+      if(kind==='do')return '*'+text.replaceAll('*','')+'*';
+      let depth=0,min=0;
+      for(const ch of text){
+        if(ch==='(')depth++;
+        if(ch===')')min=Math.min(min,--depth);
+      }
+      return '('.repeat(1-min)+text+')'.repeat(1-min+depth);
+    }).join(' ')+' ';
+  }
+  if(whisper&&!/^\s*\*whisper\*/i.test(draft))draft='*whisper* '+draft;
+  return draft;
 }
 function check(s,title,bonus,dc,random){
   if(s.config.dice==='story')return true;
@@ -96,7 +119,7 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
   const has=id&&present(s).includes(id);
   const say=(reply)=>answer(s,id,raw,reply,requests,{fixed:true,action});
   if(/^(?:i )?(?:look around|look about|survey|take in|check surroundings|look$|observe the|examine the room|explore|scan the)/.test(a)){
-    if(!present(s).length)meet(s);
+    if(s.place==='home'&&areaKey(s)==='main'&&sharesHome(s.config)&&!present(s).length)meet(s);
     arrival(s);discovery(s);
     if(s.place==='tavern'&&!s.quest.resolved&&present(s).includes('elara'))add(s,'narrator','A curl of red sealing wax lies on the counter. The stamp shows a pair of scales.');
     return;
@@ -123,9 +146,14 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
     if(s.coins<price)return add(s,'event','Not enough gold.');
     s.coins-=price;grant(s,k);return add(s,'event',items[k].name+' added to your pack   ·   −'+price+' gold');
   }
-  if(action&&/\b(search|investigate|inspect|open|unlock|check|examine|use|look for|look under|pick|pry|break into|rummage)\b/.test(a)&&!/\b(eyes|door|bag|inventory)\b/.test(a))return search(s,random);
-  if(action&&/\b(work|earn (?:some )?gold|help unload)\b/.test(a)){
-    advance(s,59);s.coins+=3;add(s,'event','One hour of work   ·   +3 gold');
+  // A player checking a watch or picking up a cup hasn't elected to
+  // search for clues. In authored worlds reserve the roll for investigation.
+  const investigateSpot=s.config.atlas?
+    /^(?:i )?(?:search|investigate|rummage|look (?:for (?:clues?|evidence)|under)|(?:inspect|examine|check) (?:the )?(?:room|area|site|surroundings|clues?|evidence))\b/.test(a):
+    /\b(search|investigate|inspect|open|unlock|check|examine|use|look for|look under|pick|pry|break into|rummage)\b/.test(a);
+  if(action&&investigateSpot&&!/\b(eyes|door|bag|inventory)\b/.test(a))return search(s,random);
+  if(action&&/^(?:i )?(?:work(?: (?:a |the |my |another |one )?(?:shift|hour|job|overtime|here)\b| (?:for|at|until)\b|$)|earn (?:some )?gold|help unload)/.test(a)){
+    advance(s,59);s.coins+=3;add(s,'event','One hour of work   ·   +'+formatMoney(s.config,3),{literal:true});
     if(s.config.atlas)return add(s,'narrator','An hour of work is done. Your earnings are in your pocket.');
     return add(s,'narrator',s.place==='docks'?'The last crate lands on the jetty. A deckhand counts three coins into your hand.':s.place==='market'?'A fruit seller pays you for an hour of sorting apples.':'The kitchen pays you for an hour of washing up.');
   }
@@ -142,7 +170,7 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
     if(!success){s.hp=Math.max(0,s.hp-3);add(s,'event','−3 health');}
     say(success?'“Back off!” '+cast[id].name+' stumbles out of reach, watching your hands.':'“What are you doing?” '+cast[id].name+' shoves you hard against a post.');
     if(!s.hp){
-      const lost=Math.min(3,s.coins);s.coins-=lost;advance(s,120,false);s.hp=5;s.place='tavern';observe(s);
+      const lost=Math.min(3,s.coins);s.coins-=lost;advance(s,120,false);s.hp=5;s.place='tavern';delete s.room;observe(s);
       add(s,'narrator','You come to on a bench in the tavern two hours later. Someone has bandaged your head. The healer took '+formatMoney(s.config,lost)+'.',{literal:true});arrival(s);
     }
     return;
@@ -175,22 +203,27 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
     return say({elara:'“Got a minute? There’s something I could use your help with.”',marcus:'Marcus gives you a nod. “Is this about Elara? She’s been quiet all evening.”',nia:'“Need something delivered? Or are you after the post I brought in?”',darius:'“Are you here about the account, or do you wish to open one?”'}[id]);
   }
   if(action&&/^(?:i )?(?:sit|stand|lean|take a seat|pull up|walk over to the bar|take a sip|sip|watch|listen|stare|look at)\b/.test(a)&&!/[“"]|ask|say/.test(a)){
+    if(has&&requests.viaModel&&!mixed&&(/\b(?:beside|with|toward|to|at|against|by|next to)\b/.test(a)||id===s.last)&&!/\b(?:look at (?:the )?(?:window|clock|sky|floor|menu|sign)|watch the rain)\b/.test(a)){
+      return talk(s,id,raw,requests,true);
+    }
+    if(s.config.atlas)return;
     const seen=has?cast[id].name+' catches your eye for a moment. ':'';
     return add(s,'narrator',seen+(s.config.atlas?spots[s.place].scene:{tavern:'A knot of pine cracks in the fire. Near the door someone shakes the rain from a cloak.',market:'Coins ring on the wood of a stall. Somewhere under the awnings a child laughs.',docks:'The river slaps softly at the planks. A length of blue rope trails into the water.'}[s.place]));
   }
+  if(!has&&s.config.atlas&&action&&!mixed)return;
   if(!has)return add(s,'narrator','There’s no one close enough to respond. You could explore, wait or head to another part of town.');
   talk(s,id,raw,requests,action&&!mixed);
 }
 
 // Apply a complete turn to a copy. A failed or interrupted AI request never has
 // to run the clock, inventory changes, or random checks a second time.
-export function play(prev,{text='',mode='say',target=null,sms=null,show=null},random=Math.random){
+export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null},random=Math.random,viaModel=false){
   activate(prev.config);
   if(sms){
     if(!canUsePhone(prev)||!validText(prev.config,sms))throw Error('That text can’t be sent right now.');
     // Resolve the room first, including any roll. Only the actual recipient
     // gets the text. A roll preview never delivers or charges a second time.
-    const result=play(prev,{text,mode,target},random),next=result.s;
+    const result=play(prev,{text,mode,target},random,viaModel),next=result.s;
     const originalTurn=next.turn;
     next.turn=Math.max(prev.turn+1,originalTurn);
     sendText(next,sms,result.requests,answer,dialoguePrompt);
@@ -200,7 +233,25 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null},ra
     return result;
   }
   const s={...structuredClone({...prev,config:null}),config:prev.config},requests=[];
+  // Never create a fallback message, SMS notification or NPC memory for a pending model turn.
+  useModel(s,viaModel);
+  if(viaModel)Object.defineProperty(requests,'viaModel',{value:true});
   if(s.invite)return {s,requests};
+  // A voluntary next beat costs one character turn. It contains no
+  // invented player dialogue or action, and never runs from a timer.
+  if(lead){
+    const {id,channel=null}=lead;
+    const call=connected(s);
+    const allowed=channel==='text'?canUsePhone(s)&&phoneContact(s.config,id):
+      channel==='call'?call?.mode==='call'&&call.id===id:
+      channel===null&&!call&&!s.trip&&present(s).includes(id);
+    if(!viaModel||!allowed||s.pending||s.pendingCheck)throw Error('Choose an available character and dialogue model.');
+    s.turn++;
+    answer(s,id,'','',requests,{initiative:true,channel,quiet:!!channel});
+    requests[0].prompt=dialoguePrompt(s,requests[0]);
+    advance(s,1);observe(s);
+    return {s,requests};
+  }
   if(show){
     if(!showText(s,show.key,show.id,requests,answer,dialoguePrompt))throw Error('Choose an available person nearby.');
     observe(s);return {s,requests};
@@ -224,6 +275,33 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null},ra
   s.turn++;
   const userRow=add(s,'you',visible,{action,segments:parsed.segments,target:target&&present(s).includes(target)?target:null});
   if(s.trip){onRoad(s,userRow,requests);return finish();}
+  // A movement command addresses the origin only if words precede the
+  // movement. Never carry its audience across a doorway.
+  const moving=action&&roomMove(s,parsed.actions.join(' '));
+  const words=parsed.spoken.join(' ');
+  const firstVisible=parsed.segments.find(x=>x.kind!=='think');
+  const addressBefore=mixed&&firstVisible?.kind==='say';
+  const speakBeforeLeaving=()=>{
+    if(!addressBefore)return;
+    const speaker=targetOf(s,canonical(words),target);
+    if(speaker&&present(s).includes(speaker)){
+      talk(s,speaker,words,requests);
+      for(const r of requests){r.prompt=dialoguePrompt(s,r);r.departed=true;}
+      if(farewell(words))partWays(s,speaker);
+    }
+  };
+  if(moving){
+    speakBeforeLeaving();
+    if(!moveRoom(s,moving))add(s,'event','You’re already here.');
+    if(mixed&&!addressBefore){
+      const speaker=targetOf(s,canonical(words),null);
+      if(speaker&&present(s).includes(speaker)){
+        talk(s,speaker,words,requests);
+        for(const r of requests)r.prompt=dialoguePrompt(s,r);
+      }else add(s,'narrator','No one close by answers.');
+    }
+    return finish();
+  }
   if(inviteTurn(s,userRow,target,requests))return finish();
   if(action&&clothingTurn(s,userRow)){
     const speaker=targetOf(s,canonical(visible),target);
@@ -247,19 +325,28 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null},ra
     }
     const directed=Object.keys(spots).find(k=>new RegExp('(?:^|\\s)'+k+'(?:$|\\s|[,.!?])').test(a));
     const to=directed||Object.keys(spots).find(k=>spots[k].aliases.test(a));
-    if(to&&to!==s.place&&/\b(walk|head|return|visit|go|travel|move|run|back|enter|step|ride|fly|make my way|leave|teleport)\b/.test(a)){
+    if(to&&to!==s.place&&!laterPlan(visible)&&/\b(walk|head|return|visit|go|travel|move|run|back|enter|step|ride|fly|make my way|leave|teleport)\b/.test(a)){
+      speakBeforeLeaving();
       prepareForTrip(s,['player'],to,s.config.atlas?.transport);
       travel(s,to,()=>meet(s,parsed.actions.join(' '),seeksContact(a)));
-      if(!mixed)return finish();
+      if(!mixed||addressBefore)return finish();
+      target=null;
     }else if(s.config.atlas&&seeksContact(a)&&canMeet(s)){
       const known=present(s);
       const person=meet(s,parsed.actions.join(' '),true);
       if(!person)return finish();
-      if(!known.includes(person)&&!mixed)return finish();
+      if(!known.includes(person)&&!mixed){
+        if(requests.viaModel){
+          talk(s,person,visible,requests,true);
+          for(const r of requests)r.prompt=dialoguePrompt(s,r);
+          advance(s,1);
+        }
+        return finish();
+      }
       target=person;
     }
   }
-  if(s.config.atlas&&!action&&!target&&!present(s).length&&/^(?:hello|hi|hey|anyone|anybody|is anyone|excuse me|good (?:morning|afternoon|evening))\b/i.test(a))meet(s);
+
   const here=present(s);
   let id=targetOf(s,canonical(visible).replaceAll('*',''),target);
   if(!target&&s.place==='tavern'&&here.includes('elara')&&/\b(order|ale|whisk[e]?y|beer|cider|mead|drink|wine|the usual)\b/.test(a)&&!ids.some(x=>a.includes(x)))id='elara';
@@ -277,6 +364,10 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null},ra
     talk(s,id,visible,requests,false);
   }
   for(let r of requests)r.prompt=dialoguePrompt(s,r);
+  if(id&&requests.length&&farewell(visible)){
+    requests.forEach(r=>{r.departed=true;});
+    partWays(s,id);
+  }
   advance(s,1);
   for(const r of requests)notePlace(s,r.row);
   return finish();
@@ -304,8 +395,11 @@ export function suggestions(s){
   if(q.free&&here.length){
     const id=here.includes(s.last)?s.last:here[0];
     if(s.people[id].confessed){tip('Accept the date','Yes, I feel the same.','heart','say',id);tip('Stay friends','Let’s stay friends.','chat','say',id);}
-    else tip('Get to know '+cast[id].name,'Tell me about yourself.','chat','say',id);
+    else if(!s.usingModel&&!s.people[id].met)tip('Get to know '+cast[id].name,'Tell me about yourself.','chat','say',id);
   }
+  // When a conversation is underway the composer offers controls.
+  // Keep story decisions, but don't repeatedly suggest the same player lines.
+  if(q.free&&s.usingModel&&here.length)return [...questMoves(s),...tips].slice(0,3);
   if(q.resolved&&here.length)tip('Share a joke','Tell a joke','chat','do',here.includes(s.last)?s.last:here[0]);
   if(q.free&&s.config.atlas){
     const a=s.config.atlas,home=s.place==='home';
@@ -327,18 +421,18 @@ export function suggestions(s){
 class CheckRequired {
   constructor(spec){this.spec=spec;}
 }
-export function stageTurn(s,turn,random=Math.random){
+export function stageTurn(s,turn,random=Math.random,viaModel=false){
   if(s.pendingCheck)throw new Error('Finish or cancel this check first.');
-  if(s.config.dice&&s.config.dice!=='ask')return play(s,turn,random);
+  if(s.config.dice&&s.config.dice!=='ask')return play(s,turn,random,viaModel);
   try{
-    return play(s,turn,spec=>{if(spec)throw new CheckRequired(spec);return random();});
+    return play(s,turn,spec=>{if(spec)throw new CheckRequired(spec);return random();},viaModel);
   }catch(signal){
     if(!(signal instanceof CheckRequired))throw signal;
     const pendingCheck={...signal.spec,turn:{text:turn.text,mode:turn.mode||'say',target:turn.target||null,...(turn.sms?{sms:{...turn.sms}}:{})}};
     return {s:{...s,pendingCheck},requests:[],waiting:true};
   }
 }
-export function resolveCheck(s,value=null,random=Math.random){
+export function resolveCheck(s,value=null,random=Math.random,viaModel=false){
   const q=s.pendingCheck;if(!q)throw new Error('No roll is pending.');
   if(value!=null&&(!Number.isInteger(value)||value<1||value>20))throw new Error('Enter a whole number from 1 to 20.');
   const before={...s};delete before.pendingCheck;
@@ -347,7 +441,7 @@ export function resolveCheck(s,value=null,random=Math.random){
     if(!spec||spec.title!==q.title||spec.bonus!==q.bonus||spec.dc!==q.dc||drawn)throw new Error('The action changed. Cancel and try again.');
     drawn=true;
     return value===null?random():(value-.5)/20;
-  });
+  },viaModel);
   if(!drawn)throw new Error('That check is no longer available.');
   return {...result,before};
 }

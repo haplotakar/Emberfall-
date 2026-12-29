@@ -36,6 +36,7 @@ function design(c){
    style:c.style||'Natural',dere:c.dere||'Natural',maxMana:c.maxMana??pools[c.species],
    portrait:artwork(c.portrait,true),illustration:artwork(c.illustration)};
  setGender(d,sexOf(c));
+ for(const [field,limit] of [['interest',220],['mannerisms',360],['textStyle',360],['callStyle',360]])if(c[field])d[field]=text(c[field],limit);
  if(d.hidden&&Object.hasOwn(awarenessModes,c.awareness))d.awareness=c.awareness;
  if(c.roots){
    expect(typeof c.roots==='object'&&!Array.isArray(c.roots));
@@ -93,9 +94,9 @@ export function useCharacter(target,card,player){
  const c=design(card);
  // Copy only portable fields. World-specific behavior and relationships are
  // chosen in the destination editor, never supplied by the imported file.
- for(const k of ['look','generatedAppearance','generatedTrue','knows','awareness','roots'])delete target[k];
+ for(const k of ['look','generatedAppearance','generatedTrue','knows','awareness','roots','interest','mannerisms','textStyle','callStyle','care','answers'])delete target[k];
  if(player){
-   for(const k of ['role','personality','sample','style','dere'])delete c[k];
+   for(const k of ['role','personality','sample','style','dere','interest','mannerisms','textStyle','callStyle'])delete c[k];
  }else if(!c.role)c.role='Resident';
  Object.assign(target,c,{mana:c.maxMana});
  return target;

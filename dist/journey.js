@@ -9,7 +9,10 @@ import {modernWorld} from './regions.js';
 import {selfAware,visibleToPlayer,natureName,personCard} from './identity.js';
 import {spellCost,mayCast} from './magic.js';
 import {targetOf,talk,dialoguePrompt,answer} from './dialogue.js';
-import {roadside} from './world.js';
+import {roadside,moveRoom,leaveCompany} from './world.js';
+import {audible} from './performance.js';
+import {laterPlan} from './plan-language.js';
+import {areaKey,mentionedRoom,roomTitle} from './rooms.js';
 const flight='Dragon flight';
 const isFlight=v=>/\b(?:dragon(?:s|'s)?|draconic|wyvern)\b/i.test(v);
 export function dragon(s,id,preferred){
@@ -65,6 +68,7 @@ const moveRe=/\b(?:go|going|head|walk|meet|travel|drive|visit|try|take|join|come
 const noRe=/\b(?:don'?t|do not|won'?t|can'?t|wouldn'?t|refuse|decline|never|not (?:now|going|today|yet)|didn'?t|avoid|went|used to|yesterday|remember when|already|came back|returned|last (?:night|week)|next (?:week|month)|tomorrow|sometime|maybe later)\b/i;
 const surpriseRe=/\b(?:where (?:should|shall|can|could|do|would|will) (?:we|you)|where to|you (?:choose|pick) (?:a place|our next|where)|go somewhere|take me somewhere|(?:know|recommend|suggest) (?:any |a |some )?(?:nice |good |fun |new |quiet |special )?(?:places?|spots?|somewhere)|show me (?:around|your favorite))\b/i;
 function invitation(s,text,site){
+ if(laterPlan(text))return false;
  const line=canonical(text).replaceAll('’',"'");
  if(/\b(?:remember|miss|talk|tell|read|heard|hear|thought|think|dream|dreamt|forget|wrote) (?:me |you |us )?(?:more )?(?:about|of|when|that|the time|going|visiting)\b|\b(?:where|what) (?:did|does|do)\b/.test(line))return false;
  return !noRe.test(line)&&((moveRe.test(line)&&askRe.test(line))||
@@ -73,13 +77,15 @@ function invitation(s,text,site){
 }
 function findSite(s,line){
  const exact=destination(s.config,line);
+ const room=s.config.atlas&&mentionedRoom(s,s.place,line);
+ if(room&&(!exact||exact.key===s.place))return {key:s.place,room,name:roomTitle(s,s.place,room)};
  if(exact)return exact;
  const a=canonical(line);
  const key=Object.keys(spots).find(k=>new RegExp('\\b'+k+'\\b').test(a))||Object.keys(spots).find(k=>spots[k].aliases.test(a));
  return key?{name:spots[key].name,key}:null;
 }
 export function propose(s,id,site,source='player',line=''){
- if(s.invite||s.trip||!id||!present(s).includes(id)||!site||site.key===s.place||s.pendingCheck)return false;
+ if(s.invite||s.trip||!id||!present(s).includes(id)||!site||site.key===s.place&&(!site.room||site.room===areaKey(s))||s.pendingCheck)return false;
  if(s.people[id].anger>=15)return false;
  s.invite={id,from:s.place,site,source,mode:suggestedMode(s,id,line),at:s.time};
  s.last=id;
@@ -88,17 +94,18 @@ export function propose(s,id,site,source='player',line=''){
 export function notePlace(s,row,reply=true){
  if(!row||row.who==='thought'||!s.config.atlas&&!reply)return;
  delete row.placeOffer;
- const site=destination(s.config,row.text);
+ const speech=audible(row);
+ const site=destination(s.config,speech);
  if(site&&!site.key)row.placeOffer=site;
  if(!reply||!cast[row.who]||s.trip||s.pendingCheck)return;
  if(s.invite?.source==='npc'&&s.invite.id===row.who&&s.invite.row===s.log.indexOf(row))delete s.invite;
- if(s.invite||!invitation(s,row.text,site))return;
- if(propose(s,row.who,site||findSite(s,row.text),'npc',row.text))s.invite.row=s.log.indexOf(row);
+ if(s.invite||!invitation(s,speech,site))return;
+ if(propose(s,row.who,site||findSite(s,speech),'npc',speech))s.invite.row=s.log.indexOf(row);
 }
 export function inviteTurn(s,row,target,requests){
  const text=row.text;
  notePlace(s,row,false);
- if(s.invite||s.trip||!present(s).length)return false;
+ if(s.invite||s.trip||laterPlan(text)||!present(s).length)return false;
  const canonicalText=canonical(text).replaceAll('*',''),id=targetOf(s,canonicalText,target);
  if(!present(s).includes(id))return false;
  const suggestion=surpriseRe.test(text)&&!noRe.test(text.replaceAll('’',"'"));
@@ -115,7 +122,7 @@ export function inviteTurn(s,row,target,requests){
  if(!site)return false;
  const source=suggestion?'npc':'player';
  let reply;
- if(site.key===s.place)reply='“We’re here already. Want to take a look around?”';
+ if(site.key===s.place&&(!site.room||site.room===areaKey(s)))reply='“We’re here already. Want to take a look around?”';
  else if(s.people[id].anger>=15)reply='“I’m not up for going together right now.”';
  else if(propose(s,id,site,source,text)){
    const voice=cast[id].dere;
@@ -160,11 +167,14 @@ export function decide(s,yes,mode=s.invite?.mode,preferred){
  if(!yes){
    delete s.invite;
    add(s,'event','Stayed at '+spots[s.place].name,{literal:true});
-   add(s,id,'“All right. We can stay a little longer.”',{literal:true});
+   if(!s.usingModel)add(s,id,'“All right. We can stay a little longer.”',{literal:true});
    memory(s,id,'We decided to stay instead of going to '+site.name+'.');
    return true;
  }
  if(from!==s.place||!present(s).includes(id)||p.anger>=15)throw Error('Your companion is no longer available.');
+ if(site.room){
+   delete s.invite;return moveRoom(s,{room:site.room},id);
+ }
  mode=String(mode||'').replace(/\s+/g,' ').trim();
  if(!mode||mode.length>80||/[<>]|sk-or-/i.test(mode))throw Error('Describe your transportation in 80 characters or fewer.');
  if(isFlight(mode))mode=flight;
@@ -176,6 +186,7 @@ export function decide(s,yes,mode=s.invite?.mode,preferred){
  s.config=cfg;activate(cfg);
  delete s.invite;prepareForTrip(s,['player',id],key,mode);
  const duration=travelTime(cfg,from,key,mode);
+ leaveCompany(s,id);
  s.trip={id,from,to:key,mode,started:s.time,due:s.time+duration,step:0,...(f?{flyer:f.who}:{} )};
  delete p.visit;
  add(s,'event',name+' · '+mode+' · '+duration+' min to '+spots[key].name,{literal:true});
@@ -185,8 +196,10 @@ export function decide(s,yes,mode=s.invite?.mode,preferred){
  const first=Math.floor(duration/3);
  if(first)advance(s,first,false);
  roadside(s,key);
- const line=openingLine(s);
- add(s,id,line,{literal:true});memory(s,id,name+': '+line,'private');
+ if(!s.usingModel){
+   const line=openingLine(s);
+   add(s,id,line,{literal:true});memory(s,id,name+': '+line,'private');
+ }
  s.last=id;
  return true;
 }
@@ -229,13 +242,16 @@ export function stepTrip(s,skip=false,quiet=false){
  const elapsed=skip||trip.step>=3?remaining:Math.min(remaining,Math.max(1,Math.ceil((due-trip.started)/3)));
  advance(s,elapsed,false);
  if(s.time>=due){
-   s.place=to;delete s.trip;
+   s.place=to;delete s.trip;delete s.room;delete s.awaitAddress;
    p.visit={since:s.time,until:s.time+90,place:to,task:'Spending time with you',reason:'You came here together.'};
    const fact='Arrived at '+spots[to].name+' with '+name+'. '+mode+'.';
    add(s,'event',fact,{literal:true});note(s,fact);
    memory(s,id,'I went to '+spots[to].name+' with the traveler. '+mode+'.','important');
    arrival(s);s.last=id;
    if(to==='docks'&&!s.quest.resolved)clue(s,2);
+ }else if(!quiet&&s.usingModel){
+   const view=mode===flight?'The rooftops thin out below.':/foot|horse|bicycle/.test(mode)?'The path curves ahead.':'A familiar turn brings the destination into view.';
+   add(s,'narrator',view+' '+spots[to].name+' is only a few minutes away.',{literal:true});
  }else if(!quiet){
    const line=trip.step===1?(mode===flight?'“Up here even the clouds feel close enough to touch.”':'“I’m glad we had this time together.”'):'“I can see '+spots[to].name+' now. Almost there.”';
    add(s,id,line,{literal:true});memory(s,id,name+': '+line,'private');

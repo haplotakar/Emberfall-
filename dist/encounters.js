@@ -1,5 +1,8 @@
 // Attach people only at an actual encounter. No hidden starter population or AI call.
 import {makePerson,cast,ids,spots,add,present,observe,memory,note,activity} from './world.js';
+import {proposeFromOpening} from './plans.js';
+import {conflicts} from './agenda.js';
+import {roomTitle,campusAt,areaKey} from './rooms.js';
 import {extraPerson,core,presets,relations,activate} from './settings.js';
 import {shieldBackground} from './identity.js';
 import {knowsNature,pools,origins} from './magic.js';
@@ -103,21 +106,29 @@ export function introduce(s,c,{duration=60,announce=true,source='encounter'}={})
    p.met=c.relation!=='stranger';
    return id;
  }
- p.visit={place:s.place,since:s.time,until:s.time+duration,task:c.resides?'At home':source==='authored'?'Joining you':'Taking a moment to talk',reason:'Meeting at '+spots[s.place].name+'.'};
+ p.visit={place:s.place,room:s.room||'main',since:s.time,until:s.time+duration,task:c.resides?'At home':source==='authored'?'Joining you':'Taking a moment to talk',reason:'Meeting at '+spots[s.place].name+'.'};
  const safe=shieldBackground(s,id,c);
  if(c.history)memory(s,id,safe.history,'important');
  const greeting=safe.sample||(c.relation!=='stranger'?c.resides?'There you are. I was about to put the kettle on. Want some?':'Hey, '+s.name+'. You have a minute?':{
   tavern:'Hi, I’m '+c.name+'. The window seat just opened up. What can I get you?',market:'I’m '+c.name+'. Looking for anything in particular?',work:'I’m '+c.name+'. Is this your first time here too?',park:'I’m '+c.name+'. Mind if I share this bench?',docks:'I’m '+c.name+'. Are you heading out or just getting in?',veil:'You can see this place too? I’m '+c.name+'.'
  }[s.place]||'Hello. I’m '+c.name+'.');
  const line=c.name+' · '+c.role+' · '+spots[s.place].name;
+ const why=source==='authored'?'':c.resides?'You share this home. '+(c.history||''):
+   c.history||({work:campusAt(s.config,s.place)?'A student is checking the same timetable by the notice board.':'A colleague pauses at the start of a shift.',
+     tavern:'Someone behind the counter notices you waiting to order.',market:'A seller catches your eye while arranging the display.',
+     park:'Someone shifts their bag to make room on the bench.',docks:'A traveler checks the departures board beside you.'
+   }[s.place]||'You cross paths at '+roomTitle(s)+'.');
+ if(why)p.visit.reason=why;
  note(s,'Met '+line+'.');
  memory(s,id,'Met the traveler at '+spots[s.place].name+'.','important');
  if(announce){
-    add(s,'narrator',line+(c.detail?'\n'+c.detail:''),{literal:true});
-    add(s,id,'“'+greeting+'”',{literal:true});
-    for(const other of present(s))memory(s,other,c.name+': '+greeting);
+    add(s,'narrator',[line,why,c.detail].filter(Boolean).join('\n'),{literal:true});
+    if(!s.usingModel){
+      proposeFromOpening(s,id,add(s,id,'“'+greeting+'”',{literal:true}));
+      for(const other of present(s))memory(s,other,c.name+': '+greeting);
+    }
  }
- s.last=id;observe(s);return id;
+ s.last=id;delete s.awaitAddress;observe(s);return id;
 }
 const seek=/\b(?:meet|find|approach|greet|call out to|talk to|look for|introduce myself to|introduce me to|speak to|wave to|say (?:hello|hi) to|knock on)\b.{0,55}\b(?:someone|somebody|a person|new people|stranger|resident|roommate|housemate|sibling|parent|partner|neighbor|friend|passerby|cashier|barista|innkeeper|guard|mage|merchant|bartender|clerk|woman|man|elf|kitsune|dragon|adventurer|traveler|coworker|classmate|shopkeeper|guide|artist|healer|waiter|waitress|teacher|nurse|baker|courier|doctor)\b/i;
 export const seeksContact=text=>seek.test(text);
@@ -133,6 +144,17 @@ export function meet(s,request='',explicit=false){
     if(explicit)add(s,'event',sharesHome(cfg)?'Nobody else is home right now.':'This home is private. Go out to meet someone or invite a character you create.');
     return null;
  }
+ // A visit is not a request for a new cast member. Private arrangements,
+ // quiet exploration and a recently ended conversation take priority.
+ if(!explicit&&!home){
+    if(s.trip||s.invite||s.awaitAddress||areaKey(s)!=='main'||!request||s.time%1440<420||s.time%1440>=1200)return null;
+    if(ids.some(id=>conflicts(s.people[id],s.time-30,s.time+75)||s.people[id].dismissed?.until>s.time))return null;
+    if(s.lastEncounter!=null&&s.time-s.lastEncounter<1440)return null;
+    const firstJob=s.place==='work'&&!ids.some(id=>!cast[id].resides&&(cast[id].base==='work'||cast[id].role===cfg.atlas.occupation));
+    const firstErrand=!ids.length&&s.place==='market';
+    const chance=['market','tavern','docks'].includes(s.place)&&(s.roadCount||0)>2&&diceFor([cfg.title,s.place,Math.floor(s.time/1440),s.world||''].join('|'))()<.12;
+    if(!firstJob&&!firstErrand&&!chance)return null;
+ }
  const resident=ids.find(id=>cast[id].generated&&cast[id].base===s.place&&!cast[id].resides);
  if(!explicit&&(here.length||resident))return null;
  if(!explicit&&(s.time%1440<360||s.time%1440>=1370)&&!['veil','tavern'].includes(s.place))return null;
@@ -141,5 +163,7 @@ export function meet(s,request='',explicit=false){
     if(known)return known;
  }
  const rng=diceFor([cfg.title,cfg.atlas.region,s.place,s.time,s.turn,ids.length,s.world||''].join('|'));
- return introduce(s,createEncounter(s,request,rng));
+ const id=introduce(s,createEncounter(s,request,rng));
+ if(id&&!home)s.lastEncounter=s.time;
+ return id;
 }

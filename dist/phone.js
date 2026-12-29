@@ -4,7 +4,11 @@ import {modernWorld} from './regions.js';
 import {cast,activity,add,memory,adjust,spots,advance,present} from './world.js';
 import {bankFor} from './recall.js';
 import {speakerMemory} from './memory.js';
+import {characterLine} from './offline.js';
+import {proposeFromOpening} from './plans.js';
 import {eligible} from './romance.js';
+import {socialCues,offeredName} from './social-cues.js';
+import {romanticReply} from './scenes.js';
 
 export const hasPhone=cfg=>modernWorld(cfg.preset);
 export const phoneContact=(cfg,id)=>hasPhone(cfg)&&typeof id==='string'&&Object.hasOwn(cfg.cast,id);
@@ -13,7 +17,7 @@ export const phoneOpening=(cfg,sc)=>['text','call'].includes(sc.contactMode)&&ph
 export const thread=(s,id)=>(s.phone?.book||[]).filter(row=>row.id===id);
 export const messageLimit=520;
 const start=s=>s.phone??={serial:0,book:[]};
-const strip=t=>t.trim().replace(/^[“"]|[”"]$/g,'').trim();
+const strip=t=>t.trim().replace(/^[“"]([\s\S]*)[”"]$/,'$1').trim();
 const asSpeech=text=>'“'+strip(text)+'”';
 
 function record(s,id,who,text,tag){
@@ -25,20 +29,25 @@ function record(s,id,who,text,tag){
 }
 export function markPhone(s,row,id,channel){
  row.channel=channel;row.peer=id;row.literal=true;
- if(channel==='text')row.phoneKey=record(s,id,row.who,row.text,'text');
+ if(channel==='text'&&row.text){
+   row.phoneKey=record(s,id,row.who,row.text,'text');
+   refreshText(s,row);
+ }
  return row;
 }
 export function refreshText(s,row){
  if(!row.phoneKey)return;
  const entry=s.phone?.book.find(e=>e.id===row.peer&&e.who===row.who&&e.key===row.phoneKey);
- if(entry)entry.text=row.text;
+ if(entry){entry.text=row.text;entry.source=row.source;entry.time=row.time;
+   if(row.planChange)entry.planChange=row.planChange;else delete entry.planChange;}
 }
 const event=(s,text)=>add(s,'event',text,{literal:true});
 function firstLine(s,id,line,channel){
  const text=channel==='call'?asSpeech(line):line.trim();
  const row=markPhone(s,add(s,id,text),id,channel);
  s.people[id].met=true;
- memory(s,id,speakerMemory(cast[id].name,row),'private',null);
+ proposeFromOpening(s,id,row);refreshText(s,row);
+ memory(s,id,speakerMemory(cast[id].name,row),'private',null).partner=id;
 }
 function callStatus(s,id,text){
  record(s,id,'event',text,'call');
@@ -120,14 +129,21 @@ export function showText(s,key,id,requests,answer,dialoguePrompt){
  advance(s,1);
  return true;
 }
-export function dial(s,id){
+export function dial(s,id,viaModel=false){
  if(!canUsePhone(s)||!phoneContact(s.config,id))return false;
  start(s).active={mode:'call',id,since:s.time};
  const c=cast[id],p=s.people[id],task=activity(id,s.time,s)[2];
+ if(viaModel){
+   event(s,'Connected with '+c.name+' · Speak when you’re ready.');
+   p.met=true;return true;
+ }
  event(s,'Calling '+c.name+'…');
- const hello=/sleep|rest/i.test(task)?'Mm… hello? Is everything okay?':
+ const latest=thread(s,id).at(-1);
+ const justSpoke=latest?.tag==='call'&&s.time-latest.time<20;
+ const hello=justSpoke?(c.style==='Formal'?'I’m still here. Go ahead.':c.style==='Wry'?'That was quick. What did we miss?':'Hey, did we get cut off?'):
+    /sleep|rest/i.test(task)?'Mm… hello? Is everything okay?':
     c.style==='Formal'?'This is '+c.name+' speaking. How can I help?':
-    c.dere==='Tsundere'?'Oh, it’s you. I was about to call you myself. What’s up?':
+    c.dere==='Tsundere'?'Yeah, I’ve got a minute.':c.dere==='Dandere'?'Hi… Is the sound okay?':c.style==='Direct'?'I’m here. Go ahead.':
     p.knownName?'Hey, '+p.knownName+'. What’s up?':'Hello? This is '+c.name+'.';
  firstLine(s,id,hello,'call');return true;
 }
@@ -179,11 +195,12 @@ export function phoneReply(s,id,spoken,mode){
  const onCall=mode==='call';
  const pick=(...lines)=>lines[(p.topics[mode]||0)%lines.length];
  const [,place,task]=activity(id,s.time,s);
- const remembered=phoneRecall(s,id,spoken);
+ const remembered=phoneRecall(s,id,spoken),direct=characterLine(s,id,spoken,mode);
  const when=spoken.match(/\b(?:at|by|around|about|before|after)\s+((?:[0-2]?\d(?::[0-5]\d)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)(?:\s?(?:am|pm|o'clock|o’clock))?)\b/i)?.[1];
- const name=spoken.match(/\b(?:call me|my name is)\s+(?!(?:at|in|on|about|when|once|before|after|tomorrow|tonight|soon|anytime|if|next|back|later|now|please)\b)([\p{L}'-]{1,28})/iu)?.[1];
+ const name=offeredName(spoken);
  let line;
  if(remembered)line=remembered;
+ else if(direct)line=direct;
  else if(name){p.knownName=name;line='Got it, '+name+'. Thanks for telling me.';}
  else if(/where (?:are|r) (?:you|u)\b|what (?:are you|r u) doing/.test(a)){
    line=place&&spots[place]?'I’m at '+spots[place].name+'. '+task+'. What’s up?':'I’m taking a little time to myself. Is something going on?';
@@ -203,10 +220,10 @@ export function phoneReply(s,id,spoken,mode){
      /(?:tonight|tomorrow|today|this (?:morning|afternoon|evening))/.test(a)?'I’d like that. What time works for you?':'When were you thinking?';
  }else if(/\b(?:scared|afraid|hurt|upset|lonely|need help)\b/.test(a)){
    line=onCall?'Stay on the line with me. What happened?':'I’m here. Are you somewhere safe?';
- }else if(/thank|appreciate/.test(a)){
+ }else if(socialCues(spoken).kind&&/thank|appreciate/.test(a)){
    if((p.topics[mode]||0)<4)adjust(s,id,1);
    line=c.style==='Formal'?'Of course. I’m glad I could help.':'Anytime. You can always reach me.';
- }else if(/miss you|love you|like you/.test(a)&&eligible(s,id)){
+ }else if(socialCues(spoken).feelings&&eligible(s,id)){
    if((p.topics[mode]||0)<4)adjust(s,id,1,2);
    line=p.dating?'I miss you too. When can we have some time together?':'That caught me a little off guard. Can we talk about it?';
  }else if(/^(hi|hey|hello|morning|evening|good morning|good evening)\b/.test(a)){
@@ -224,6 +241,35 @@ export function phoneTake(s,r,n){
  const plain=strip(r.base);
  const prefix=mode==='call'?['Listen, ','Well… ','Okay, ']:['Hey, ','So… ','Hm. '];
  return phoneLine(prefix[(n-1)%3]+plain.charAt(0).toLowerCase()+plain.slice(1),mode);
+}
+// The same apology or boundary matters across all three channels. Keep
+// simulations authoritative without supplying a script to the actor.
+function contactAnswer(s,id,text,mode,requests,answer){
+ const p=s.people[id],cues=socialCues(text);
+ let line='',fixed=false;
+ if(cues.insult){
+    adjust(s,id,-8,-4,20);
+    line='I’m not okay with being spoken to that way.';
+ }else if(cues.apology&&p.anger>0){
+    adjust(s,id,3,0,-15);
+    line='I appreciate the apology.';
+ }else if(cues.reject||cues.feelings||p.confessed&&(cues.accept||cues.decline)){
+    const wasDating=p.dating,special=romanticReply(s,id,text);
+    if(special){
+       fixed=!!(p.confessed||p.rejected||p.dating!==wasDating||!eligible(s,id));
+       line=Array.from(special.matchAll(/“([^”]+)”/g),m=>m[1]).join(' ')||special;
+    }
+ }
+ // In AI mode the simulation only updates what the exchange establishes.
+ // The optional built-in conversation writer never drafts the model's turn.
+ if(requests.viaModel){
+    const name=offeredName(text);
+    if(name)p.knownName=name;
+    if(!line&&cues.kind&&(p.topics[mode]||0)<4)adjust(s,id,1);
+    p.topics[mode]=(p.topics[mode]||0)+1;
+ }
+ const reply=line?phoneLine(line,mode):requests.viaModel?'':phoneReply(s,id,text,mode);
+ answer(s,id,text,reply,requests,{quiet:true,channel:mode,fixed});
 }
 export function finishContactTurn(s,parsed,requests,answer,dialoguePrompt){
  const active=connected(s);
@@ -244,8 +290,7 @@ export function finishContactTurn(s,parsed,requests,answer,dialoguePrompt){
  s.turn++;
  const row=add(s,'you',spoken,{segments:parsed.segments});
  markPhone(s,row,id,mode);
- const result=phoneReply(s,id,spoken,mode);
- answer(s,id,spoken,result,requests,{quiet:true,channel:mode});
+ contactAnswer(s,id,spoken,mode,requests,answer);
  for(const request of requests)request.prompt=dialoguePrompt(s,request);
  advance(s,1);
  return true;
@@ -257,9 +302,7 @@ export function sendText(s,sms,requests,answer,dialoguePrompt){
  if(!validText(s.config,sms))throw Error('Choose someone from this world and write a message.');
  const id=sms.id,input=sms.text.trim();
  markPhone(s,add(s,'you',input),id,'text');
- const replies=[];
- answer(s,id,input,phoneReply(s,id,input,'text'),replies,{quiet:true,channel:'text'});
- const remote=replies[0];
+ contactAnswer(s,id,input,'text',requests,answer);
+ const remote=requests.at(-1);
  remote.prompt=dialoguePrompt(s,remote);
- requests.push(remote);
 }

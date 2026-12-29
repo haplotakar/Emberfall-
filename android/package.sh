@@ -30,11 +30,11 @@ fi
 if [ "$#" -gt 0 ];then exit 0;fi
 cd "$out"
 strip="$TOOLS/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
-for source in "$TOOLS/build/libember.so" "$TOOLS/artbuild/libfableart.so";do "$strip" --strip-unneeded -o "lib/arm64-v8a/$(basename "$source")" "$source";done
+"$strip" --strip-unneeded -o lib/arm64-v8a/libember.so "$TOOLS/build/libember.so"
 "$TOOLS/aapt2" compile --dir "$project/android/res" -o "$out/resources.zip"
 "$TOOLS/aapt2" link -o "$out/app-raw.apk" --manifest "$project/android/AndroidManifest.xml" -I "$sdk" -A "$project/dist" "$out/resources.zip"
 cp dex/classes.dex .
-zip -q app-raw.apk classes.dex lib/arm64-v8a/*.so
+zip -q app-raw.apk classes.dex lib/arm64-v8a/libember.so
 java -cp "$out/sign:$TOOLS/apksig.jar" Sign "$TOOLS/test.p12" "$out/app-raw.apk" "$out/Emberfall.apk"
 "$TOOLS/aapt2" dump badging "$out/Emberfall.apk" | sed -n '1,18p'
 unzip -tq "$out/Emberfall.apk"

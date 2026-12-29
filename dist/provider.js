@@ -3,7 +3,7 @@ import {phoneOpening,refreshText,phoneLine} from './phone.js';
 import {openingNarration} from './scenes.js';
 import {cardPortrait,kreaPayload,directionText,defaultStyle} from './portrait-card.js';
 import {pictureLook} from './appearance.js';
-import {presets} from './settings.js';
+import {presets,avatarFile,portraitKeys} from './settings.js';
 import {cast} from './world.js';
 import {askMemory,finishMemory,recallRequest,isLookupOutput,noRecall,localIndex,memoryContext,searchBank} from './recall.js';
 import {keepImportant,speakerMemory} from './memory.js';
@@ -172,6 +172,11 @@ export function imagePayload(o){
   const body=/^krea\/krea-2-medium(?:-turbo)?$/.test(o.model)?kreaPayload(o.model,o.prompt,o.framing):{model:o.model,prompt:o.prompt,aspect_ratio:o.framing==='full'?'2:3':'1:1',response_format:'b64_json'};
   // Scenery is wide on every image endpoint, independent of portrait defaults.
   if(o.framing==='landscape')body.aspect_ratio='16:9';
+  if((o.wardrobe&&o.framing==='full')||o.framing==='landscape'){
+    if(o.framing==='full'&&o.aspectRatio==='9:16')body.aspect_ratio='9:16';
+    if(o.model==='openai/gpt-image-2')body.quality='medium';
+    else body.resolution='1K';
+  }
   if(o.reference){
     if(!o.reference.startsWith('data:image/jpeg;base64,')||o.reference.length>1600000)throw Error('Check the portrait reference.');
     body.input_references=[{type:'image_url',image_url:{url:o.reference}}];
@@ -191,9 +196,16 @@ export async function generateImage(o){
   if(!/^image\/(png|jpeg|webp)$/.test(type))throw Error('This image type is not supported.');
   return fromSource('data:'+type+';base64,'+image.b64_json);
 }
-export async function imageReference(person){
-  const url=illustration(person)||person.portrait||'';
-  if(!url.startsWith('data:image/')&&url!=='./art/ribbon-traveler.webp')throw Error('Choose a portrait first.');
+export function referenceSource(person,faceOnly=false){
+  const original=illustration(person);
+  if(!faceOnly&&(original.startsWith('data:image/')||original==='./art/ribbon-traveler.webp'))return original;
+  const avatar=person.portrait||'';
+  if(avatar.startsWith('data:image/'))return avatar;
+  return faceOnly&&portraitKeys.includes(avatar)?avatarFile(avatar):'';
+}
+export async function imageReference(person,faceOnly=false){
+  const url=referenceSource(person,faceOnly);
+  if(!url)throw Error('Choose a portrait first.');
   const img=new Image();img.src=url;await img.decode();
   const c=document.createElement('canvas'),scale=Math.min(1,768/Math.max(img.width,img.height));
   c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));
@@ -236,19 +248,11 @@ export function portraitFields(c,trueForm=false){
    species:c.hidden&&!trueForm?c.form:c.customSpecies||c.species,
    role:c.role,appearance:pictureLook(c,trueForm),personality:(c.personality||'').slice(0,290)};
 }
-function illustratedCard(cfg,c,full,trueForm,style){
+export function portraitPrompt(cfg,c,full=false,trueForm=false,style=defaultStyle){
  const card=portraitFields(c,trueForm);
  return cardPortrait(card,card.appearance,presets[cfg.preset].title,full,card.species,directionText(style));
 }
-export const portraitPrompt=(cfg,c,full=false,local=false,trueForm=false,style=defaultStyle)=>local?[
- full?'solo, full body, head to toe, feet visible':'solo, headshot, head and shoulders, centered portrait',
- 'adult '+(c.pronouns==='He / him'?'man':c.pronouns==='She / her'?'woman':'person')+', age '+c.age,
- c.hidden&&!trueForm?c.form:c.customSpecies||c.species,
- style?.mode==='custom'?directionText(style):(style?.mode||style)==='classic'?'fully dressed, shoujo anime, clean lineart, cel shading, expressive eyes, soft rim light, detailed illustration':
- (style?.mode||style)==='soft'?'fully dressed, shoujo anime, detailed irises, dark pupils, two white eye catchlights, delicate lashes, fine crisp lineart, modern soft cel shading, softly shaded skin, crisp fabric shadows, warm rim light, painted landscape':
- 'fully dressed, shoujo anime, sparkling gradient irises, delicate eyelashes, natural gesture, fine lineart, soft cel shading, warm afternoon light, painterly background',
- pictureLook(c,trueForm),c.role
-].filter(Boolean).join(', '):illustratedCard(cfg,c,full,trueForm,style);
+
 export async function apiPortrait(o){
   const prompt=o.framing==='landscape'?o.prompt:'Original portrait, one clothed adult only. No nudity, no sexual imagery. '+o.prompt;
   if(o.provider==='openrouter')return generateImage(o);
@@ -265,7 +269,7 @@ export async function apiPortrait(o){
   return fromSource('data:'+img.mimeType+';base64,'+img.data);
 }
 export const receivePic=fromSource;
-export function startDownload(image,done){
-  window.downloadDone=(isArt,msg)=>{window.downloadDone=null;done(!msg,msg);};
-  native().download(image);
+export function startDownload(done){
+  window.downloadDone=msg=>{window.downloadDone=null;done(!msg,msg);};
+  native().download();
 }

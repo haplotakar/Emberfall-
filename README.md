@@ -21,18 +21,19 @@ Send a message like `*I lock the door.* (Will she recognize me?) What happened h
 
 ## Android
 
-The current test build targets modern ARM64 Android phones with the ARM dot-product extension and an up-to-date Android System WebView. Its minimum platform is Android 9 (API 28) and it targets API 35. The package ID stays `app.fableweave` to preserve upgrades from the earlier name. The APK runs an embedded, offline copy of the web interface plus native model runtimes, storage and background services.
+The current test build targets modern ARM64 Android phones with the ARM dot-product extension and an up-to-date Android System WebView. Its minimum platform is Android 9 (API 28) and it targets API 35. The package ID stays `app.fableweave` to preserve upgrades from the earlier name. The APK runs an embedded, offline copy of the web interface plus a native dialogue runtime, storage and background services.
 
 For an upgrade, install a newer APK signed with the same key. Choose **Update**. Uninstalling or clearing application data removes local worlds, credentials, model downloads and artwork. Export important scenes and save artwork separately first. A build signed with a different key cannot update a previous installation.
 
 * Built-in dialogue and story rules work immediately with no account.
-* For offline conversation, install the optional [Stheno 8B Q4_K_M](https://huggingface.co/bartowski/L3-8B-Stheno-v3.2-GGUF) download in dialogue settings or import a compatible GGUF. For offline portraits choose [MeinaPastel V2](https://huggingface.co/Meina/MeinaMix) in the portrait generator. Read the respective model terms before downloading. Model weights are separate from this repository and APK. Allow about 5 GB and 2.13 GB respectively plus free working space.
-* The local models use CPU inference and can take considerable time and memory. Only one local model runs at once. Cloud dialogue and cloud portraits have independent worker threads. Foreground services can finish a started turn or image after leaving the app. Enable notifications for completion alerts. Force-stop, device policy and memory pressure can interrupt work. Remote jobs are never automatically resubmitted after a restart. Check provider activity before retrying.
+* For offline conversation, install the optional [Stheno 8B Q4_K_M](https://huggingface.co/bartowski/L3-8B-Stheno-v3.2-GGUF) download in dialogue settings or import a compatible GGUF. Read the model terms before downloading. The optional dialogue model needs about 5 GB plus free working space.
+* Version 0.3.8 removes on-device image generation. To free storage after an upgrade, open **Settings → Remove old image download**. The option appears only if the retired model or a partial download is present. Existing pictures, stories and the GGUF dialogue model stay on the phone.
+* Local chat uses CPU inference and can take considerable time and memory. Cloud dialogue and cloud portraits have independent worker threads. Foreground services can finish a started turn or image after leaving the app. Enable notifications for completion alerts. Force-stop, device policy and memory pressure can interrupt work. Remote jobs are never automatically resubmitted after a restart. Check provider activity before retrying.
 * The **Portrait studio** keeps completed Android pictures on the phone. Use them in character editors or save a copy to device storage. Opening an image from another app starts the import flow.
 
 ## Browser
 
-Serve the static `dist` directory over HTTPS or locally with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`. Open `http://127.0.0.1:8080/`. Add `#portrait` to open the independent portrait tool. The browser edition supports the built-in engine, remote providers and file import/export. Keep the tab open while requests run. The Android model downloads, foreground services and Keystore require the APK.
+Serve the static `dist` directory over HTTPS or locally with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`. Open `http://127.0.0.1:8080/`. Add `#wardrobe` to try a standing outfit illustration or `#portrait` for a character portrait. The browser edition supports the built-in engine, remote providers and file import/export. Keep the tab open while requests run. The Android dialogue download, foreground services and Keystore require the APK.
 
 ## Starting money and wallets
 
@@ -46,7 +47,15 @@ The player, each authored companion and each new encounter have separate balance
 * Ask a nearby person to go somewhere or tap **Travel together**. The game handles Yes or No, travel time, the selected method and any costs. While traveling you can talk, progress or arrive immediately. Shared travel currently supports one companion. Named places and invitations use English phrase matching. The menus cover phrases the engine misses.
 * **Origins & upbringing** separates a hidden character’s self-knowledge from what others know. The timeline records clues, discovery and disclosure. Dragon flight requires a traveler who knows they are a dragon. The player must know the identity of a companion who offers a flight.
 * **Wardrobe** stores outfits for each person. Companions choose according to their day, with up to five changes per game day. Players can opt in too. The market sells clothes for in-game money. Choose the payer before confirming. Chat preserves outfit identifiers. New pictures require a separate manual action.
-* Outfit and location illustrations use the same Android studio as portraits. The local renderer supports 512 × 512, 512 × 768 and 768 × 448. Krea uses 1K with square, 2:3 or 16:9 framing. A location prompt includes the public setting and place description. A character prompt can include a portrait reference only when explicitly enabled.
+* Outfit and location illustrations share the Android portrait studio. A location uses a 16:9 canvas with the public setting and place description.
+
+## Full-length wardrobe illustrations
+
+Open **Settings → Try an outfit** for Liora’s summer look or select a person’s **Wardrobe → saved outfit → Generate**. Each outfit prompt starts with a head-to-toes standing pose, clear ground below both feet and space above the hair. The new clothing comes from the outfit description. Review the editable prompt, especially for free-form character descriptions. Aim for **Tall · 9:16** or choose **Classic · 2:3** for more width. Generators can still interpret framing differently.
+
+Krea 2 Medium is the initial model. The selector also offers Krea 2 Medium Turbo, FLUX 3 Image Klein, Seedream 5.0 Flash, GPT Image 2 and Nano Banana 2 via OpenRouter. The device remembers separate selections for outfits and scenery. No image is attached by default. Selecting **Chat portrait** or **Original artwork** sends the indicated reference with that request. Changing models clears the reference. The chat crop is stored separately from the full illustration.
+
+**Check price** reads the public OpenRouter endpoint without a credential. **Generate one** checks the rate again and pauses if it changed. Token prices are variable, and reference images can cost extra. For direct ChatGPT use, copy the prompt, make the image in ChatGPT and import the saved file.
 
 ## Social simulation and memory
 
@@ -75,7 +84,7 @@ export TOOLS="$HOME/.cache/emberfall"
 bash android/build.sh
 ```
 
-The wrapper bootstraps the toolchain, builds llama.cpp and stable-diffusion.cpp for arm64-v8a, compiles Java and DEX, packages and signs the app, then verifies the APK and extracts its assets. Output is `out/Emberfall.apk`. For an interface-only change rerun `bash android/package.sh` with the same `TOOLS` directory and then `python3 test/verify.py out/Emberfall.apk "$TOOLS/qa"`.
+The wrapper bootstraps the toolchain, builds llama.cpp for arm64-v8a, compiles Java and DEX, packages and signs the app, then verifies the APK and extracts its assets. Output is `out/Emberfall.apk`. For an interface-only change rerun `bash android/package.sh` with the same `TOOLS` directory and then `python3 test/verify.py out/Emberfall.apk "$TOOLS/qa"`.
 
 The first local build creates a private development signing key in `$TOOLS/test.p12` and a random password file in `$TOOLS/build-keypass`. Keep both private and back them up securely if you plan to update that installation. For a preexisting PKCS12 file with alias `fableweave`, supply `BUILD_KEYPASS` through a secure environment. The original test signing material is intentionally excluded.
 
@@ -87,7 +96,7 @@ Use Node.js 24. No paid API call is required. The browser suites use Playwright 
 node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
 export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
-for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe funds phone phone-setup phone-ai phone-fit release; do
+for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
@@ -105,7 +114,7 @@ With extracted older builds, `node test/upgrade.cjs DIR_02 DIR_03 DIR_031 DIR_03
 * `dist/finance.js` and `funds-ui.js` calculate and preview starting balances, validate exact local amounts and handle transfers.
 * `dist/journey.js`, `discovery.js`, `environment.js`, `identity.js`, `heritage.js`, `wardrobe.js` and `clothing.js` handle travel, locations, hidden identities and attire.
 * `dist/engine.js`, `world.js`, `life.js`, `adventure.js`, `romance.js` and `magic.js` resolve turns, character schedules and outcomes.
-* `dist/dialogue.js`, `memory.js`, `recall.js`, `provider.js`, `portrait-card.js`, `art-direction.js`, `card-file.js`, `router.js`, `credentials.js` and `studio.js` implement prompts, provider calls, credentials and portrait jobs.
-* `android/` contains the native host, foreground services and C++ bridges.
+* `dist/dialogue.js`, `memory.js`, `recall.js`, `provider.js`, `portrait-card.js`, `wardrobe-art.js`, `drawing-models.js`, `illustrate.js`, `art-direction.js`, `card-file.js`, `router.js`, `credentials.js` and `studio.js` implement prompts, provider calls, credentials and portrait jobs.
+* `android/` contains the native host, foreground services and the C++ dialogue bridge.
 
 Original source is released under the repository’s [Apache 2.0 license](LICENSE). See [notices](dist/notices) for third-party components and GeoNames credits, [fonts](dist/fonts) for font licenses and the respective upstream model cards for model terms. Geographic data is derived from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

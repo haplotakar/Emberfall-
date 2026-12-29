@@ -12,7 +12,7 @@ import {canMeet,sharesHome} from './encounters.js';
 import {closet,closetAction} from './closet-ui.js';
 import {garment,dressed,atShop,inCostume} from './wardrobe.js';
 import {locationsPanel,sitesAction} from './environment.js';
-import {drawingAction} from './illustrate.js';
+import {drawingAction,outfitTrial} from './illustrate.js';
 import {roadAction} from './travel-ui.js';
 import {bindKeyboard} from './keyboard.js';
 import {preservePins} from './memory.js';
@@ -387,9 +387,12 @@ function waitPanel(){
     minor('Time pauses between messages. You can change what happens while the app is closed in Settings.'),'','actions');
 }
 function settingsPanel(){
+  const oldSize=native()?.oldImageBytes?.()||0;
   const common=choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+
-    choice('artStyle','Art style',artChoices[preferredArt().mode]+' · Customize new portraits.','edit',arrow)+choice('help','How to play','Chat, actions, secrets and time.','help',arrow)+
+    choice('tryOutfit','Try an outfit','Compare full-length illustrations with Liora’s test card.','bag',arrow)+
+    (oldSize?choice('oldDownload','Remove old image download','Free '+Math.ceil(oldSize/1e6).toLocaleString()+' MB. Your artwork stays on this device.','close',arrow):'')+
+    choice('artStyle','Art style',artChoices[preferredArt().mode]+' · Customize portraits and outfits.','edit',arrow)+choice('help','How to play','Chat, actions, secrets and time.','help',arrow)+
     (native()?choice('notices','Notifications','Get progress and completion notifications for replies and portraits.','chat',arrow):'');
   if(!s)return panel('Settings',common+managedKeys(),foot('close','Done','check'));
   panel('Settings',common+
@@ -500,6 +503,12 @@ async function route(key){
     }
     case 'closet':return closetAction(k,key.split(':')[2]);
     case 'draw':return drawingAction(k,sessionAI,forgetKey);
+    case 'tryOutfit':return outfitTrial(settingsPanel);
+    case 'oldDownload':return panel('Remove old download?',minor('This removes only the retired image model and any partial download. Saved pictures, worlds and offline dialogue stay on your device.'),btn('settings','Cancel','','secondary')+btn('clearDownload','Remove','','danger'),'settings');
+    case 'clearDownload':{
+      const ok=native()?.clearOldImageDownload?.();
+      settingsPanel();toast(ok?'Old image download removed.':'Could not finish removing the download.');return;
+    }
     case 'sites':return sitesAction(k,key.split(':')[2]);
     case 'places':return openPlaces();
     case 'travelWith':return panel('Travel together',present(s).map(id=>choice('road:together:'+id,cast[id].name,'Choose a destination','',portrait(dressed(s,id)))).join(''),'','travel');
@@ -646,9 +655,9 @@ async function route(key){
     case 'installChat':
       panel('Installing Stheno',hintLine('Connecting…')+minor('Keep the app open. If interrupted, choose Download again to resume.'),btn('pauseChat','Pause','','secondary'));
       window.downloadProgress=n=>{if($('.hint'))$('.hint').textContent=n===100?'Verifying file…':n+'% of 4.92 GB';};
-      startDownload(false,window.onModelChange);break;
+      startDownload(window.onModelChange);break;
     case 'pauseChat':native().pauseDownload();break;
-    case 'license':native().modelInfo(false);break;
+    case 'license':native().modelInfo();break;
     case 'pickmodel':native().chooseModel();break;
     case 'removeModel':panel('Remove local model?','<p>This deletes the app’s private copy. Your original file and memories are unaffected.</p>',btn('ai','Cancel','','secondary')+btn('confirmModel','Remove','','danger'));break;
     case 'confirmModel':native().removeModel();if(sessionAI?.type==='local'){selectBackend('builtin');sessionAI=null;}ai();draw(false);break;
@@ -698,9 +707,10 @@ $('#input').addEventListener('input',e=>{const el=e.target;el.style.height='auto
 $('#input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#composer').requestSubmit();}};
 $('#panel').addEventListener('close',()=>{if(!s)welcome();});
 function openPortraitLink(){
-  if(location.hash!=='#portrait'||s||$('#panel').open)return;
+  const outfit=location.hash==='#wardrobe';
+  if((!outfit&&location.hash!=='#portrait')||s||$('#panel').open)return;
   history.replaceState(null,'',location.pathname+location.search);
-  trialPanel();
+  if(outfit)outfitTrial();else trialPanel();
 }
 window.addEventListener('hashchange',openPortraitLink);
 bindKeyboard();

@@ -12,7 +12,7 @@ function includeNames(cfg){
  return {...cfg,locations:Object.fromEntries(placeKeys(cfg).map((k,i)=>[k,presets[cfg.preset].names[i]]))};
 }
 const tag=(cfg,key)=>placeTitles[key]||titleOf(cfg,key);
-export function environmentPrompt(cfg,key,local=false,art=preferredArt()){
+export function environmentPrompt(cfg,key,art=preferredArt()){
  cfg=includeNames(cfg);
  if(!placeKeys(cfg).includes(key))throw Error('Choose a location.');
  const t=cfg.atlas||{},region=t.region||cfg.title,modern=modernWorld(cfg.preset);
@@ -22,8 +22,7 @@ export function environmentPrompt(cfg,key,local=false,art=preferredArt()){
  const era=modern?'Present-day architecture and local materials.':'Setting-appropriate architecture, materials and transport.';
  const magic=key==='veil'?'Hints of concealed magic.':cfg.magic?'Keep any magical details consistent with the setting.':'Ordinary surroundings with no magic.';
  const subject=[presets[cfg.preset].title,where,placeScene(cfg,key)].filter(Boolean).join('. ');
- return local?['scenery, landscape, no humans, wide angle, detailed environment, anime background art',subject,era,magic,style].join(', ').slice(0,1200):
-  ['Wide, cinematic establishing shot. Landscape 16:9. Depict the location itself, unoccupied and without characters.',subject,era+' '+magic,style,'Keep the landmark or focal point near the middle for a panoramic crop. No text, labels, borders or watermarks.'].join('\n').slice(0,4000);
+ return ['Wide, cinematic establishing shot. Landscape 16:9. Depict the location itself, unoccupied and without characters.',subject,era+' '+magic,style,'Keep the landmark or focal point near the middle for a panoramic crop. No text, labels, borders or watermarks.'].join('\n').slice(0,4000);
 }
 const note=t=>'<small>'+esc(t)+'</small>';
 const button=(act,title,key='',style='secondary')=>btn('sites:'+act,title,key,style);
@@ -52,7 +51,7 @@ function detail(k){
  view.key=k;
  const name=cfg.locations[k];
  setupDrawing({
-   label:name,prompt:local=>environmentPrompt(cfg,k,local),back:()=>detail(k),
+   label:name,prompt:()=>environmentPrompt(cfg,k),back:()=>detail(k),
    save:async picture=>{
      const next={...cfg,placeImages:{...cfg.placeImages,[k]:picture.source}};
      await update(next);detail(k);

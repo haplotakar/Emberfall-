@@ -15,7 +15,7 @@ function bridge(){
    return '';
  };
  window.EmberNative={
-   hasModel:()=>false,hasArt:()=>false,hasApiKey:p=>p==='openrouter',
+   hasModel:()=>false,hasApiKey:p=>p==='openrouter',
    saveApiKey:()=>false,forgetApiKey:()=>false,
    startReply:start,startCharacterReply:start,readReply:id=>sessionStorage[id]||'pending',
    ackReply(id){record('ack',id);sessionStorage.removeItem(id);},

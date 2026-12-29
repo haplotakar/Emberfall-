@@ -29,7 +29,6 @@ get ecj.jar https://repo.maven.apache.org/maven2/org/eclipse/jdt/ecj/3.39.0/ecj-
 get api.zip https://dl.google.com/android/repository/platform-35_r02.zip
 get ndk.zip https://dl.google.com/android/repository/android-ndk-r27c-linux.zip
 get llama.tgz https://files.pythonhosted.org/packages/source/l/llama-cpp-python/llama_cpp_python-0.3.16.tar.gz
-get sd.tgz https://files.pythonhosted.org/packages/b1/06/300aba9ac36e2166fbe45b4a29039a76f725ef08796f5472caf3e8c4e08d/stable_diffusion_cpp_python-0.4.7.tar.gz
 if [[ ! -x tools/cmake/data/bin/cmake || ! -x tools/bin/ninja ]]; then
   python3 -m pip install --target "$TOOLS/tools" cmake==3.31.6 ninja==1.11.1.4
 fi
@@ -39,8 +38,6 @@ if [[ ! -f android-35/android.jar || ! -f android-35/core-for-system-modules.jar
 fi
 if [[ ! -e android-ndk-r27c/build/cmake/android.toolchain.cmake ]]; then unzip -oq ndk.zip; fi
 if [[ ! -f llama_cpp_python-0.3.16/vendor/llama.cpp/CMakeLists.txt ]]; then tar -xzf llama.tgz; fi
-if [[ ! -f stable_diffusion_cpp_python-0.4.7/vendor/stable-diffusion.cpp/CMakeLists.txt ]]; then tar -xzf sd.tgz; fi
 test -x android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip
 test -f llama_cpp_python-0.3.16/vendor/llama.cpp/CMakeLists.txt
-test -f stable_diffusion_cpp_python-0.4.7/vendor/stable-diffusion.cpp/CMakeLists.txt
 echo "Toolchain ready in $TOOLS"

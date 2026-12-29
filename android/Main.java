@@ -20,7 +20,7 @@ import org.json.JSONObject;
 public class Main extends Activity {
     static final String ORIGIN="https://appassets.androidplatform.net/";
     static final int PICK=10,EXPORT=11,MODEL=12,PICTURE=13,CARD=14;
-    // Native models share one large working set. Network calls can proceed while it is busy.
+    // Chat runs independently of the network workers.
     static final ExecutorService modelThread=Executors.newSingleThreadExecutor();
     static final ExecutorService cloudReplies=Executors.newSingleThreadExecutor();
     static final ExecutorService cloudImages=Executors.newSingleThreadExecutor();
@@ -215,7 +215,11 @@ public class Main extends Activity {
         });
     }
     private volatile boolean studio;
-    private File artFile(){return new File(getFilesDir(),"portrait.safetensors");}
+    // Upgrade cleanup is opt-in. Only the retired downloader wrote these two
+    // files. Studio art, world saves and imported chat models are separate.
+    private File[] oldImageDownloads(){
+        return new File[]{new File(getFilesDir(),"portrait.safetensors"),new File(getFilesDir(),"image.part")};
+    }
     private void keepAwake(boolean on){
         runOnUiThread(()->{if(web!=null)web.setKeepScreenOn(on);});
     }
@@ -246,19 +250,27 @@ public class Main extends Activity {
             if(Build.VERSION.SDK_INT>=33)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},101);
             else notifyUser("Replies and portraits use your notification settings.");
         });}
-        @JavascriptInterface public boolean hasArt(){return artFile().isFile();}
-        @JavascriptInterface public void removeArt(){modelThread.execute(()->{artFile().delete();notifyUser("Portrait model removed.");});}
-        @JavascriptInterface public void download(boolean image){
+        @JavascriptInterface public long oldImageBytes(){
+            long size=0;
+            for(File file:oldImageDownloads())if(file.isFile())size+=file.length();
+            return size;
+        }
+        @JavascriptInterface public boolean clearOldImageDownload(){
+            boolean ok=true;
+            for(File file:oldImageDownloads())if(file.isFile()&&!file.delete())ok=false;
+            return ok;
+        }
+        @JavascriptInterface public void download(){
             if(importing)return;
             importing=true;keepAwake(true);
             modelThread.execute(()->{
                 String result="";
                 try{
                     if(available)releaseLocal();
-                    Models.install(Main.this,image,image?artFile():model,n->js("window.downloadProgress?.("+n+")"));
-                    if(!image)getPreferences(MODE_PRIVATE).edit().putString("model","Stheno 8B · Q4_K_M").apply();
+                    Models.install(Main.this,model,n->js("window.downloadProgress?.("+n+")"));
+                    getPreferences(MODE_PRIVATE).edit().putString("model","Stheno 8B · Q4_K_M").apply();
                 }catch(Exception e){result=e.getMessage()==null?"Download failed.":e.getMessage();}
-                finally{importing=false;keepAwake(false);js("window.downloadDone?.("+image+","+quote(result)+")");}
+                finally{importing=false;keepAwake(false);js("window.downloadDone?.("+quote(result)+")");}
             });
         }
         @JavascriptInterface public void pauseDownload(){Models.cancel=true;}
@@ -270,7 +282,6 @@ public class Main extends Activity {
         @JavascriptInterface public String listPictures(){return PortraitService.list(Main.this);}
         @JavascriptInterface public String readPicture(String id){return PortraitService.picture(Main.this,id);}
         @JavascriptInterface public void removePicture(String id){PortraitService.discard(Main.this,id);}
-        @JavascriptInterface public String retryPicture(String id){return PortraitService.retry(Main.this,id);}
 
         @JavascriptInterface public void exportPicture(String id){
             if(id==null||!id.matches("[a-zA-Z0-9_-]{1,80}"))return;
@@ -288,8 +299,8 @@ public class Main extends Activity {
             if(data.length()>25000000){notifyUser("Save is too large to export.");return;}
             backup=data;runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"Emberfall-save.json"),EXPORT));
         }
-        @JavascriptInterface public void modelInfo(boolean image){
-            final String url=image?"https://huggingface.co/Meina/MeinaMix":"https://huggingface.co/bartowski/L3-8B-Stheno-v3.2-GGUF";
+        @JavascriptInterface public void modelInfo(){
+            final String url="https://huggingface.co/bartowski/L3-8B-Stheno-v3.2-GGUF";
             runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(ActivityNotFoundException e){notifyUser("No browser available.");}});
         }
         @JavascriptInterface public void openGPT(String prompt){

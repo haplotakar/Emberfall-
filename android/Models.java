@@ -6,22 +6,20 @@ import java.net.*;
 import java.security.MessageDigest;
 import java.util.Locale;
 final class Models {
-    static final String artUrl="https://huggingface.co/Meina/MeinaMix/resolve/main/MeinaPastelV2%20-%20baked%20VAE-%20pruned.safetensors";
     static final String chatUrl="https://huggingface.co/bartowski/L3-8B-Stheno-v3.2-GGUF/resolve/main/L3-8B-Stheno-v3.2-Q4_K_M.gguf";
-    static final String artHash="78e31334ea9953dc5b49001f24f2eaa7627e45041730b50c2d9325fbba30aa02";
     static final String chatHash="8e98c1953f9c04e060fd9640bbe866685c844363a2360f09099b79c6c9195fc4";
     interface Update {void progress(int percent);}
     static volatile boolean cancel;
-    static void install(Context c,boolean image,File dest,Update callback)throws Exception{
+    static void install(Context c,File dest,Update callback)throws Exception{
         cancel=false;
-        File part=new File(c.getFilesDir(),image?"image.part":"text.part");
-        long bytes=image?2132651163L:4920734240L;
+        File part=new File(c.getFilesDir(),"text.part");
+        long bytes=4920734240L;
         if(part.length()>bytes)part.delete();
         if(c.getFilesDir().getUsableSpace()<bytes-part.length()+250000000L)
             throw new IOException("Free more storage before downloading.");
         if(part.length()<bytes){
             HttpURLConnection conn=null;
-            URL url=new URL(image?artUrl:chatUrl);
+            URL url=new URL(chatUrl);
             for(int i=0;i<8;i++){
                 if(!url.getProtocol().equals("https"))throw new IOException("Download needs HTTPS.");
                 conn=(HttpURLConnection)url.openConnection();
@@ -58,7 +56,7 @@ final class Models {
         }
         StringBuilder text=new StringBuilder();
         for(byte b:sha.digest())text.append(String.format(Locale.US,"%02x",b&255));
-        if(!text.toString().equals(image?artHash:chatHash)){part.delete();throw new IOException("File verification failed. Download again.");}
+        if(!text.toString().equals(chatHash)){part.delete();throw new IOException("File verification failed. Download again.");}
         if(!part.renameTo(dest))throw new IOException("Couldn't save the model.");
     }
 }

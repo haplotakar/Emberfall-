@@ -77,9 +77,19 @@ At the shops, choose **Shop for clothes** or write **\\*I buy a blue jacket for 
 
 Open an outfit or a place and choose **Generate**, **Import image** or, on Android, **Choose from studio**. You can edit or copy the proposed prompt. New looks work without art. Buying, visiting and changing clothes never place image orders.
 
-Outfits use the physical details from **Wardrobe → Auto → Features to keep in every look**. For a closer resemblance, you can explicitly include a portrait reference with a supported online model. Each provider interprets a reference differently. Places use public world details and the chosen description. A saved landscape appears on the travel map and scene header.
+To try the framing without editing a world, open **Settings → Try an outfit**. Liora’s test card pairs a teal skirt with a cream blouse and sandals. To dress a character in your world, open **Wardrobe**, choose a saved outfit and tap **Generate**.
 
-Android can finish a requested drawing in the background. If you leave the editor, return to the outfit or place and select the finished picture from the studio. Online generation can cost credits. Krea shows the listed base price before ordering, and a reference may cost extra. The optional offline model is a separate download.
+1. Start with **Krea 2 Medium** and **Tall · 9:16**. You can also choose Krea 2 Medium Turbo, FLUX 3 Image Klein, Seedream 5.0 Flash, GPT Image 2 or Nano Banana 2. Use **Classic · 2:3** for a wider view. Emberfall remembers these choices on this device.
+2. Try **Description only** first. Use **Chat portrait** to guide the face, or **Original artwork** to share the whole reference. A reference may influence the pose and cost extra. Changing models clears it.
+3. Review the prompt. It asks for a standing figure from head to toes, with space above the hair and below both feet. Put footwear in the outfit description. You can edit recurring details under **Wardrobe → Auto → Features to keep in every look**. Leave previous clothes out of this field.
+4. Tap **Check price**. Review the current OpenRouter rate. GPT Image 2 and Nano Banana 2 have variable token costs. When ready, use your OpenRouter key and tap **Generate one**. If rates change, review them again. Each confirmed request can spend credits.
+5. Check the full illustration before saving. In your wardrobe, adjust the separate chat portrait with the sliders and tap **Use image**. In the test, choose **Save image**. To make an image with your ChatGPT account, use **Copy prompt**, paste it into ChatGPT and import the finished picture.
+
+Places use public world details and the chosen description. A saved landscape appears on the travel map and scene header.
+
+Android can finish a requested drawing in the background. If you leave the editor, return to the outfit or place and select the finished picture from the studio. Keep a browser tab open while drawing on the web.
+
+Image generation now uses online services. You can still import pictures from your phone. If you previously downloaded the offline image model, **Settings → Remove old image download** frees its storage. This leaves saved pictures, stories and the optional offline chat model intact.
 
 ## People and memories
 

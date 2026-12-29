@@ -25,7 +25,7 @@ import {sceneDefaults,buildScene,openers,tones,toneLine} from './scenes.js';
 import {missions,findMission} from './adventure.js';
 import {keyControls,hasKey,chooseKey} from './credentials.js';
 import {portraitModels,checkCatalog,defaultImage,validModel,supportsReference,checkImagePrice,imageHint} from './router.js';
-import {apiPortrait,imageReference,native,applyPicture,illustration,portraitPrompt,receivePic,startDownload,storyDraft,portraitFromFile} from './provider.js';
+import {apiPortrait,imageReference,native,applyPicture,illustration,portraitPrompt,receivePic,storyDraft,portraitFromFile} from './provider.js';
 
 let cfg,pc,sc,original,context,callback,pageId,editing,routeEditor,genre,selector,portraitDraft,formArt=false;
 let nameStyle='world',nameFormat='given',suggestedNames=[],afterGender,sourcePicture='';
@@ -256,9 +256,9 @@ function portraits(){
   const c=who();
   main('Choose a portrait','<div class="faces">'+portraitKeys.map((key,i)=>'<button aria-label="Portrait '+(i+1)+'" class="'+(c.portrait===key?'chosen':'')+'" data-act="mk:pick:'+key+'">'+portrait({portrait:key})+'</button>').join('')+'</div>'+
     (c.portrait.startsWith('data:')?'<div class="preview">'+portrait(c,'large')+' Current portrait</div>':'')+(illustration(c)?go('viewArt','View full illustration','secondary','eye'):'')+go('upload','Use an image from this device','secondary')+(portraitJobs().length?go('studio','Portrait studio · '+portraitJobs().length,'secondary','spark'):'')+
-    go('generate','Generate an AI portrait','secondary','spark')+desc('Create from the description using ChatGPT, an API'+(native()?' or an offline model.':'.')),'editBack','Done','editBack');
+    go('generate','Generate an AI portrait','secondary','spark')+desc('Create from the description with OpenRouter, ChatGPT or a direct API.'),'editBack','Done','editBack');
 }
-let generator=native()?'local':'chatgpt',pendingImage=null,framing='head';
+let generator=native()?'openrouter':'chatgpt',pendingImage=null,framing='head';
 let imageChoices=portraitModels,artStyle=preferredArt();
 const modelPrefs={gemini:'gemini-3.1-flash-image',openai:'gpt-image-1',openrouter:defaultImage};
 const savedModel=p=>modelPrefs[p]&&localStorage.getItem('portraitModel.'+p)||modelPrefs[p];
@@ -300,10 +300,10 @@ async function refreshImageModels(){
     status.textContent=models.length+' image models available. '+(models.some(m=>m.id===model)?'Your selection is listed.':'Your current model ID is not listed. Pick an available model.');
   }catch{if(root.isConnected)status.textContent='Could not load the catalog. Your selection has not changed.';}
 }
-const suggested=()=>portraitPrompt(cfg,who(),framing==='full',generator==='local',formArt,artStyle);
-const providers={chatgpt:'ChatGPT account · copy prompt',gemini:'Gemini · Nano Banana 2',openai:'OpenAI Images API',openrouter:'OpenRouter Images',...(native()?{local:'Offline · MeinaPastel V2'}:{})};
+const suggested=()=>portraitPrompt(cfg,who(),framing==='full',formArt,artStyle);
+const providers={chatgpt:'ChatGPT account · copy prompt',gemini:'Gemini · Nano Banana 2',openai:'OpenAI Images API',openrouter:'OpenRouter Images'};
 function genPanel(){
-  pageId='generate';const c=who(),gpt=generator==='chatgpt',local=generator==='local',has=local&&native().hasArt();
+  pageId='generate';const c=who(),gpt=generator==='chatgpt';
   const imageModel=savedModel(generator);
   panel('Create portrait',
     sel('provider','How should it be made?',providers,generator)+
@@ -313,15 +313,14 @@ function genPanel(){
     area('prompt','Portrait prompt',portraitDraft??suggested(),'Describe one adult character.',4000)+
     go('refreshPrompt','Rebuild from character card','light','refresh')+
     (gpt?noteText('Copy the prompt, paste it into ChatGPT and create the image. Save the result and import it here.'+(native()?' Or share the image to Emberfall.':''))+go('upload','Import the finished image','secondary','bag'):
-      local?(has?sel('steps','Rendering steps',{10:'Quick · 10',18:'Standard · 18',28:'Fine · 28'},18)+desc('On-device drawing can be slow and use considerable battery. You can switch apps or turn the screen off. Use the studio to review your picture.')+go('removeArt','Remove downloaded model','light'):
-        noteText('MeinaPastel V2 · 2.13 GB. A one-time download to this phone. Wi-Fi recommended. Model by Meina, CreativeML Open RAIL-M. No portrait prompt leaves the phone.')+go('artInfo','Model information & license','light')):
+
       (generator==='openrouter'?'<div id="imageChoices">'+imageOptions(imageModel)+'</div><div class="imageTools">'+go('imageModels','Live models','secondary','search')+go('imagePrice','Check price','secondary','coins')+'</div>'+
         '<small id="imagePrice" aria-live="polite">'+esc(imageHint(imageModel))+'</small><small id="imageStatus" aria-live="polite"></small>':'')+
       field('model',generator==='openrouter'?'Image model ID':'Image model',imageModel,'maxlength="180" autocomplete="off" autocapitalize="none"')+
       (generator==='openrouter'?'<div id="imageReference">'+referenceOption(imageModel)+'</div>':'')+
       keyControls(generator,true)+
       noteText('Sends your prompt to this provider and may use paid credits.'+(generator==='openrouter'?' Saved OpenRouter keys are shared with dialogue.':''))),
-    go(gpt?'chatgpt':local?has?'paint':'getArt':'makeImage',gpt?'Copy & open ChatGPT':local?has?'Draw on this device':'Download · 2.13 GB':'Generate using credits','primary','spark'),'mk:portraits');
+    go(gpt?'chatgpt':'makeImage',gpt?'Copy & open ChatGPT':'Generate using credits','primary','spark'),'mk:portraits');
   bindStyle('portraitStyle',next=>{
     const prompt=$('[data-field=prompt]'),edited=prompt.value!==suggested();
     artStyle=next;
@@ -343,27 +342,7 @@ function portraitResult(photo){
     photo.avatar=photo.crop(...controls.map(x=>+x.value));$('#avatarPreview').src=photo.avatar;
   };
 }
-function runArt(){
-  const o={};read(o);portraitDraft=o.prompt;
-  if(styleProblem(artStyle))return err(styleProblem(artStyle));
-  if(!o.prompt)return err('Add a portrait description first.');
-  if(native()?.newPicture){
-    saveSetup();pageId='portraits';
-    const tag=o.framing==='full'?'full body, head to toe':'headshot';
-    return submitPortrait({label:who().name||speciesOf(who()),provider:'local',prompt:'solo, adult, fully clothed, '+tag+', '+o.prompt.replace(/[\n\r]/g,' ').slice(0,850),steps:+o.steps,full:o.framing==='full'},'',useJob,portraits);
-  }
-  panel('Drawing portrait',noteText('Loading the model…')+desc('Your Android build needs updating to draw in the background.'));
-  window.onDrawing=(n,total)=>{if($('.hint'))$('.hint').textContent='Painting · step '+n+' of '+total;};
-  window.drawError=msg=>panel('Drawing stopped',noteText(msg),go('generate','Return to portrait'));
-  const focus=o.framing==='full'?'full body, head to toe':'headshot';
-  native().drawPortrait('solo, adult, fully clothed, '+focus+', '+o.prompt.replace(/[\n\r]/g,' ').slice(0,680),Number(o.steps),o.framing==='full');
-}
-function installArt(){
-  const o={};read(o);portraitDraft=o.prompt;
-  panel('Downloading MeinaPastel',noteText('Connecting to Hugging Face…')+desc('Keep the app open. You can pause and resume if you need to.'),go('pause','Pause','secondary'));
-  window.downloadProgress=n=>{if($('.hint'))$('.hint').textContent=n===100?'Verifying file…':n+'% of 2.13 GB';};
-  startDownload(true,(ok,msg)=>{genPanel();if(!ok)err(msg);});
-}
+
 export function incomingImage(src){
   if($('#panel').open&&['generate','review','portraits','character'].includes(pageId))return receivePic(src).then(portraitResult);
   return false;
@@ -622,13 +601,8 @@ async function executeAction(key,session,forgetKey){
       case 'editBack':incomingCard=null;character();break;
       case 'upload':pickFile('image/*',async file=>{try{portraitResult(await portraitFromFile(file));}catch(e){err(e.message);}});break;
       case 'generate':genPanel();break;
-      case 'pause':native().pauseDownload();break;
       case 'studio':saveSetup();pageId='portraits';showJobs(useJob,portraits);break;
-      case 'paint':runArt();break;
-      case 'getArt':installArt();break;
-      case 'removeArt':panel('Remove portrait model?',desc('This frees 2.13 GB without removing saved portraits.'),go('generate','Cancel','secondary')+go('confirmRemoveArt','Remove','danger'));break;
-      case 'confirmRemoveArt':native().removeArt();portraits();break;
-      case 'artInfo':if(native())native().modelInfo(true);break;
+
       case 'keepImage':applyPicture(who(),pendingImage);pendingImage=null;character();break;
       case 'chatgpt':{
         if(styleProblem(artStyle))return err(styleProblem(artStyle));

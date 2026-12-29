@@ -467,6 +467,14 @@ body.intro #studioBadge{left:14px;right:auto}
 .illInputs{display:grid;gap:16px;border:0;min-width:0;padding:0;margin:0}
 .illInputs textarea{min-height:165px}
 .illInputs .pairs button{padding-inline:5px}
+.illInputs>div{min-width:0}
+.illInputs small{display:block;margin-top:6px;line-height:1.45}
+.drawRef{display:flex;align-items:center;gap:12px}
+.drawRef .field{min-width:0;flex:1}
+.drawRef img{width:52px;height:72px;object-fit:contain;border-radius:8px}
+#drawingCost{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fullart.drawResult{max-height:clamp(200px,calc(90dvh - 225px),72dvh)}
+@media(max-width:780px){.fullart.drawResult{max-height:clamp(200px,calc(94dvh - 230px),72dvh)}}
 .scenery{border-radius:15px;max-width:100%;width:100%;aspect-ratio:16/9;object-fit:cover}
 
 

@@ -27,6 +27,7 @@ export const portraitModels=[
   {id:'krea/krea-2-medium',name:'Krea 2 Medium · Anime'},
   {id:'krea/krea-2-medium-turbo',name:'Krea 2 Medium Turbo · Drafts'},
   {id:'black-forest-labs/flux-3-image-klein',name:'FLUX 3 Image Klein'},
+  {id:'bytedance-seed/seedream-5-0-flash',name:'Seedream 5.0 Flash'},
   {id:'bytedance-seed/seedream-5-5',name:'Seedream 5.5'},
   {id:'openai/gpt-image-2',name:'GPT Image 2'},
   {id:'qwen/qwen-image-3-pro',name:'Qwen Image 3 Pro'},
@@ -79,13 +80,16 @@ export function priceNote(body){
  if(!result.length)throw Error('No published price available.');
  return result.join('\n')+'\nUSD output rates. Inputs and references may cost extra.';
 }
-export async function checkImagePrice(id){
+export async function imageRates(id){
  if(!validModel(id)||id.split('/').length!==2)throw Error('Choose an image model first.');
  const res=await fetch(imageCatalog+'/'+id+'/endpoints',{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(18000)});
  if(!res.ok)throw Error('Price check failed. Check OpenRouter before generating.');
  const info=await res.json();
  if(info?.id!==id)throw Error('No exact price match for this model.');
- return priceNote(info);
+ return info;
+}
+export async function checkImagePrice(id){
+ return priceNote(await imageRates(id));
 }
 export async function checkCatalog(kind='text'){
  const res=await fetch(kind==='image'?imageCatalog:routerCatalog,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(18000)});

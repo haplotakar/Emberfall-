@@ -3,7 +3,12 @@ const path=require('node:path'),assert=require('node:assert/strict');
 (async()=>{
  const {page:p,browser}=await webview(()=>{
    window.generated=[];
-   window.EmberNative={hasModel:()=>false,hasArt:()=>true,listPictures:()=>JSON.stringify([]),studioRequested:()=>false,
+   window.fetch=async(url,o)=>{
+     if(o.method!=='GET'||o.headers?.Authorization||!url.endsWith('/krea/krea-2-medium/endpoints'))throw Error('Unexpected request');
+     const supported_parameters={aspect_ratio:{values:['9:16','16:9']},resolution:{values:['1K']}};
+     return {ok:true,json:async()=>({id:'krea/krea-2-medium',endpoints:[{supported_parameters,pricing:[{billable:'output_image',unit:'image',cost_usd:.03}]}]})};
+   };
+   window.EmberNative={hasModel:()=>false,listPictures:()=>JSON.stringify([]),studioRequested:()=>false,
      newPicture:(id,body)=>{window.generated.push(JSON.parse(body));return '';},notifications(){}};
  },false);
  p.setDefaultTimeout(90000);
@@ -36,7 +41,8 @@ const path=require('node:path'),assert=require('node:assert/strict');
  await input('outfitName').fill('Ginkgo gold');await input('occasion').selectOption('daily');
  await input('outfitInfo').fill('A gold cardigan, navy pleated skirt, dark tights and ankle boots.');
  await snap('MakeOutfit');await hit('closet:save');await hit('draw:open');
- assert.equal(await input('artService').inputValue(),'local');
+ assert.equal(await input('artService').inputValue(),'krea/krea-2-medium');
+ assert.equal(await input('artRatio').inputValue(),'9:16');assert.equal(await input('artReference').inputValue(),'off');
  const prompt=await input('drawingPrompt').inputValue();
  assert.match(prompt,/Deep teal/);assert.match(prompt,/gold cardigan/);assert.doesNotMatch(prompt,/Pink dress/);
  await snap('OutfitBrief');await hit('draw:back');await hit('closet:wear');
@@ -53,9 +59,14 @@ const path=require('node:path'),assert=require('node:assert/strict');
  assert.equal((await saved()).coins,before-2);assert.equal(await nOrders(),0);
  await hit('who:guest0');await hit('wardrobe:guest0');await hit('closet:item:wear6');
  assert.equal((await saved()).config.cast.guest0.outfits.wear6.portrait,undefined);
- await hit('draw:open');await hit('draw:order');await p.locator('#renderJobs').waitFor();
+ await hit('draw:open');await input('key').fill('FAKE_CREDENTIAL');
+ await hit('draw:order');await p.getByText(/Generate one · \$0\.03/).waitFor();assert.equal(await nOrders(),0);
+ await hit('draw:order');await p.locator('#renderJobs').waitFor();
  assert.equal(await nOrders(),1);
- assert.equal(await p.evaluate(()=>window.generated[0].full),true);
+ const req=await p.evaluate(()=>window.generated[0]);
+ assert.equal(req.full,true);assert.equal(req.wardrobe,true);assert.equal(req.aspectRatio,'9:16');
+ assert.equal(req.model,'krea/krea-2-medium');assert.match(req.prompt,/head to toes/);assert.doesNotMatch(req.prompt,/boots|Pink dress/);
+ assert.equal(req.reference,undefined);assert.equal(req.key,undefined);
  await hit('studio:back');await p.locator('[data-act="draw:upload"]').waitFor();
  const chosen=p.waitForEvent('filechooser');await hit('draw:upload');
  await (await chosen).setFiles(path.resolve(process.env.APK_ASSETS||'dist','art/ribbon-traveler.webp'));
@@ -76,8 +87,9 @@ const path=require('node:path'),assert=require('node:assert/strict');
  assert.deepEqual(points,[true,true]);
  await hit('who:guest0');await hit('wardrobe:guest0');await p.setViewportSize({width:320,height:650});await snap('ClosetNarrow');
  await p.setViewportSize({width:412,height:900});await hit('closet:shop');await snap('ClothesShop');
- await hit('close');await hit('worlds');await hit('places');await hit('sites:view:park');await hit('draw:open');await hit('draw:order');
+ await hit('close');await hit('worlds');await hit('places');await hit('sites:view:park');await hit('draw:open');
+ await input('key').fill('FAKE_CREDENTIAL');await hit('draw:order');await p.getByText(/Generate one · \$0\.03/).waitFor();await hit('draw:order');
  await p.locator('#renderJobs').waitFor();assert.equal(await p.evaluate(()=>window.generated[0].landscape),true);
  assert.deepEqual(errors,[]);await browser.close();
- console.log('Closet, price confirmation, purchase, no automatic requests, local job envelope, import, crop, wear, dialogue art, old messages and background selection passed.');
+ console.log('Closet, price confirmation, purchase, no automatic requests, OpenRouter job envelope, import, crop, wear, dialogue art, old messages and background selection passed.');
 })().catch(e=>{console.error(e,errors);process.exit(1);});

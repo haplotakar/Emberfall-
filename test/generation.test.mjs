@@ -122,8 +122,8 @@ test('Kitsune everyday appearance, secret and revealed form are distinct in port
  const c=pack('fantasy',{folk:'Only humans',people:'Nobody yet',household:'I live alone'});c.player.species='Kitsune';setGender(c.player,'Female');
  applyLook(c.player,{vessel:'Human',publicTrait:'None',knows:'Nobody',hair:'Blonde',eyes:'Sapphire blue',height:'170 cm',bust:'Full',trait0:'Nine tails',trait1:'Snow white',trait2:'Tall fox ears'});
  assert.match(c.player.appearance,/Blonde/);assert.doesNotMatch(c.player.appearance,/Nine tails|fox ears/);
- assert.doesNotMatch(portraitPrompt(c,c.player,true,true),/Kitsune|Nine tails|fox ears/);
- assert.match(portraitPrompt(c,c.player,true,true,true),/Nine tails/);
+ assert.doesNotMatch(portraitPrompt(c,c.player,true),/Kitsune|Nine tails|fox ears/);
+ assert.match(portraitPrompt(c,c.player,true,true),/Nine tails/);
  let s=act(start(c),'Go to the market');
  assert.equal(seenForm(s,'guest0').nature,'Human');const z=say(s,'Hi. (secret-071)');
  assert.doesNotMatch(JSON.stringify(z.requests),/Nine tails|secret-071/);

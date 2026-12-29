@@ -41,8 +41,8 @@ export function outfitFeatureText(c){
  }
  // For freeform cards keep physical features, discarding clothing clauses.
  // The user can edit this result before drawing if the prose was ambiguous.
- const clothes=/\b(?:wear(?:ing|s)?|dressed|outfit|clothes|dress|tunic|bodice|boots?|blouse|shirts?|uniform|shoes|jackets?|armor|armour|skirts?|pants|trousers|robes?|leggings|stockings|hoodie|coat|cloak)\b/i;
- return (c.appearance||'').split(/(?<=[.!?])\s+|,\s+|\s+(?=(?:wear(?:ing|s)?|dressed)\b)/i).filter(x=>!clothes.test(x)).join(', ').slice(0,1500);
+ const clothes=/\b(?:wear(?:ing|s)?|dressed|outfit|clothes|dress|tunic|bodice|boots?|blouse|shirts?|uniform|shoes?|sandals?|sneakers?|trainers?|loafers?|heels?|socks?|footwear|slippers?|flats|pumps|clogs?|jackets?|armor|armour|skirts?|pants|trousers|robes?|leggings|stockings|hoodie|coat|cloak)\b/i;
+ return (c.appearance||'').split(/(?<=[.!?])\s+|,\s+|\s+(?=(?:wear(?:ing|s)?|dressed)\b)/i).filter(x=>!clothes.test(x)).join(', ').replace(/([.!?]), /g,'$1 ').slice(0,1500);
 }
 export function inCostume(c,item){
  if(!item||item.key==='base')return c;

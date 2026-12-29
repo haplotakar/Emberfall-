@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
  const {page:p,browser}=await webview(()=>{
    const dummyCore=()=>JSON.parse(sessionStorage.render||'[]');
    window.EmberNative={
-     hasModel:()=>false,hasArt:()=>true,studioRequested:()=>false,notifications:()=>{},
+     hasModel:()=>false,studioRequested:()=>false,notifications:()=>{},
      listPictures:()=>JSON.stringify(dummyCore()),
      newPicture(id,data,key){
        const o=JSON.parse(data);
@@ -34,7 +34,8 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
  assert.equal(sent.model,'thedrummer/cydonia-24b-v4.1');assert.ok(sent.hasKey);assert.doesNotMatch(sent.event,/private37/);
  assert.doesNotMatch(JSON.stringify(await snapshot()),/FAKE_CREDENTIAL/);
  assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/FAKE_CREDENTIAL/);
- await click('player');await click('playerEdit');await click('mk:portraits');await click('mk:generate');await click('mk:paint');
+ await click('player');await click('playerEdit');await click('mk:portraits');await click('mk:generate');assert.equal(await field('provider').inputValue(),'openrouter');
+ await field('key').fill('FAKE_CREDENTIAL');await click('mk:makeImage');
  await p.locator('#renderJobs progress').waitFor();await shot(p,'StudioProgress');await click('studio:back');await click('close');
  await p.evaluate(()=>{const [j]=JSON.parse(sessionStorage.render);j.state='ready';sessionStorage.render=JSON.stringify([j]);});
  await p.reload();await p.locator('#studioBadge').waitFor();

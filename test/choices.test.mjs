@@ -52,8 +52,8 @@ test('The color selector, free text, and childhood work across origins and throu
    applyLook(c,{eyes:color,vessel:'Human',outfit:'Blue travel coat',trait0:'Two horns'});
    const copy=readCharacter(writeCharacter(c));
    assert.equal(copy.look.eyes,color);assert.equal(copy.awareness,'unaware');assert.deepEqual(copy.roots,c.roots);
-   for(const offline of [false,true]){
-     const brief=portraitPrompt(s.config,copy,true,offline);
+   for(const full of [false,true]){
+     const brief=portraitPrompt(s.config,copy,full);
      contains(brief,color);assert.doesNotMatch(brief,/horns|Dragon|abandoned|kitchen|foster/i);
    }
  }

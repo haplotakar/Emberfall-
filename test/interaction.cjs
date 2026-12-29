@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 function bridge(){
   const key='fakeJob';
   window.EmberNative={
-    hasModel:()=>true,modelName:()=>'Test dialogue model',hasArt:()=>true,unload(){},
+    hasModel:()=>true,modelName:()=>'Test dialogue model',unload(){},
     notifications(){sessionStorage.setItem('canNotify','true')},
     startReply(id,sys,event,model,secret){
       if(localStorage.getItem(key))throw Error('The turn was submitted twice');

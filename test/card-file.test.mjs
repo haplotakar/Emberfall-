@@ -16,18 +16,18 @@ test('The test and world portraits share the exact approved default and Krea req
  for(const word of ['Liora','Half-elf','sapphire-blue eyes','red ribbon','Traveling cartographer','leather traveling boots'])assert.ok(prompt.includes(word),word);
  const model='krea/krea-2-medium';
  assert.deepEqual(imagePayload({model,prompt,framing:'full'}),{model,prompt,resolution:'1K',aspect_ratio:'2:3'});
- assert.match(portraitPrompt(cfg,exampleCard,true,true),/white eye catchlights/);
+ assert.match(prompt,/head to toes/);assert.doesNotMatch(prompt,/head to boots/);
  assert.equal(Object.keys(cfg.cast).length,0);
 });
 test('Custom style keeps visible traits, changes no card and never sends an unchosen form or world history',()=>{
  const cfg=blankConfig('modern'),parts=[...softParts];parts[1]='Glossy eyes with warm highlights.';
  const c={...exampleCard,species:'Dragon',form:'Human',hidden:true,trueLook:'A gigantic purple dragon.',appearance:'A tall person in a green coat.',history:'private923',memories:['private814']};
  const before=structuredClone(c),custom={mode:'custom',parts};
- const prompt=portraitPrompt(cfg,c,false,false,false,custom);
+ const prompt=portraitPrompt(cfg,c,false,false,custom);
  assert.match(prompt,/Glossy eyes/);assert.match(prompt,/Human/);assert.match(prompt,/green coat/);
  assert.doesNotMatch(prompt,/Dragon|purple|private|white catchlights/);
- assert.match(portraitPrompt(cfg,c,true,false,true,custom),/gigantic purple dragon/);
- assert.match(portraitPrompt(cfg,c,true,true,false,custom),/Glossy eyes/);
+ assert.match(portraitPrompt(cfg,c,true,true,custom),/gigantic purple dragon/);
+ assert.match(portraitPrompt(cfg,c,true,false,custom),/Glossy eyes/);
  assert.deepEqual(c,before);assert.ok(!Object.hasOwn(portraitFields(c),'history'));
  assert.equal(directionText('unknown'),directionText('soft'));assert.equal(preferredArt().mode,'soft');
  assert.ok(styleProblem({mode:'custom',parts:[' ']}));

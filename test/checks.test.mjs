@@ -108,9 +108,9 @@ test('Prompts include the requested art framing, character and style',()=>{
   const cfg=mapmakerExample().config;
   const c=cfg.cast.guest0;
   assert.match(portraitPrompt(cfg,c,true),/red ribbon/);
-  assert.match(portraitPrompt(cfg,c,true,true),/full body/);
+  assert.match(portraitPrompt(cfg,c,true),/full body/);
   assert.match(portraitPrompt(cfg,c),/Shōjo/);
-  assert.doesNotMatch(portraitPrompt(cfg,c,true,true),/headshot/);
+  assert.doesNotMatch(portraitPrompt(cfg,c,true),/headshot/);
 });
 import {resolveChoices} from '../dist/questions.js';
 test('Every guided type offers several possible responses, including an open custom path in the UI',()=>{

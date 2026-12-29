@@ -1,12 +1,12 @@
 import {$,btn,icon,choice,esc,field,area,sel,toggle,panel,readFields,toast} from './ui.js';
 import {setupDrawing,drawingOptions} from './illustrate.js';
 import {preferredArt} from './art-direction.js';
-import {portraitPrompt} from './provider.js';
+import {outfitPrompt} from './wardrobe-art.js';
 import {avatarFile,portraitKeys} from './settings.js';
 import {present} from './world.js';
 import {formatMoney} from './regions.js';
 import {manualChange,purchase} from './clothing.js';
-import {outfits,makeOutfit,addOutfit,occasions,priceFor,automatic,wearLimit,wornKey,remainingChanges,atShop,rack,outfitFeatureText,inCostume,replacePerson} from './wardrobe.js';
+import {outfits,makeOutfit,addOutfit,occasions,priceFor,automatic,wearLimit,wornKey,remainingChanges,atShop,rack,outfitFeatureText,replacePerson} from './wardrobe.js';
 const b=(a,label,key='',style='secondary',attr='')=>btn('closet:'+a,label,key,style,attr);
 const minor=t=>'<small>'+esc(t)+'</small>';
 const outfitIcon=item=>{
@@ -109,7 +109,7 @@ function itemPanel(key){
  const base=key==='base',worn=presentKey()===key;
  if(!base)setupDrawing({
    label:c.name+' · '+item.name,person:c,
-   prompt:local=>portraitPrompt(cfg,inCostume(c,item),true,local,false,preferredArt()).slice(0,4000),
+   prompt:options=>outfitPrompt(cfg,c,item,{...options,style:preferredArt()}),
    save:async photo=>{await save(addOutfit(c,{...item,portrait:photo.avatar,illustration:photo.source}));itemPanel(key);},
    back:()=>itemPanel(key)
  });

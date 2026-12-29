@@ -59,7 +59,7 @@ const path=require('node:path'),fs=require('node:fs'),assert=require('node:asser
    const req=route.request();
    if(req.method()==='GET'){
      prices++;assert.ok(!req.headers().authorization);
-     return route.fulfill({json:{id:'krea/krea-2-medium',endpoints:[{pricing:[{cost_usd:0.03,billable:'output_image',unit:'image'}]}]}});
+     return route.fulfill({json:{id:'krea/krea-2-medium',endpoints:[{supported_parameters:{aspect_ratio:{values:['16:9']},resolution:{values:['1K']}},pricing:[{cost_usd:0.03,billable:'output_image',unit:'image'}]}]}});
    }
    requests++;assert.equal(JSON.parse(req.postData()).aspect_ratio,'16:9');
    return route.fulfill({json:{data:[{media_type:'image/webp',b64_json:body}]}});

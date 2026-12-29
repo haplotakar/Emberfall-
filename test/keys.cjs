@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 function android(){
  const marked=p=>sessionStorage['mock-'+p]==='yes';
  window.EmberNative={
-   hasModel:()=>false,hasArt:()=>false,unload(){},
+   hasModel:()=>false,unload(){},
    hasApiKey:marked,saveApiKey(p,key){
      if(key!=='test-credential-'+p)return false;
      sessionStorage['mock-'+p]='yes';return true;

@@ -7,16 +7,15 @@ export function portraitJobs(){
  try{return JSON.parse(native()?.listPictures?.()||'[]').filter(j=>/^[a-zA-Z0-9_-]{1,80}$/.test(j.id)).sort((a,b)=>b.created-a.created);}
  catch{return [];}
 }
-const state=j=>j.state==='stopping'?'Stopping after this pass':j.state==='waiting'?'Queued on this phone':j.state==='working'?j.provider==='local'?(j.progress?'Step '+j.progress+' of '+j.steps:'Loading the portrait model…'):'Waiting for '+j.provider+'…':j.state==='ready'?'Ready to review':j.state==='interrupted'?'Interrupted':'Could not finish';
+const state=j=>j.state==='stopping'?'Stopping':j.state==='waiting'?'Queued on this phone':j.state==='working'?'Waiting for '+(j.model?.split('/').at(-1)||j.provider)+'…':j.state==='ready'?'Ready to review':j.state==='interrupted'?'Interrupted':'Could not finish';
 function paintJobs(){
  const root=$('#renderJobs');if(!root)return;
  root.innerHTML=jobs.map(j=>{
    const busy=active(j),ok=j.state==='ready';
    return '<div class="job"><div class="linepair">'+choice('studio:open:'+j.id,j.label||'Portrait',state(j),ok?'eye':'spark',ok?icon('chev',16):'')+
        (j.state==='stopping'?'':ib('studio:confirm:'+j.id,'close',busy?'Discard this render':'Delete picture'))+'</div>'+
-       (busy?'<progress max="'+Number(j.steps)+'" '+(j.progress?'value="'+Number(j.progress)+'"':'')+'></progress>':'')+
-       (j.message?'<small>'+esc(j.message)+'</small>':'')+
-       (j.state==='interrupted'&&j.provider==='local'?btn('studio:restart:'+j.id,'Restart on this device','refresh','secondary'):'')+'</div>';
+       (busy?'<progress></progress>':'')+
+       (j.message?'<small>'+esc(j.message)+'</small>':'')+'</div>';
  }).join('')||'<p>Your finished pictures will stay here until you delete them.</p>';
 }
 function badge(){
@@ -83,6 +82,5 @@ export async function studioAction(action,id){
         btn('studio:list','Keep','','secondary')+btn('studio:remove:'+id,busy?'Discard':'Delete','','danger'),'studio:list');
  }
  if(action==='remove'){watchId='';native()?.removePicture(id);}
- if(action==='restart'){const error=native()?.retryPicture(id);if(error)toast(error);else watchId=id;}
  showJobs(pick,returnTo,watchId);
 }

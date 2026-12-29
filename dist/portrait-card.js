@@ -33,7 +33,7 @@ export function cardPortrait(card,look,setting,full=false,species=card.species,s
  const who=card.pronouns==='She / her'?'woman':card.pronouns==='He / him'?'man':'person';
  return [
    style,
-   full?'One fully clothed adult, full body from head to boots, feet visible, vertical 2:3 composition.':'One fully clothed adult, centered head and shoulders, facing the viewer, square image.',
+   full?'One fully clothed adult, full body from head to toes, both feet visible, vertical 2:3 composition.':'One fully clothed adult, centered head and shoulders, facing the viewer, square image.',
    [card.name,'age '+card.age,[(species||'').trim(),who].filter(Boolean).join(' '),card.role].filter(Boolean).join(', ')+'.',
    look,card.personality?'Expression and personality: '+card.personality.slice(0,290):'',
    setting?'Setting: '+setting+'.':'','No text, borders or watermarks.'

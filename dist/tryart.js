@@ -5,18 +5,17 @@ import {apiPortrait,native,portraitFields,portraitPrompt} from './provider.js';
 import {preferredArt,styleControls,bindStyle,styleProblem} from './art-direction.js';
 import {exampleCard} from './portrait-card.js';
 import {setGender,sexOf,genders} from './names.js';
-import {imageCatalog} from './router.js';
+import {imageRates} from './router.js';
+import {krea,turbo,drawingModels} from './drawing-models.js';
 import {submitPortrait} from './studio.js';
 
 export const traveler=portraitPrompt({preset:'fantasy'},exampleCard,true);
-export const kreaModels=Object.freeze({'krea/krea-2-medium':'Krea 2 Medium','krea/krea-2-medium-turbo':'Krea 2 Medium Turbo'});
+export const kreaModels=Object.freeze({[krea]:drawingModels[krea],[turbo]:drawingModels[turbo]});
 // A text-only trial has no style reference, edits, moodboards or custom settings.
 // A missing, ambiguous or changed price always stops before the paid request.
 export async function trialPrice(id){
  if(!Object.hasOwn(kreaModels,id))throw Error('Select a Krea model.');
- const response=await fetch(imageCatalog+'/'+id+'/endpoints',{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(18000)});
- if(!response.ok)throw Error('Could not check the price. No image was requested.');
- const body=await response.json();
+ const body=await imageRates(id);
  const rates=body?.endpoints?.[0]?.pricing;
  if(body?.id!==id||body.endpoints?.length!==1||!Array.isArray(rates))throw Error('Could not verify the price. No image was requested.');
  const base=rates.filter(r=>!r.variant);
@@ -72,7 +71,7 @@ export function trialPanel(cfg=null){
    $('#cardBanner small').textContent=isTest?'Edit a copy of this test character. Your cast stays the same.':'Trying a copy. Edits here won’t change the saved character.';
    $('.trialSummary').textContent=[[age,card.role].filter(Boolean).join(' · '),card.appearance,card.personality].filter(Boolean).join('\n');
    v.invalid||=styleProblem(style);
-   const text=portraitPrompt(current(),card,true,false,false,style);
+   const text=portraitPrompt(current(),card,true,false,style);
    if(text.length>4000)v.invalid='Shorten the card so the prompt fits in 4,000 characters.';
    out.value=v.invalid?'':text;
    $('.trialSummary').classList.toggle('problem',!!v.invalid);

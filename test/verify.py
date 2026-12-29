@@ -24,7 +24,10 @@ with apk.open('rb') as stream,ZipFile(apk) as bundle:
  for token in [b'EmberNative',b'hasApiKey',b'forgetApiKey',b'saveApiKey',b'AndroidKeyStore',b'https://openrouter.ai/api/v1/images',b'input_references',b'ReplyService',b'readReply',b'startReply',b'PortraitService',b'newPicture',b'listPictures',b'readPicture',b'Emberfall']:assert token in dex,token
  r=bundle.getinfo('resources.arsc');stream.seek(r.header_offset+26)
  assert not r.compress_type and (r.header_offset+30+sum(struct.unpack('<HH',stream.read(4))))%4==0
- for name,symbols in [('libember.so',['localReply','stopLocal','releaseLocal']),('libfableart.so',['paint'])]:
+ assert [n for n in names if n.endswith('.so')]==['lib/arm64-v8a/libember.so']
+ for token in [b'fableart',b'MeinaPastel',b'hasArt',b'drawPortrait']:assert token not in dex,token
+ for token in [b'9:16',b'wardrobe',b'aspectRatio',b'openai/gpt-image-2',b'oldImageBytes',b'clearOldImageDownload']:assert token in dex,token
+ for name,symbols in [('libember.so',['localReply','stopLocal','releaseLocal'])]:
   lib=bundle.read('lib/arm64-v8a/'+name)
   assert lib[:6]==b'\x7fELF\x02\x01' and struct.unpack_from('<H',lib,18)[0]==183
   offset=struct.unpack_from('<Q',lib,32)[0]
@@ -32,7 +35,7 @@ with apk.open('rb') as stream,ZipFile(apk) as bundle:
   for i in range(num):
    header=struct.unpack_from('<IIQQQQQQ',lib,offset+i*stride)
    if header[0]==1:assert header[7]>=16384,name
-  for sym in symbols:assert ('Java_app_fableweave_'+('PortraitService' if sym=='paint' else 'Main')+'_'+sym).encode() in lib,sym
+  for sym in symbols:assert ('Java_app_fableweave_Main_'+sym).encode() in lib,sym
  if len(sys.argv)>2:
   for path in actual:
    dest=Path(sys.argv[2])/path

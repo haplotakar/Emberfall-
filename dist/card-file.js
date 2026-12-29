@@ -1,5 +1,7 @@
 // A portable character design. Relationships, schedules, world history,
 // memories, private thoughts and credentials are never part of this format.
+import {lineageQuestions} from './questions.js';
+import {awarenessModes} from './identity.js';
 import {origins,pools,speciesOf} from './magic.js';
 import {styles,portraitKeys} from './settings.js';
 import {appearanceQuestions} from './appearance.js';
@@ -34,6 +36,12 @@ function design(c){
    style:c.style||'Natural',dere:c.dere||'Natural',maxMana:c.maxMana??pools[c.species],
    portrait:artwork(c.portrait,true),illustration:artwork(c.illustration)};
  setGender(d,sexOf(c));
+ if(d.hidden&&Object.hasOwn(awarenessModes,c.awareness))d.awareness=c.awareness;
+ if(c.roots){
+   expect(typeof c.roots==='object'&&!Array.isArray(c.roots));
+   d.roots={};
+   for(const {key} of lineageQuestions())if(Object.hasOwn(c.roots,key))d.roots[key]=text(c.roots[key],220);
+ }
  d.form=d.hidden?text(c.form,60,true):speciesOf(d);
  expect(Number.isSafeInteger(d.maxMana)&&d.maxMana>=0&&d.maxMana<=999999,'Check the character’s mana limit.');
  expect(styles.includes(d.style)&&typeof d.dere==='string'&&Object.hasOwn(dere,d.dere),'Check the personality and voice.');
@@ -85,7 +93,7 @@ export function useCharacter(target,card,player){
  const c=design(card);
  // Copy only portable fields. World-specific behavior and relationships are
  // chosen in the destination editor, never supplied by the imported file.
- for(const k of ['look','generatedAppearance','generatedTrue','knows'])delete target[k];
+ for(const k of ['look','generatedAppearance','generatedTrue','knows','awareness','roots'])delete target[k];
  if(player){
    for(const k of ['role','personality','sample','style','dere'])delete c[k];
  }else if(!c.role)c.role='Resident';

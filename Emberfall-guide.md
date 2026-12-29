@@ -15,6 +15,53 @@ Open the globe for **Select scene** or **Exit world**. At the welcome screen, se
 
 **Regenerate** changes the character’s wording for the same outcome. **Rewind** opens a saved turn in another scene. Review an individual character’s memories in their profile if you don’t mind learning secrets. Back up important scenes with Export before clearing app storage or changing devices. Exported files contain your story and may include private thoughts.
 
+## Hidden identities and backgrounds
+
+Choose a race, then **Origins & upbringing**. You can make someone who was abandoned and raised by humans. Decide who took them in, what those people knew, what the character believes today, an early memory, a keepsake and a clue. Use **Write my own** for your own history. You can skip questions.
+
+When someone passes as another species, choose whether they know, have doubts or believe their everyday form is real. Choose **Who else knows?** separately. Set a family member to **Helped raise you** to connect that person to your upbringing. A guardian who knew the truth may be able to answer “What am I?” Use a whisper if you want privacy.
+
+Tap your character or a companion’s portrait to investigate unusual signs. Follow the clue when you’re ready to learn the truth. A character who already knows may choose to confide in you privately if there is enough trust. Discovery is specific to the current timeline. Character editors and the memory director can reveal spoilers.
+
+**Design appearance → Face & eyes** has 32 color options. Tap Teal or Deep teal, or type your own description such as “teal with gold flecks” or “left eye lavender, right eye teal.” The same details are available to every race and used in portrait prompts.
+
+## Places and journeys
+
+Open **Places & scenery** under World rules, the world menu or Travel. Choose **Generate place** for a suggestion based on the world, or **Add your own**. Edit the name, category and description. Up to 64 extra places can be added to each generated map.
+
+Tap a name under **Heard about** or a discovery below a message. For example, mention “the bakery at Silverleaf Observatory.” A named venue can come from the player, a companion or a sign along the route. The engine recognizes common invitations, quoted names and many title-cased places. You can add a place directly if it misses the wording.
+
+Ask “Would you like to walk to Moonrise Cove?” or “Where should we go?” A companion can invite you too. **Travel together** on a nearby character’s profile works without typing. Pick a method, check the destination and arrival time, and choose **Yes** or **No**. Choose **Something else** for a custom ride. Both the trip and a pending invitation survive closing the app. Time waits for your answer.
+
+**Dragon flight** needs an aware dragon in the traveling pair. A companion’s identity must be known to you. A transformation may require resources under the current magic rules. The prompt warns you if flying will reveal your identity. On the way, talk to your companion, tap **Continue**, or **Arrive now**. You arrive together and the companion stays for a visit before resuming their routine.
+
+## Starting money
+
+Choose **Your starting money** under **World rules** or **Starting money** while creating a character. Everyone has a separate wallet, including people you meet later.
+
+* **From answers** shows how work, living arrangements or background influenced the amount. You can adjust income, savings and expenses, write custom answers or tap **Another estimate**. These answers affect the opening amount only.
+* **Exact amount** accepts whole local amounts, including zero. In Japan you can enter 7,351 to start with ¥7,351. Fantasy and isekai worlds use gold. Tap **Use this amount** and finish saving the character.
+
+Tap your profile or bag for your balance. Open a companion’s profile to see their savings in the director view. Their jobs, everyday costs, loans and purchases change their balance as time passes. When you buy clothes, choose who pays. The game never spends from the other wallet to cover a shortfall.
+
+Continuing a scene keeps live balances. A fresh timeline restores starting money for characters created with this feature. To change a balance in an existing scene, open **Edit character**, choose **Current money**, then **Use this balance** and save the character. This leaves the original opening amount alone.
+
+## Wardrobes and shopping
+
+Open your profile or someone else’s and choose **Wardrobe**. Add a name, occasion, clothing and accessories. The original card supplies the everyday look. You can store 48 additional looks per person, including retired outfits. Tap an outfit label in chat to see the look used in that message.
+
+**Auto** lets a companion choose clothing for work, rest, weather and other activities. It starts on for companions and off for the player. You can choose a limit of one to five changes per game day. Manual changes count too. A swimmer with two changes available can put on swimwear, then choose dry clothes afterward. Try **\*We go swimming.\*** at a lake, followed by **\*We dry off.\***. Merely visiting the lake leaves clothing alone.
+
+At the shops, choose **Shop for clothes** or write **\*I buy a blue jacket for Mira.\*** with the name of a nearby companion. Review the description, occasion, payer and price before confirming. These purchases spend in-game money only.
+
+## Optional illustrations
+
+Open an outfit or a place and choose **Generate**, **Import image** or, on Android, **Choose from studio**. You can edit or copy the proposed prompt. New looks work without art. Buying, visiting and changing clothes never place image orders.
+
+Outfits use the physical details from **Wardrobe → Auto → Features to keep in every look**. For a closer resemblance, you can explicitly include a portrait reference with a supported online model. Each provider interprets a reference differently. Places use public world details and the chosen description. A saved landscape appears on the travel map and scene header.
+
+Android can finish a requested drawing in the background. If you leave the editor, return to the outfit or place and select the finished picture from the studio. Online generation can cost credits. Krea shows the listed base price before ordering, and a reference may cost extra. The optional offline model is a separate download.
+
 ## People and memories
 
 Tap someone’s portrait, then **Character memory**. This is a director view of that person’s day. You can see plans, relationships, money, energy and memories. Reading them here does not teach your player character anything.

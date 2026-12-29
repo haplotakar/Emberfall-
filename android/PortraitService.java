@@ -23,7 +23,7 @@ public final class PortraitService extends Service {
     private static final Map<String,Job> live=new ConcurrentHashMap<>();
     private static final class Job {
         final String id, provider, model, prompt, key, label, reference;
-        final boolean full;
+        final boolean full,landscape;
         final int steps, attempt;
         final long created;
         volatile boolean cancelled,started;
@@ -34,12 +34,12 @@ public final class PortraitService extends Service {
             provider=o.getString("provider");model=o.optString("model","");
             prompt=o.getString("prompt");reference=o.optString("reference","");label=o.optString("label","Portrait");
             steps=Math.max(6,Math.min(32,o.optInt("steps",18)));
-            full=o.optBoolean("full",false);created=o.optLong("created",System.currentTimeMillis());
+            landscape=o.optBoolean("landscape",false);full=!landscape&&o.optBoolean("full",false);created=o.optLong("created",System.currentTimeMillis());
         }
         boolean local(){return provider.equals("local");}
         JSONObject info(String state,String message)throws JSONException{
             return new JSONObject().put("id",id).put("label",label).put("provider",provider)
-                .put("steps",steps).put("progress",progress).put("state",state).put("full",full)
+                .put("steps",steps).put("progress",progress).put("state",state).put("full",full).put("landscape",landscape)
                 .put("message",message).put("attempt",attempt).put("created",created);
         }
     }
@@ -187,9 +187,9 @@ public final class PortraitService extends Service {
                 if(j.local()){
                     if(Main.available)Main.releaseLocal();
                     System.loadLibrary("fableart");
-                    int h=j.full?768:512;
+                    int w=j.landscape?768:512,h=j.landscape?448:j.full?768:512;
                     int[] pixels=paint(bytes(new File(getFilesDir(),"portrait.safetensors").getPath()),bytes(j.prompt),j.steps,h);
-                    bitmap=Bitmap.createBitmap(pixels,512,h,Bitmap.Config.ARGB_8888);
+                    bitmap=Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888);
                 }else{
                     update(WORK,notice("Waiting for the image provider…",true,0,1));
                     bitmap=remote(j);
@@ -221,13 +221,13 @@ public final class PortraitService extends Service {
         boolean gemini=j.provider.equals("gemini"),openai=j.provider.equals("openai");
         String address=gemini?"https://generativelanguage.googleapis.com/v1beta/models/"+URLEncoder.encode(j.model,"UTF-8")+":generateContent":
             openai?"https://api.openai.com/v1/images/generations":"https://openrouter.ai/api/v1/images";
-        String ratio=j.full?"2:3":"1:1",prompt="Original illustration. One fully clothed adult. No nudity or sexual imagery. "+j.prompt;
+        String ratio=j.landscape?"16:9":j.full?"2:3":"1:1",prompt=j.landscape?j.prompt:"Original illustration. One fully clothed adult. No nudity or sexual imagery. "+j.prompt;
         JSONObject post=new JSONObject();
         if(gemini){
             post.put("contents",new JSONArray().put(new JSONObject().put("parts",new JSONArray().put(new JSONObject().put("text",prompt)))));
             post.put("generationConfig",new JSONObject().put("responseModalities",new JSONArray().put("TEXT").put("IMAGE"))
                     .put("imageConfig",new JSONObject().put("aspectRatio",ratio)));
-        }else if(openai)post.put("model",j.model).put("n",1).put("prompt",prompt).put("size",j.full?"1024x1536":"1024x1024").put("quality","medium");
+        }else if(openai)post.put("model",j.model).put("n",1).put("prompt",prompt).put("size",j.landscape?"1536x1024":j.full?"1024x1536":"1024x1024").put("quality","medium");
         else {
             post.put("model",j.model).put("prompt",j.prompt).put("aspect_ratio",ratio);
             if(j.model.equals("krea/krea-2-medium")||j.model.equals("krea/krea-2-medium-turbo"))post.put("resolution","1K");

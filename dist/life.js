@@ -1,15 +1,16 @@
+import {startingMoney} from './finance.js';
 import {meetEnd,socialStep} from './social.js';
 // Small goal planner. Characters spend their own money, prioritize work, and
 // share specific facts with co-located acquaintances. No transcript is sent to an API.
 export const aims={income:'Earn money',social:'Build friendships',duty:'Finish work',rest:'Recover energy'};
-export function citizen(id,ids){
-  return {money:8,energy:75,contacts:Object.fromEntries(ids.filter(i=>i!==id).map(k=>[k,id==='nia'&&k==='marcus'?58:38])),plans:[],facts:[],encounters:[]};
+export function citizen(id,ids,initial=8){
+  return {money:initial,energy:75,contacts:Object.fromEntries(ids.filter(i=>i!==id).map(k=>[k,id==='nia'&&k==='marcus'?58:38])),plans:[],facts:[],encounters:[]};
 }
 export function planDay(s,cast,only=null){
   const start=Math.floor(s.time/1440)*1440;
   for(const [id,c] of Object.entries(cast)){
     if(only&&id!==only)continue;
-    const n=s.people[id];n.life||=citizen(id,Object.keys(cast));
+    const n=s.people[id];n.life||=citizen(id,Object.keys(cast),s.config?startingMoney(s.config,c,false):8);
     const life=n.life,dayIndex=start/1440,urgent=id==='nia'&&dayIndex%3===1;
     const priorities=[
       ['duty',urgent?140:35+(c.goal==='duty'?22:0),'docks','Finishing a delivery',urgent?'An urgent package must leave before nightfall.':'There is work waiting by the water.'],

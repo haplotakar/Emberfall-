@@ -16,7 +16,9 @@ static std::string text(JNIEnv *env,jbyteArray a){
     return r;
 }
 extern "C" JNIEXPORT jintArray JNICALL Java_app_fableweave_PortraitService_paint(JNIEnv* env,jobject self,jbyteArray file,jbyteArray prompt,jint steps,jint height){
-  height=height==768?768:512;
+  const bool landscape=height==448;
+  const int width=landscape?768:512;
+  height=landscape?448:(height==768?768:512);
   try{
     const auto path=text(env,file),positive=text(env,prompt);
     sd_ctx_params_t options;
@@ -29,8 +31,8 @@ extern "C" JNIEXPORT jintArray JNICALL Java_app_fableweave_PortraitService_paint
     sd_img_gen_params_t params;
     sd_img_gen_params_init(&params);
     params.prompt=positive.c_str();
-    params.negative_prompt="low quality, lowres, blurry, text, letters, watermark, bad anatomy, extra fingers, deformed, nudity, nsfw, child, baby, cropped head, more than one person";
-    params.width=512;params.height=height;params.batch_count=1;
+    params.negative_prompt=landscape?"low quality, text, watermark, portrait, people, crowd, signature, nsfw":"low quality, lowres, blurry, text, letters, watermark, bad anatomy, extra fingers, deformed, nudity, nsfw, child, baby, cropped head, more than one person";
+    params.width=width;params.height=height;params.batch_count=1;
     params.seed=std::chrono::steady_clock::now().time_since_epoch().count()&0x7fffffff;
     params.clip_skip=2;
     params.sample_params.sample_method=DPMPP2M_SAMPLE_METHOD;
@@ -45,16 +47,16 @@ extern "C" JNIEXPORT jintArray JNICALL Java_app_fableweave_PortraitService_paint
     sd_set_progress_callback(nullptr,nullptr);
     if(!images||!images[0].data)throw std::runtime_error("No portrait was rendered.");
     auto& im=images[0];
-    if(im.width!=512||im.height!=height||im.channel<3){free(im.data);free(images);throw std::runtime_error("Invalid portrait size.");}
-    auto result=env->NewIntArray(512*height);
+    if(im.width!=width||im.height!=height||im.channel<3){free(im.data);free(images);throw std::runtime_error("Invalid portrait size.");}
+    auto result=env->NewIntArray(width*height);
     if(!result){free(im.data);free(images);return nullptr;}
     for(int y=0;y<height;y++){
-      jint row[512];
-      for(int x=0;x<512;x++){
-        auto p=im.data+(y*512+x)*im.channel;
+      jint row[768];
+      for(int x=0;x<width;x++){
+        auto p=im.data+(y*width+x)*im.channel;
         row[x]=0xff000000|(p[0]<<16)|(p[1]<<8)|p[2];
       }
-      env->SetIntArrayRegion(result,y*512,512,row);
+      env->SetIntArrayRegion(result,y*width,width,row);
     }
     free(im.data);free(images);return result;
   }catch(...){

@@ -1,8 +1,12 @@
+import {clothingTurn,prepareForTrip} from './clothing.js';
+import {onRoad,inviteTurn,notePlace} from './journey.js';
+import {investigate} from './heritage.js';
 import {useMagic} from "./magic.js";
 import {missionTurn,questMoves} from './adventure.js';
 import {activate,canonical} from "./settings.js";
 import {meet,canMeet,seeksContact,sharesHome} from './encounters.js';
 import {formatMoney} from './regions.js';
+import {transfer,walletAmount} from './finance.js';
 import {dialoguePrompt} from "./dialogue.js";
 import {cast,ids,spots,items,begin,clock,day,add,adjust,advance,arrival,clamp,clue,grant,memory,note,observe,parseWait,present,travel} from './world.js';
 import {answer,targetOf,talk,settle} from './dialogue.js';
@@ -128,13 +132,17 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
   if(action&&/\b(steal|pickpocket|punch|attack|hit|swing|fight|kick|slap|strike|stab|throw .* at|draw .*sword)\b/.test(a)&&has){
     const steal=/steal|pickpocket/.test(a);
     const success=check(s,steal?'Sleight of hand':'Melee',2,id==='marcus'?15:12,random);
-    if(steal&&success){s.coins+=2;return add(s,'narrator','Two coins slip free. '+cast[id].name+' seems none the wiser.  +2 gold');}
+    if(steal&&success){
+      const amount=Math.min(2,walletAmount(s,id));
+      if(!transfer(s,id,'player',amount))return add(s,'narrator','You find no money to take.');
+      return add(s,'narrator','You pocket '+formatMoney(s.config,amount)+'. '+cast[id].name+' seems none the wiser.',{literal:true});
+    }
     adjust(s,id,-18,-12,30);note(s,'A confrontation with '+cast[id].name+' soured your relationship.');
     if(!success){s.hp=Math.max(0,s.hp-3);add(s,'event','−3 health');}
     say(success?'“Back off!” '+cast[id].name+' stumbles out of reach, watching your hands.':'“What are you doing?” '+cast[id].name+' shoves you hard against a post.');
     if(!s.hp){
       const lost=Math.min(3,s.coins);s.coins-=lost;advance(s,120,false);s.hp=5;s.place='tavern';observe(s);
-      add(s,'narrator','You come to on a bench in the tavern two hours later. Someone has bandaged your head. The healer took '+lost+' gold.');arrival(s);
+      add(s,'narrator','You come to on a bench in the tavern two hours later. Someone has bandaged your head. The healer took '+formatMoney(s.config,lost)+'.',{literal:true});arrival(s);
     }
     return;
   }
@@ -156,7 +164,8 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
     const cost=s.bag.token||a.includes('water')?0:1;
     if(s.coins<cost)return say('“Water’s always free.”');
     const drink=a.match(/\b(whisk[e]?y|beer|ale|wine|cider|mead|water)\b/)?.[0]||'cider';
-    s.coins-=cost;const gain=heal(s,1);adjust(s,id,1);
+    if(cost&&!transfer(s,'player',id,cost))return say('“Water’s always free.”');
+    const gain=heal(s,1);adjust(s,id,1);
     add(s,'event',(cost?'−1 gold':'On the house')+(gain?'  ·  +1 health':''));
     return say('Elara pours a measure of '+drink+'. “'+(s.quest.resolved?'To friends who show up when it matters.':'To dry feet and better luck.')+'”');
   }
@@ -177,6 +186,7 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
 export function play(prev,{text,mode='say',target=null},random=Math.random){
   activate(prev.config);
   const s={...structuredClone({...prev,config:null}),config:prev.config},requests=[];
+  if(s.invite)return {s,requests};
   const parsed=interpret(text.slice(0,2500),mode);
   const {visible,thoughts}=parsed;
   const action=parsed.mode==='do';
@@ -189,7 +199,19 @@ export function play(prev,{text,mode='say',target=null},random=Math.random){
   const raw=canonical(action?parsed.actions.join(' '):visible);
   const a=raw.toLowerCase().replaceAll('’',"'").replace(/[.!]+$/,'').trim();
   s.turn++;
-  add(s,'you',visible,{action,segments:parsed.segments,target:target&&present(s).includes(target)?target:null});
+  const userRow=add(s,'you',visible,{action,segments:parsed.segments,target:target&&present(s).includes(target)?target:null});
+  if(s.trip){onRoad(s,userRow,requests);return finish();}
+  if(inviteTurn(s,userRow,target,requests))return finish();
+  if(action&&clothingTurn(s,userRow)){
+    const speaker=targetOf(s,canonical(visible),target);
+    if(mixed&&speaker&&present(s).includes(speaker)){
+      talk(s,speaker,visible,requests);
+      for(const r of requests){r.prompt=dialoguePrompt(s,r);notePlace(s,r.row);}
+    }
+    return finish();
+  }
+  if(action&&!mixed&&userRow.placeOffer&&/\b(go|visit|walk|drive|head|travel|fly|run|ride|return|step|enter)\b/.test(a))return finish();
+  if(action&&!s.trip&&/\b(?:investigate|examine|follow|look into|trace|explore) (?:my |the )?(?:unusual signs|origins|family secret|true nature|hidden nature|identity clues?)\b/.test(a)&&investigate(s,'player'))return finish();
   if(missionTurn(s,action?parsed.actions.join(' '):visible,check,random,action))return finish();
   if(action){
     const duration=parseWait(a,s.time);
@@ -203,6 +225,7 @@ export function play(prev,{text,mode='say',target=null},random=Math.random){
     const directed=Object.keys(spots).find(k=>new RegExp('(?:^|\\s)'+k+'(?:$|\\s|[,.!?])').test(a));
     const to=directed||Object.keys(spots).find(k=>spots[k].aliases.test(a));
     if(to&&to!==s.place&&/\b(walk|head|return|visit|go|travel|move|run|back|enter|step|ride|fly|make my way|leave|teleport)\b/.test(a)){
+      prepareForTrip(s,['player'],to,s.config.atlas?.transport);
       travel(s,to,()=>meet(s,parsed.actions.join(' '),seeksContact(a)));
       if(!mixed)return finish();
     }else if(s.config.atlas&&seeksContact(a)&&canMeet(s)){
@@ -232,10 +255,12 @@ export function play(prev,{text,mode='say',target=null},random=Math.random){
   }
   for(let r of requests)r.prompt=dialoguePrompt(s,r);
   advance(s,1);
+  for(const r of requests)notePlace(s,r.row);
   return finish();
 }
 
 export function suggestions(s){
+  if(s.trip||s.invite)return [];
   const here=present(s),q=s.quest,tips=[];
   const tip=(label,text,icon='chat',mode='do',target=null)=>tips.push({label,text,icon,mode,target});
   const taker=here.find(id=>['elara','darius'].includes(id));

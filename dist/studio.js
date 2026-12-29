@@ -68,7 +68,7 @@ async function openPicture(id){
  if(!src||!/^data:image\/(png|jpeg|webp);base64,/.test(src))return toast('Picture unavailable. Try reopening the studio.');
  if(pick){watchId='';return pick(src,id);}
  panel(j.label||'Portrait','<img class="fullart" alt="Finished drawing" src="'+esc(src)+'">'+
-    '<small>Saved in the studio. Open a character’s portrait picker to crop and use this picture.</small>'+
+    '<small>Saved in the studio. Select this picture in a character, outfit or place to use it.</small>'+
     (native()?.exportPicture?btn('studio:save:'+id,'Save image to device','bag','secondary'):''),
     btn('studio:list','Done','check','primary'),'studio:list');
 }
@@ -79,7 +79,7 @@ export async function studioAction(action,id){
  if(action==='save')return native()?.exportPicture?.(id);
  if(action==='confirm'){
     const busy=jobs.some(j=>j.id===id&&active(j));
-    return panel(busy?'Discard this render?':'Delete this picture?','<p>'+(busy?'The current calculation may keep running until it returns. Its output will be discarded. A provider might still charge you.':'Any copy you have assigned to a character will stay in your story.')+'</p>',
+    return panel(busy?'Discard this render?':'Delete this picture?','<p>'+(busy?'The current calculation may keep running until it returns. Its output will be discarded. A provider might still charge you.':'Pictures already assigned to characters, outfits or places will stay in your story.')+'</p>',
         btn('studio:list','Keep','','secondary')+btn('studio:remove:'+id,busy?'Discard':'Delete','','danger'),'studio:list');
  }
  if(action==='remove'){watchId='';native()?.removePicture(id);}

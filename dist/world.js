@@ -1,6 +1,8 @@
+import {dressForDay,wornKey} from './wardrobe.js';
 import {keepExperience,keepImportant} from './memory.js';
 import {interaction} from './life.js';
 import {appointment,meetEnd} from './social.js';
+import {offerSite,discoveryText} from './discovery.js';
 import {travelMode,travelTime,localNotes} from './geography.js';
 // All times are game minutes since midnight on the first day.
 export const spots = {
@@ -30,6 +32,7 @@ export const ids = Object.keys(cast);
 export const day = t=>1+Math.floor(t/1440);
 export const clock = t=> (Math.floor(t/60)%12 || 12)+':'+String(t%60).padStart(2,'0')+(t%1440>=720?' PM':' AM');
 export function activity(id,t,s){
+  if(s?.trip?.id===id&&t>=s.trip.started&&t<=s.trip.due)return [s.trip.started,null,'Traveling together · '+s.trip.mode,'On the way to '+spots[s.trip.to].name+'.'];
   const sc=s?.scene;
   const visit=s?.people[id]?.visit;
   if(visit&&t>=visit.since&&t<visit.until)return [visit.since,visit.place,visit.task||'Visiting',visit.reason||'A recent meeting.'];
@@ -44,12 +47,14 @@ export function activity(id,t,s){
   if(plan)return [0,plan.loc,plan.task,plan.reason];
   return [...usual,usual[1]?'Following the usual daily routine.':'Off duty at home.'];
 }
-export const present = s=>ids.filter(id=>activity(id,s.time,s)[1]===s.place);
+export const present = s=>s.trip?[s.trip.id]:ids.filter(id=>activity(id,s.time,s)[1]===s.place);
 export const journey = (from,to,cfg) => travelTime(cfg,from,to);
 export const names = list=>list.map(id=>cast[id].name).join(', ').replace(/, ([^,]+)$/,' and $1');
 export const clamp = (n,lo=0,hi=100)=>Math.min(hi,Math.max(lo,n));
 export function add(s,who,text,extra={}) {
-  s.log.push({who,text,time:s.time,...extra});
+  const person=who==='you'||who==='thought'?'player':who;
+  const outfit=s.config&&(person==='player'?s.config.player:s.config.cast[person])?.outfits?wornKey(s,person):null;
+  s.log.push({who,text,time:s.time,...(outfit?{outfit}:{}),...extra});
   if(s.log.length>450){
     s.log.shift();
     if(s.lastReply&&--s.lastReply.index<0)delete s.lastReply;
@@ -97,7 +102,7 @@ export function grant(s,id,n=1) {
 }
 export function observe(s) {
   for(let id of present(s)){
-    let p=s.people[id];if(s.transformed)p.knowsForm=true;p.seen=true;p.lastPlace=s.place;p.lastSeen=s.time;
+    let p=s.people[id];if(s.transformed)p.knowsForm=p.sawForm=true;p.seen=true;p.lastPlace=s.place;p.lastSeen=s.time;
   }
 }
 export function hint(s){
@@ -141,7 +146,7 @@ export function advance(s,minutes,witness=true){
   const end=s.time+Math.round(clamp(minutes,0,10080)),start=s.time;
   let changes=[];
   for(let d=day(start)-1;d<day(end);d++){
-    const ticks=new Set([0,510,750,900,950,1020,1125,meetEnd,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...cast[id].schedule.map(a=>a[0]),s.people[id].visit?.until%1440||0])]);
+    const ticks=new Set([0,390,465,480,510,785,1120,1280,1380,750,900,950,1020,1125,meetEnd,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...cast[id].schedule.map(a=>a[0]),s.people[id].visit?.until%1440||0])]);
     for(const m of [...ticks].sort((a,b)=>a-b)){
       let t=d*1440+m;
       if(t<=start||t>end)continue;
@@ -150,6 +155,12 @@ export function advance(s,minutes,witness=true){
       const before=ids.filter(id=>activity(id,t-1,s)[1]===s.place);
       interaction(s,cast,activity,memory,add,witness);
       const after=present(s);
+      dressForDay(s,activity,(id,item,why)=>{
+        const visible=witness&&(id==='player'||after.includes(id));
+        const line=(id==='player'?'You change':cast[id].name+' changes')+' into '+item.name+'.';
+        if(visible){add(s,'event',line+' · '+why,{literal:true});for(const other of after)memory(s,other,line);}
+        else if(id!=='player')memory(s,id,'I changed into '+item.name+'. '+why+'.');
+      });
       const enter=after.filter(id=>!before.includes(id)),exit=before.filter(id=>!after.includes(id));
       const movement=(list,verb)=>{
         if(!list.length||!witness)return;
@@ -176,6 +187,7 @@ export function advance(s,minutes,witness=true){
   if(witness)observe(s);
 }
 export function awayMinutes(s,now=Date.now()){
+  if(s.trip||s.invite)return 0;
   let elapsed=Math.max(0,(now-s.savedAt)/60000);
   return s.away==='live'?Math.min(10080,Math.floor(elapsed)):s.away==='slow'?Math.min(10080,Math.floor(elapsed/6)):0;
 }
@@ -190,10 +202,25 @@ export function arrival(s){
   add(s,'narrator',line,s.config?.atlas?{literal:true}:{});
   observe(s);
 }
+export function roadside(s,to){
+  if(!s.config?.atlas)return;
+  const n=s.roadCount||0;s.roadCount=n+1;
+  if(n%3!==0)return;
+  const site=offerSite(s.config,n);
+  if(!site||site.name===spots[to].name)return;
+  const mode=s.trip?.mode||s.config.atlas.transport;
+  const text=/flight|airship|broom|balloon|carpet|griffin|plane|wings/i.test(mode)?
+    'From above, you spot a trail leading to '+site.name+'.':
+    /train|bus|subway|tram/i.test(mode)?'A route map by the window shows a stop near '+site.name+'.':
+    /boat|ship|ferry|raft/i.test(mode)?'A dockside sign points the way to '+site.name+'.':
+    discoveryText(s.config,site,n/3);
+  add(s,'narrator',text,{literal:true,placeOffer:site});
+  if(s.trip)memory(s,s.trip.id,text,'witnessed');
+}
 export function travel(s,to,onArrival){
   if(to===s.place){arrival(s);return;}
   const cost=journey(s.place,to,s.config);
-  advance(s,cost,false);s.place=to;s.last=null;
+  advance(s,cost,false);roadside(s,to);s.place=to;s.last=null;
   add(s,'event',spots[to].name+' · '+cost+' min '+travelMode(s.config),{literal:true});
   onArrival?.();
   arrival(s);

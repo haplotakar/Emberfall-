@@ -133,6 +133,17 @@ export const heritage={
   'What colors or patterns stand out?|Iridescence|Stripes|Gold markings|A dark gradient|Glowing lines',
   'What sets them apart from their kin?|An unusual voice|An old injury|A rare marking|A unique power|A family crest']
 };
+// The name is stored in cards and prompts. Swatches are a visual aid only.
+export const eyeColors={
+ 'Sapphire blue':'#316cd9','Sky blue':'#91cffb',Teal:'#149994','Deep teal':'#096064',
+ Turquoise:'#32d4c6',Aquamarine:'#8de9d3','Ice blue':'#c7ebf7','Midnight blue':'#293f80',
+ 'Emerald green':'#25ad71','Jade green':'#57bd8d','Forest green':'#267251',Olive:'#84844a',
+ Hazel:'#a69249','Dark brown':'#563427','Honey brown':'#bd773c',Chestnut:'#95462e',
+ Amber:'#e58d25',Golden:'#f8cf57',Black:'#27232c','Steel gray':'#697a89',
+ Silver:'#c3ccd5','Pearl white':'#f7f5fc',Violet:'#8c52d3',Lavender:'#c4a2fa',
+ Amethyst:'#a851bc',Indigo:'#5445bd','Rose pink':'#f481ad',Coral:'#ff8176',
+ Crimson:'#b82447','Ruby red':'#ed334f',Copper:'#ba6644','Two different colors':'linear-gradient(90deg,#129a98 50%,#efaf40 50%)'
+};
 const entries=(section,rows)=>rows.map(([key,title,...options])=>({...q(key,title,...options),section}));
 export function appearanceQuestions(cfg,c){
  const human=c.species==='Human',custom=c.species==='Custom',female=sexOf(c)==='Female',modern=modernWorld(cfg.preset);
@@ -152,7 +163,7 @@ export function appearanceQuestions(cfg,c){
  ]);
  const face=entries('Face & eyes',[
    ['face','What shape is their face?','Oval','Heart-shaped','Round','Angular','Square jaw','High cheekbones','Soft and delicate','Long and narrow'],
-   ['eyes','What color are their eyes?','Sapphire blue','Sky blue','Emerald green','Hazel','Dark brown','Honey brown','Amber','Golden','Black','Silver','Violet','Crimson','Two different colors'],
+   ['eyes','What color are their eyes?',...Object.keys(eyeColors)],
    ['eyeShape','What shape or quality do their eyes have?','Large and expressive','Almond-shaped','Sharp and upturned','Soft and downturned','Narrow and intense','Hooded','Round','Long lashes','Glowing irises'],
    ['expression','What is their usual expression?','A warm smile','Quietly curious','A subtle smirk','Calm and unreadable','Serious','Sleepy','Bright and eager','A guarded look'],
    ['mark','Any distinctive details?','None','Light freckles','Beauty mark below one eye','An eyebrow scar','Dimples','A tattoo','A birthmark','A streak of scales','A dusting of gold']

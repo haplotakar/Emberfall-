@@ -437,3 +437,76 @@ body.intro #studioBadge{left:14px;right:auto}
 .typingView.shortTyping #send{width:40px;height:40px}
 .typingView.shortTyping #target button{min-height:25px}
 .typingView.shortTyping .message{margin-bottom:8px}
+
+/* Named colors remain readable without the swatch. */
+.choices.irisGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.irisGrid .swatch{display:flex;gap:9px;padding:9px 10px;align-items:center;justify-content:flex-start;line-height:1.25}
+.irisGrid .swatch b{font-size:.91rem;font-weight:550;overflow-wrap:anywhere}
+.swatch i{position:relative;width:23px;height:23px;flex:none;box-shadow:0 0 0 1px #9097a8,inset 0 3px 4px #10132191;border-radius:50%}
+.swatch i:before,.swatch i:after{position:absolute;content:"";border-radius:50%;background:#11131f;inset:29%}
+.swatch i:after{background:white;width:5px;height:5px;top:20%;left:21%;box-shadow:11px 9px 0 -1.45px #fffd}
+.swatch svg{margin-left:auto;color:var(--gold)}
+@media(max-width:370px){.irisGrid .swatch{gap:7px;padding:8px}.irisGrid .swatch b{font-size:.86rem}}
+
+
+.ticket{display:grid;gap:11px;max-width:460px;border:1px solid #8b724f;background:linear-gradient(135deg,#282630,#182131 80%);padding:16px;border-radius:17px;margin:13px auto 7px;box-shadow:0 7px 30px #06091150}
+.ticket h3{margin:0;font:600 1.38rem/1.2 var(--text);overflow-wrap:anywhere}
+.ticket .leg{display:flex;align-items:center;gap:9px;color:var(--gold);line-height:1.24}
+.ticket .leg b{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.ticket .leg small{margin-left:auto;flex-shrink:0}
+.ticket progress{width:100%;height:5px;accent-color:var(--gold)}
+.ticket small,.ticket strong{font-size:.91rem;line-height:1.4;margin:0;display:block;overflow-wrap:anywhere}
+.ticket strong{color:var(--gold);font-weight:550}
+.ticket .pairs{gap:10px;display:grid;grid-template-columns:1fr 1fr}
+.ticket .pairs button{width:100%;padding:8px;min-height:46px}
+.ticket.enroute{padding:12px 15px;gap:7px}
+.placeChip{margin:9px 0 0;font-size:.88rem;color:var(--gold);text-align:left;background:#242936;min-height:42px;border-radius:12px;padding:7px 10px;max-width:100%;overflow-wrap:anywhere}
+.placeChip svg,.ticket .leg svg{flex:none}
+
+
+.illInputs{display:grid;gap:16px;border:0;min-width:0;padding:0;margin:0}
+.illInputs textarea{min-height:165px}
+.illInputs .pairs button{padding-inline:5px}
+.scenery{border-radius:15px;max-width:100%;width:100%;aspect-ratio:16/9;object-fit:cover}
+
+
+.closetGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:12px}
+.outfitTile{display:flex;align-items:start;flex-direction:column;padding:14px;border-radius:16px;border:1px solid var(--line);background:#1d2533;gap:7px;text-align:left}
+.outfitTile.current{border:1px solid #e8ba77;background:linear-gradient(125deg,#373039,#1b2330)}
+.outfitTile strong,.outfitTile small{overflow-wrap:anywhere;line-height:1.25;text-align:left}
+.outfitTile strong{font-weight:550}
+.outfitTile>span:last-child{font-size:.75rem;color:var(--gold)}
+.outfitTile .folded,.face.folded{background:#262e40;color:#e9bc82;display:grid;place-items:center}
+.outfitFull{width:100%;max-height:36dvh;object-fit:contain;border-radius:12px;background:#121624}
+.wornLabel{font-size:.79rem;color:#c3cde0;line-height:1.25;display:block;margin:-1px 0 6px;overflow-wrap:anywhere}
+.outfitTile .face.large{margin-bottom:3px}
+
+
+#routeView{position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+#routeView svg{display:block;width:100%;height:100%}
+@media(min-height:570px){#hero .hero-title h1{display:-webkit-box;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}}
+@media(max-width:370px){.closetGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.outfitTile{padding:10px}.outfitTile .face.large{width:60px;height:60px}}
+
+.wornLabel{min-height:24px;padding:3px 0;text-align:start;max-width:100%;font-size:.85rem;margin:-2px 0 3px}
+.wornLabel:hover,.wornLabel:focus-visible{color:var(--gold);text-decoration:underline}
+.outfitTile .face.folded{background:radial-gradient(ellipse at 50% 20%,#3a465e,#1b2231);border-color:#53627a}
+.ticket.enroute .leg+progress{margin:1px 0}
+
+/* Starting money and individual wallets */
+.fundPanel,.fundPanel>div:not(.fundTotal,.fundMode){display:flex;flex-direction:column;gap:14px;min-width:0}
+.fundPanel [hidden]{display:none!important}
+.fundMode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:4px;background:#10141d;border:1px solid var(--line);border-radius:14px}
+.fundMode button{padding:8px 4px;font-size:.94rem;min-height:44px;border-radius:10px;border:1px solid transparent;color:#c1ccdc;font-weight:600}
+.fundTotal{background:linear-gradient(125deg,#342e2b,#222633);border:1px solid #594b3b;border-radius:17px;padding:17px 18px;overflow-wrap:anywhere}
+.fundTotal strong{display:block;margin:5px 0 7px;font:600 clamp(1.65rem,6.7vw,2rem)/1.24 var(--text);color:#fff1d2}
+.fundTotal small{color:#c9c4bf}
+.fundOwner{display:flex;gap:8px;align-items:center;color:var(--gold);font-weight:600}
+#cashReasons>div{display:flex;justify-content:space-between;gap:12px;padding:9px 3px;font-size:.94rem;align-items:center;border-bottom:1px solid var(--line)}
+#cashReasons span{overflow-wrap:anywhere}
+#cashReasons b{font-variant-numeric:tabular-nums;color:#f0d097;flex:none}
+#cashReroll{align-self:center;margin:-8px 0}
+#cashIssue{color:#ffa994}
+.fundPanel .field select{max-width:100%}
+.fundPanel .field{grid-template-columns:minmax(0,1fr)}
+.fundPanel .pills button{min-height:44px}
+@media(max-width:360px){.fundMode button{font-size:.85rem}.fundTotal{padding:13px}.fundTotal strong{font-size:1.55rem}}

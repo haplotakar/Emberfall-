@@ -1,11 +1,17 @@
 import {$,esc,ib,btn,icon,panel,close,toggle,area,field,sel,arr,choice,readFields,pickFile,toast} from './ui.js';
+import {closet} from './closet-ui.js';
+import {locationsPanel} from './environment.js';
+import {titleOf} from './discovery.js';
+import {awarenessModes,witnesses} from './identity.js';
 import {openCharacter,useCharacter,writeCharacter} from './card-file.js';
 import {preferredArt,styleControls,bindStyle,styleProblem} from './art-direction.js';
 import {portrait,pic} from './screen.js';
 import {setPref,uid} from './store.js';
-import {appearanceQuestions,completeLook,applyLook,clearHeritage} from './appearance.js';
+import {eyeColors,appearanceQuestions,completeLook,applyLook,clearHeritage} from './appearance.js';
 import {sexOf,genders,setGender,nameStyles,nameIdeas} from './names.js';
 import {lookupNames,formatMoney,countryInfo} from './regions.js';
+import {fundsPanel,fundsDraft,fundsLabel,readFunds} from './funds-ui.js';
+import {walletAmount,startingMoney} from './finance.js';
 import {placeKeys,placeTitles,encounterModes,generateWorld,fillWorld,travelMode} from './geography.js';
 import {introduce,nextId} from './encounters.js';
 import {portraitJobs,submitPortrait,showJobs} from './studio.js';
@@ -47,11 +53,11 @@ function err(message){
   el.textContent=message;el.scrollIntoView({block:'nearest'});
 }
 export function wizard(action,s,finish,draft=null){
-  original=s;incomingCard=null;artStyle=preferredArt();context=draft?.context||action;editing='player';portraitDraft=null;formArt=false;sourcePicture='';nameStyle='world';nameFormat='given';
+  cashDraft=null;balanceEdit=null;original=s;incomingCard=null;artStyle=preferredArt();context=draft?.context||action;editing='player';portraitDraft=null;formArt=false;sourcePicture='';nameStyle='world';nameFormat='given';
   drafting=['create','clone'].includes(context);
   callback=async(story,updated)=>{
     const completed=drafting;drafting=false;clearTimeout(draftTimer);
-    await finish(story,updated);
+    await finish(story,updated,balanceEdit);
     if(completed)await setPref('setupDraft',null).catch(()=>{});
   };
   cfg=action==='create'||draft?blankConfig():structuredClone(s.config);
@@ -62,7 +68,12 @@ export function wizard(action,s,finish,draft=null){
   if(action==='author')return addPerson();
   if(action.startsWith('change:')){editing=action.split(':')[1];cfg.cast[editing].mana=s.people[editing].mana;return character();}
   if(action==='playerEdit'){pc.mana=s.mana;return character();}
-  if(action==='clone')return rules();
+  if(action==='clone'){
+    // A copy can re-estimate after the designer changes the answers. This
+    // affects neither the source timeline nor an ordinary in-game edit.
+    for(const person of [pc,...Object.values(cfg.cast)])if(person.wallet)delete person.wallet.opening;
+    return rules();
+  }
   cfg.title='';cfg.lore='';cfg.undecided=true;
   settings();
 }
@@ -75,13 +86,15 @@ function worldCard(){
   if(!cfg.atlas)return '';
   const t=cfg.atlas;
   return '<div class="worldcard">'+pic(cfg,'home')+'<div><b>'+esc(t.region||cfg.title)+'</b>'+
-    desc([t.season,t.job,t.transport].filter(Boolean).join(' · '))+desc('Starting funds '+formatMoney(cfg,12)+' · '+placeKeys(cfg).length+' places')+'</div></div>';
+    desc([t.season,t.job,t.transport].filter(Boolean).join(' · '))+desc(placeKeys(cfg).length+' places')+'</div></div>';
 }
 function rules(){
   pageId='rules';const l=cfg.laws;
   main('World rules',stage(2,4)+worldCard()+field('title','World name',cfg.title,'maxlength="42" placeholder="Name your world"')+go('askWorld','Review world questions','secondary','world')+
+    choice('mk:funds','Your starting money',fundsLabel(cfg,pc,true,null),'coins',icon('chev',18))+
     area('lore','What is true about this world?',cfg.lore,'Places, factions, technology, taboos…',1700)+
-    sections('town',cfg.atlas?'Your places · '+placeKeys(cfg).length:'Name the places in town',placeKeys(cfg).map((id,i)=>field(id,cfg.atlas?placeTitles[id]+(cfg.atlas.known===id?' · Real landmark':''):['Meeting place','Shopping district','Waterfront'][i],titleBy(id),'maxlength="56"')).join('')+(cfg.atlas?desc('Selected landmarks use real names. Other venues, prices and travel times are fictional.') :''))+
+    sections('town',cfg.atlas?'Your places · '+placeKeys(cfg).length:'Name the places in town',placeKeys(cfg).map((id,i)=>field(id,cfg.atlas?(placeTitles[id]||titleOf(cfg,id))+(cfg.atlas.known===id?' · Real landmark':''):['Meeting place','Shopping district','Waterfront'][i],titleBy(id),'maxlength="56"')).join('')+(cfg.atlas?desc('Selected landmarks use real names. Other venues, prices and travel times are fictional.') :''))+
+    choice('mk:places','Places & scenery','Generate a place or give it a landscape image.','map',icon('chev',18))+
     (cfg.atlas?sel('encounters','When to introduce new people',encounterModes,cfg.encounters)+desc('Your starting cast is up to you. New people get their own schedules, memories and relationships.'):'')+
     toggle('magic','Magic exists',cfg.magic,'Enable spells, transformations and magical quests.')+
     (cfg.magic?go('askMagic','Answer magic questions','light','spark')+sel('source','Where does power come from?',sources,l.source)+desc(sources[l.source][1])+columns(sel('cost','Casting cost',costs,l.cost),num('regen','MP per hour (%)',l.regen,0,100))+
@@ -107,7 +120,8 @@ function saveCharacter(){
   c.mana=Math.min(c.maxMana,c.mana);
   if(c.hidden&&(!c.form||speciesOf(c).toLowerCase()===String(c.form).toLowerCase()))c.form=c.species==='Human'?'Disguised traveler':'Human';
   if(!c.hidden)c.form=speciesOf(c);
-  if(editing!=='player')c.custom=true;
+  if(c.hidden&&c.roots?.belief&&lineageQuestions()[3].options.includes(c.roots.belief))c.roots.belief=c.awareness==='aware'?'They know exactly what they are':c.awareness==='suspects'?'They have doubts':c.form==='Human'?'They believe they are human':'They believe their everyday form is real';
+  if(editing!=='player'){c.custom=true;if(c.relation!=='family')delete c.guardian;}
 }
 function validChar(){
   const c=who();
@@ -126,16 +140,23 @@ function character(){
   const profile='<button data-act="mk:portraits" class="portrait-edit">'+portrait(c,'large')+'<span><b>'+(c.portrait?'Change portrait':'Choose a portrait')+'</b><small>Gallery, upload or generate</small></span>'+icon('edit',17)+'</button>';
 
   const appearance=choice('mk:design','Design appearance',c.look?Object.keys(c.look).length+' details · review or change':'Form, face, hair, build, clothes and '+speciesOf(c)+' traits','eye',icon('chev',18))+
-      area('appearance','Everyday appearance',c.appearance,'Answer the questions above or describe the visible details…',5000);
+      area('appearance','Everyday appearance',c.appearance,'Answer the questions above or describe the visible details…',5000)+
+      choice('mk:wardrobe','Wardrobe','Add outfits, pictures and a daily change limit.','bag',icon('chev',18));
   const formFields=toggle('hidden',player?'Keep my true nature secret':'Disguised in everyday life',c.hidden,player?'Only people who know or see you change will know.':'The everyday portrait uses the visible form.')+
-    (c.hidden?field('form',player?'What do you pass as?':'What do people see?',c.form,'maxlength=60'):'');
+    (c.hidden?field('form',player?'What do you pass as?':'What do people see?',c.form,'maxlength=60')+
+       sel('awareness',player?'Do you know your true nature?':'Do they know what they are?',awarenessModes,c.awareness||'aware')+
+       sel('knows','Who else knows?',arr(witnesses),c.knows||'Nobody')+
+       desc('A character who doesn’t know can discover clues in play. Other people may know before they do.'):'');
+  const lineage=c.species!=='Human'||c.hidden?choice('mk:lineage','Origins & upbringing',c.roots?[c.roots.beginnings,c.roots.guardians].filter(Boolean).join(' · ')||'Edit childhood details':'Adoption, family secrets, memories and clues','journal',icon('chev',18)):'';
   const routine=cfg.atlas?sel('base','Usual destination',Object.fromEntries(placeKeys(cfg).filter(k=>k!=='home').map(k=>[k,titleBy(k)])),c.base||'work')+sel('routine','Routine',{day:'Day shift',late:'Night shift',traveler:'Traveling',home:'At home'},c.routine||'day')+toggle('resides','Shares your home',c.resides||false,'Can be at home outside working hours.'):'';
   let body=(player&&!lock?stage(3,4):'')+profile+go('cardFiles','Import or save a character card','light','journal')+'<div class="gender" role="group" aria-label="Gender">'+genders.map(g=>go('gender:'+g,g,sexOf(c)===g?'selected':'')).join('')+'</div>'+
     field('name',player?'What should people call you?':'Name',c.name,'maxlength=42')+go('names','Generate names','secondary','dice')+
     columns(num('age','Age',c.age,18,99999),sel('species','Race',arr(origins),c.species))+(c.species==='Custom'?field('customSpecies','Custom race',c.customSpecies,'maxlength=48'):'');
+  const cashLine=choice('mk:funds',updating?'Current money':'Starting money',fundsLabel(cfg,c,player,currentCash()),'coins',icon('chev',18));
   if(player){
+    body+=cashLine;
     const skillList={...skills};if(!cfg.magic)delete skillList.magic;
-    body+=go('askSpecies','Explore my background','secondary','journal')+formFields+
+    body+=go('askSpecies','Explore my background','secondary','journal')+lineage+formFields+
       appearance+sections('formdata','True form & powers',area('trueLook','Describe your true form',c.trueLook,'Black scales, silver horns, enormous wings…',3000)+area('abilities','Abilities and limits',c.abilities,'An extraordinary sense of smell…'))+
       (mana?sections('pools','Mana pool · '+c.mana.toLocaleString()+' / '+c.maxMana.toLocaleString()+' MP',mana,c.species!=='Human'):'')+
       sel('skill','What are you good at? (+3)',skillList,c.skill)+
@@ -143,10 +164,11 @@ function character(){
       '<div class="pills">'+['Start over','Find a way home','Seek adventure','Make friends','Protect someone'].map(g=>go('goal:'+g,g,pc.goal===g?'active':'')).join('')+'</div>'+
       field('goal','What do you want?',c.goal,'maxlength=180');
   }else{
-    body+=field('role','Role',c.role,'maxlength=48')+
-      toggle('mainCharacter','Main character',!!c.mainCharacter,'Remember 500 recent and 2,000 important moments, plus 20 pins and a longer searchable history.')+go('askCast','Explore their background','secondary','journal')+formFields+appearance+
+    body+=field('role','Role',c.role,'maxlength=48')+cashLine+
+      toggle('mainCharacter','Main character',!!c.mainCharacter,'Remember 500 recent and 2,000 important moments, plus 20 pins and a longer searchable history.')+go('askCast','Explore their background','secondary','journal')+lineage+formFields+appearance+
       (c.species!=='Human'||c.hidden?area('trueLook','True form',c.trueLook,'Their natural features…',3000):'')+
       sel('relation','How do you know each other?',getChoices(relations),c.relation)+desc(relations[c.relation][3])+
+      (pc.roots&&c.relation==='family'?toggle('guardian','Helped raise you',!!c.guardian,'Uses your childhood answers about what your caregivers knew.'):'')+
       go('askHistory','Answer relationship questions','light')+area('history','Your shared history',c.history,'A memory you both have, a favor or an old grudge…')+
       choice('mk:types','Personality · '+c.dere,dere[c.dere][0],'heart',icon('chev',18))+
       area('personality','Personality and motives',c.personality,'What do they want? What do they hide?')+
@@ -156,6 +178,13 @@ function character(){
       (mana?sections('pools','Mana pool · '+c.maxMana.toLocaleString()+' MP',mana):'');
   }
   main(player?'Your character':'Edit character',body,player?lock?'savePlayer':'cast':'doneChar',player?lock?'Save character':'Meet your cast':'Save character',player?lock?'':'rules':context.startsWith('change:')||context==='author'?'':'castBack',go('random','Randomize','secondary','dice'));
+  if(!player&&!updating){
+    const update=()=>{
+      const preview={...c};read(preview);
+      $('[data-act="mk:funds"] small').textContent=fundsLabel(cfg,preview,false,null);
+    };
+    for(const el of document.querySelectorAll('[data-field="role"],[data-field="resides"],[data-field="goal"]'))el.addEventListener('input',update);
+  }
 }
 let incomingCard=null;
 function filesPanel(){
@@ -210,9 +239,9 @@ function addPerson(){
 function castPage(){
   pageId='cast';
   const people=Object.entries(cfg.cast);
-  main('Your cast',stage(4,4)+'<h3>Who’s in your world?</h3>'+
+  main('Your cast',stage(4,4)+'<h3>Who’s in your world?</h3>'+desc(pc.name+' · '+formatMoney(cfg,startingMoney(cfg,pc,true)))+
     (people.length?desc('Tap a character to edit their appearance, voice, schedule or history.'):noteText('You can begin on your own. Add anyone you already know, or meet new people as you play.'))+
-    people.map(([key,c])=>'<div class="linepair"><button type="button" data-act="mk:edit:'+key+'" class="row">'+portrait(c)+'<span><b>'+esc(c.name)+'</b> · '+esc(c.role)+'<small>'+esc(relations[c.relation][0])+' · '+esc(c.dere)+'</small></span>'+icon('edit',17)+'</button>'+(!core.includes(key)?topbutton('remove:'+key,'close','Remove character'):'')+'</div>').join('')+
+    people.map(([key,c])=>'<div class="linepair"><button type="button" data-act="mk:edit:'+key+'" class="row">'+portrait(c)+'<span><b>'+esc(c.name)+'</b> · '+esc(c.role)+'<small>'+esc(relations[c.relation][0])+' · '+esc(c.dere)+' · '+esc(formatMoney(cfg,startingMoney(cfg,c,false)))+'</small></span>'+icon('edit',17)+'</button>'+(!core.includes(key)?topbutton('remove:'+key,'close','Remove character'):'')+'</div>').join('')+
     (people.length<64?go('add','Add a character','secondary','plus'):'')+
     (cfg.atlas?desc('New people · '+encounterModes[cfg.encounters]):desc('These characters belong to the optional example.')),'sceneSetup',people.length?'Choose a scene':'Continue solo','heroBack');
 }
@@ -432,7 +461,23 @@ async function executeAction(key,session,forgetKey){
       case 'pickName':who().name=suggestedNames[+v];character();break;
       case 'myName':{const name=$('[data-field=ownName]').value.trim();if(!name)return err('Enter a name.');who().name=name;character();break;}
       case 'otherNames':namePicker();break;
+      case 'funds':{
+        if(pageId==='rules'){captureRules();editing='player';}else saveCharacter();
+        openFunds(pageId);break;
+      }
+      case 'fundsBack':leaveFunds();break;
+      case 'applyFunds':{
+        const next=readFunds(cfg,cashDraft);
+        if(currentCash()!=null)balanceEdit=next.units;
+        else who().wallet=next;
+        leaveFunds();break;
+      }
+      case 'wardrobe':saveCharacter();saveSetup();pageId='wardrobe';
+        closet(cfg,editing,{save:next=>{cfg=next;pc=cfg.player;character();saveSetup();pageId='wardrobe';},back:character});break;
+      case 'places':captureRules();saveSetup();pageId='places';
+        locationsPanel(cfg,{save:next=>{cfg=next;pc=cfg.player;rules();saveSetup();pageId='places';},back:rules});break;
       case 'design':saveCharacter();withGender(()=>askLook(false));break;
+      case 'lineage':saveCharacter();askLineage(false);break;
       case 'askSpecies':saveCharacter();withGender(()=>askSpecies(pc));break;
       case 'askHistory':saveCharacter();askHistory();break;
       case 'askCast':saveCharacter();withGender(()=>askCast());break;
@@ -597,11 +642,11 @@ document.addEventListener('change',e=>{
   if(pageId==='character'&&['species','hidden','relation'].includes(key)){
     const c=who();saveCharacter();
     if(key==='species'){
-      clearHeritage(c);delete c.background;delete c.knows;
+      clearHeritage(c);delete c.background;delete c.knows;delete c.awareness;delete c.roots;delete c.guardian;
       if(editing==='player'){c.trueLook='';c.abilities='';}
       if(c.species!=='Custom')c.customSpecies='';
       c.mana=c.maxMana=pools[c.species];
-      c.hidden=c.species!=='Human';c.form='Human';formArt=false;
+      c.hidden=c.species!=='Human';c.form='Human';formArt=false;delete c.features;
     }
     if(key==='species'&&c.species!=='Custom')return withGender(()=>editing==='player'?askSpecies(c,true):askCast(true));
     if(key==='relation'){delete c.historyAnswers;return askHistory();}
@@ -616,7 +661,7 @@ document.addEventListener('change',e=>{
   }
 });
 
-import {castQuestions,sceneNotes,worldQuestions,resolveLabel,resolveChoices,magicQuestions,personalityQuestions,arcQuestions,speciesQuestions,historyQuestions,sceneQuestions,canon} from './questions.js';
+import {lineageQuestions,hiddenOrigins,castQuestions,sceneNotes,worldQuestions,resolveLabel,resolveChoices,magicQuestions,personalityQuestions,arcQuestions,speciesQuestions,historyQuestions,sceneQuestions,canon} from './questions.js';
 let quiz;
 function ask(title,questions,answers,done,back,kind=''){
   quiz={title,questions,answers:structuredClone(answers||{}),done,back,n:0,kind};
@@ -637,30 +682,31 @@ function quizReview(){
     return head+choice('mk:qJump:'+i,resolveLabel(item,z.answers),z.answers[item.key]||'Not answered','',icon('edit',16));
   }).join('');
   panel(z.kind==='look'?'Appearance details':'Review answers',desc('Tap a question to change just that answer. Skipped answers stay optional.')+items,
-    go('qFill','Fill blanks','secondary','spark')+go('qFinish','Use answers'),'mk:qBack');
+    (z.kind.startsWith('lineage')?'':go('qFill','Fill blanks','secondary','spark'))+go('qFinish','Use answers'),'mk:qBack');
 }
 function showQuestion(){
   pageId='question';
   const {title,questions,answers,n,kind}=quiz,item=questions[n],answer=answers[item.key];
   const choices=resolveChoices(item,answers),other=!!answer&&!choices.includes(answer),long=choices.length>15,large=choices.length>8;
-  const world=kind==='world',flex=world||kind==='look';
+  const world=kind==='world',flex=world||kind==='look',eyes=kind==='look'&&item.key==='eyes';
   const render=names=>names.map(name=>{
+     if(eyes)return '<button type="button" class="row swatch '+(answer===name?'selected':'')+'" data-act="mk:qPick:'+choices.indexOf(name)+'" aria-pressed="'+(answer===name)+'"><i aria-hidden="true" style="background:'+eyeColors[name]+'"></i><b>'+esc(name)+'</b>'+(answer===name?icon('check',16):'')+'</button>';
      const detail=(item.key==='country'||item.key==='earth')?countryInfo(name)?.[2]:'';
      return choice('mk:qPick:'+choices.indexOf(name),name,'','',(detail?'<small class="countrycode">'+esc(detail)+'</small>':'')+icon(answer===name?'check':'chev',17),answer===name?'selected':'');
   }).join('');
-  const write=field('custom','Write my own',other?answer:'','placeholder="Your answer…" maxlength=220');
-  const search=long?'<input class="searchbox" aria-label="Search options" placeholder="Search '+choices.length+' options…" autocomplete="off">':'';
+  const write=field('custom',eyes?'Custom eye color':'Write my own',other?answer:'',eyes?'placeholder="Teal with a gold ring, or one of each…" maxlength=220':'placeholder="Your answer…" maxlength=220');
+  const search=long&&!eyes?'<input class="searchbox" aria-label="Search options" placeholder="Search '+choices.length+' options…" autocomplete="off">':'';
   const progress='<div class="qcaption"><small>'+(item.section?esc(item.section)+' · ':'Question ')+(n+1)+' of '+questions.length+'</small>'+
-    (large?go('qCustom','Write my own','light','edit'):'')+'</div>';
+    (large&&!eyes?go('qCustom','Write my own','light','edit'):'')+'</div>';
   const subtitle=world&&item.key==='country'?desc('Choose a fictional home for your character. No location access is needed.'):kind==='look'&&/^trait/.test(item.key)&&answers.vessel==='Human'?desc('These belong to the true form. Only traits you chose to show are visible in human form.'):'';
   panel(title,stage(n+1,questions.length)+progress+'<h3 class="question">'+esc(resolveLabel(item,answers))+'</h3>'+subtitle+
-    search+'<div id="customBlock" '+(large&&!other?'hidden':'')+'>'+write+'</div>'+
-    '<div class="choices" id="answerList">'+render(choices)+'</div>',
+    search+'<div id="customBlock" '+(large&&!other&&!eyes?'hidden':'')+'>'+write+'</div>'+
+    '<div class="choices'+(eyes?' irisGrid':'')+'" id="answerList">'+render(choices)+'</div>',
     go('qSkip','Skip','light')+(flex?go('qReview','Review','secondary'):'')+go('qNext',quiz.review?'Use':n+1===questions.length?'Finish':'Next'),'mk:qBack',false,
     '');
   if(flex)$('#answerList').insertAdjacentHTML('beforebegin','<div class="qtools">'+go('qFill','Generate rest','light','spark')+'</div>');
   if(!large)$('#answerList').after($('#customBlock'));
-  if(long)$('.searchbox').oninput=e=>{
+  if(long&&!eyes)$('.searchbox').oninput=e=>{
     const list=lookupNames(item.key,choices,e.target.value);
     $('#answerList').innerHTML=list.length?render(list):desc('No match. You can write in your own answer.');
     if(!list.length){$('#customBlock').hidden=false;$('[data-field=custom]').value=e.target.value;}
@@ -707,9 +753,33 @@ function askWorld(){
     if(cfg.magic&&!cfg.magicAnswers)askMagic();else rules();
   },()=>cfg.atlas?rules():settings(),'world');
 }
+function askLineage(design=false,initial=''){
+  const c=who(),answers={...c.roots};
+  if(initial)answers.beginnings=initial;
+  if(c.roots&&c.awareness){
+    const same={aware:'They know exactly what they are',suspects:'They have doubts',unaware:c.form==='Human'?'They believe they are human':'They believe their everyday form is real'};
+    if(lineageQuestions()[3].options.includes(answers.belief))answers.belief=same[c.awareness];
+  }
+  ask('Origins & upbringing',lineageQuestions(),answers,o=>{
+    c.roots=o;
+    const level=new Map([['They believe they are human','unaware'],['They believe their everyday form is real','unaware'],['They have doubts','suspects'],['They know exactly what they are','aware']]).get(o.belief);
+    if(o.belief){
+      if(level)c.awareness=level;
+      if(level!=='aware'){
+        c.hidden=true;
+        if(o.belief==='They believe they are human'||!c.form||c.form===speciesOf(c))c.form='Human';
+        if(c.look?.vessel==='My true form')c.look.vessel=c.form;
+      }
+    }
+    if(design)askLook(true);else character();
+  },character,design?'lineageDesign':'lineage');
+  if(initial){quiz.n=1;showQuestion();}
+  else if(c.roots)quizReview();
+}
 function askLook(auto=false){
   const c=who(),qs=appearanceQuestions(cfg,c);
   const answers={...(c.look||{})};
+  if(c.knows)answers.knows=c.knows;
   ask(speciesOf(c)+' appearance',qs,answers,o=>{
     applyLook(c,o);portraitDraft=null;character();
   },character,'look');
@@ -736,6 +806,7 @@ function askSpecies(c,design=false){
     if(o.knows)c.knows=o.knows;
     if(o.abilities)c.abilities=o.abilities;
     if(o.goal)c.goal=o.goal;
+    if(hiddenOrigins.includes(o.origin))return askLineage(design,o.origin);
     if(design)askLook(true);else character();
   },character,design?'speciesDesign':'species');
 }
@@ -758,7 +829,9 @@ function askCast(design=false){
     }
     const goal=Object.keys(aims).find(k=>aims[k]===o.priority);
     if(goal)c.goal=goal;
-    c.custom=true;if(design)askLook(true);else character();
+    c.custom=true;
+    if(hiddenOrigins.includes(o.origin))return askLineage(design,o.origin);
+    if(design)askLook(true);else character();
   },character,design?'speciesDesign':'species');
 }
 function askHistory(){
@@ -787,6 +860,20 @@ function askStory(){
 // A single unfinished creation draft. Deliberately serialize the authored
 // configuration, never a screenshot, DOM subtree, API key or model session.
 let drafting=false,draftTimer;
+let cashDraft,cashReturn,balanceEdit;
+const currentCash=()=>context==='playerEdit'||context.startsWith('change:')?balanceEdit??walletAmount(original,editing):null;
+function openFunds(from,draft){
+  cashReturn=from;pageId='funds';
+  const current=currentCash(),player=editing==='player';
+  cashDraft=draft||fundsDraft(cfg,who(),player,current);
+  fundsPanel(cfg,who(),player,current,cashDraft);
+}
+function leaveFunds(){
+  cashDraft=null;
+  if(cashReturn==='rules')return rules();
+  character();
+  $('[data-act="mk:funds"]')?.scrollIntoView({block:'nearest'});
+}
 function queueDraft(){
   if(!drafting)return;
   clearTimeout(draftTimer);draftTimer=setTimeout(saveSetup,420);
@@ -798,6 +885,7 @@ function saveSetup(){
   if(pageId==='character'&&$('[data-field=name]'))saveCharacter();
   if(pageId==='scene'||pageId==='romance')read(sc);
   const draft={version:1,context,editing,routeEditor,cfg:structuredClone(cfg),sc:structuredClone(sc),step:pageId,selector};
+  if(pageId==='funds'&&cashDraft)draft.funds={form:structuredClone(cashDraft),from:cashReturn};
   if(pageId==='question'||pageId==='quizReview'){
     const qs=quiz.questions,answers=structuredClone(quiz.answers);
     const typed=$('[data-field=custom]')?.value.trim();
@@ -813,8 +901,9 @@ function saveSetup(){
 function resumeSetup(d){
   cfg=d.cfg;pc=cfg.player;sc=d.sc;editing=d.editing;routeEditor=d.routeEditor;
   if(editing!=='player'&&!cfg.cast[editing])editing='player';
+  if(d.step==='funds'&&d.funds)return openFunds(d.funds.from,d.funds.form);
   if(d.quiz){
-    const start={land:askWorld,country:askWorld,earth:askWorld,vessel:()=>askLook(true),source:askMagic,origin:()=>editing==='player'?askSpecies(pc,d.quiz.kind==='speciesDesign'):askCast(d.quiz.kind==='speciesDesign'),trigger:askPersonality,past:askHistory,shared:askArc,setup:askStory}[d.quiz.key];
+    const start={land:askWorld,country:askWorld,earth:askWorld,vessel:()=>askLook(true),source:askMagic,beginnings:()=>askLineage(d.quiz.kind==='lineageDesign'),origin:()=>editing==='player'?askSpecies(pc,d.quiz.kind==='speciesDesign'):askCast(d.quiz.kind==='speciesDesign'),trigger:askPersonality,past:askHistory,shared:askArc,setup:askStory}[d.quiz.key];
     if(start){start();quiz.n=Math.min(d.quiz.n,quiz.questions.length-1);quiz.answers=d.quiz.answers;return d.quiz.review?quizReview():showQuestion();}
   }
   if(d.step==='browse')return browse(d.selector);

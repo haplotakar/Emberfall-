@@ -25,6 +25,20 @@ For an upgrade, install a newer APK signed with the same key. Choose **Update**.
 
 Serve the static `dist` directory over HTTPS or locally with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`. Open `http://127.0.0.1:8080/`. Add `#portrait` to open the independent portrait tool. The browser edition supports the built-in engine, remote providers and file import/export. Keep the tab open while requests run. The Android model downloads, foreground services and Keystore require the APK.
 
+## Starting money and wallets
+
+Choose **Your starting money** under **World rules** or **Starting money** in any new character editor. **From answers** uses game rules to estimate cash from the person’s work, home and history. Optional income, savings and expense answers can override those details. **Exact amount** accepts whole local units, including zero. Prices and earnings follow game rules. An hour of work pays three game units, or ¥1,200 in Japan.
+
+The player, each authored companion and each new encounter have separate balances. A continued scene carries the current balances. A fresh timeline restores the original amounts set in this version. **Edit character → Current money** adjusts a balance for the current timeline. Opening an older save preserves its existing balances. When dialogue is connected, only the speaking character’s current balance is included in their card. Exported design cards exclude wallet state.
+
+## Exploration, discovery and outfits
+
+* **Places & scenery** manages up to 64 extra sites per generated map. Suggestions use the selected world. Tap a place mentioned in chat to save it. A mention alone never moves the player. Artwork stays optional.
+* Ask a nearby person to go somewhere or tap **Travel together**. The game handles Yes or No, travel time, the selected method and any costs. While traveling you can talk, progress or arrive immediately. Shared travel currently supports one companion. Named places and invitations use English phrase matching. The menus cover phrases the engine misses.
+* **Origins & upbringing** separates a hidden character’s self-knowledge from what others know. The timeline records clues, discovery and disclosure. Dragon flight requires a traveler who knows they are a dragon. The player must know the identity of a companion who offers a flight.
+* **Wardrobe** stores outfits for each person. Companions choose according to their day, with up to five changes per game day. Players can opt in too. The market sells clothes for in-game money. Choose the payer before confirming. Chat preserves outfit identifiers. New pictures require a separate manual action.
+* Outfit and location illustrations use the same Android studio as portraits. The local renderer supports 512 × 512, 512 × 768 and 768 × 448. Krea uses 1K with square, 2:3 or 16:9 framing. A location prompt includes the public setting and place description. A character prompt can include a portrait reference only when explicitly enabled.
+
 ## Social simulation and memory
 
 In generated worlds, people make plans, meet and repay small loans in local currency. A rotating partner schedule gives even quiet residents a chance to talk. Appointments yield to private visits. An absent resident never learns the location of a private visit from a missed meeting. Background events run entirely in the rules engine. The original scripted interactions remain available in older campaign saves.
@@ -40,7 +54,7 @@ Worlds, scenes, setup drafts and checkpoints are stored locally in IndexedDB. Br
 * OpenRouter dialogue uses a speaker’s card, relevant memories, visible context and game outcomes. Private thought segments are excluded from the dialogue payload. Treat other written material as potentially visible to a provider when using cloud features. No model can guarantee perfect characterization.
 * Use the live catalog to check the exact model you want. The Cydonia 24B v4.1 preset is an explicit choice. The availability of a different v4.3 fine-tune depends on the provider listing.
 * **Settings → Art style** sets the default for new images. Soft cel shōjo is initially selected. Custom lets you save an art direction separately from the character. **Settings → Try a portrait** previews the exact Krea prompt from a disposable example or a copy of a current character. It checks prices before requesting one picture. Character editors also support OpenRouter Images, Gemini, OpenAI Images and copying a prompt for ChatGPT. API usage is billed by the selected provider. A ChatGPT subscription does not supply an API key. Reference images are optional and reset when switching models. Content rules depend on the provider. Romance and consensual adult text settings do not guarantee a provider will accept a request.
-* **Import or save a character card** in the character editor reads and writes Emberfall character JSON files. A file includes the design, optional true form and embedded artwork. Relationships, life events, scene history, pins and credentials are excluded.
+* **Import or save a character card** in the character editor reads and writes Emberfall character JSON files. A file includes the design, authored upbringing, initial awareness, optional true form and portrait artwork. Outfits and timeline discoveries stay in world saves. Relationships, life events, scene history, pins and credentials are excluded.
 * Android stores remembered API keys using AES-GCM and Android Keystore. A saved secret is resolved by native code. Browsers offer opt-in encryption with a non-exportable Web Crypto key in IndexedDB. Only remember keys in a trusted browser. Code running on the same origin can use browser credentials. Use a dedicated, spending-limited key, remove it with **Forget key**, and revoke it through the provider when appropriate. Credentials are excluded from story exports. Never put credentials or signing files in Git.
 
 ## Build an Android APK
@@ -64,18 +78,22 @@ Use Node.js 24. No paid API call is required. The browser suites use Playwright 
 node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
 export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
-for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory dice release; do
+for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe funds release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
 
 To exercise browser storage compatibility, pass the extracted asset directories from builds 2, 3 and 4 to `node test/upgrade.cjs` in that order. This uses one browser origin for all releases.
 
+With extracted older builds, `node test/upgrade.cjs DIR_02 DIR_03 DIR_031 DIR_035` also verifies saved scenes, wardrobe entries, wallet continuity and a synthetic credential at the Android origin.
+
 `node guide.mjs` refreshes the guide. The geographic lookup table is already bundled. To regenerate it, see [test/build-places.py](test/build-places.py).
 
 ## Source map and licensing
 
 * `dist/app.js`, `home.js`, `maker.js` and `screen.js` implement navigation, creation and play.
+* `dist/finance.js` and `funds-ui.js` calculate and preview starting balances, validate exact local amounts and handle transfers.
+* `dist/journey.js`, `discovery.js`, `environment.js`, `identity.js`, `heritage.js`, `wardrobe.js` and `clothing.js` handle travel, locations, hidden identities and attire.
 * `dist/engine.js`, `world.js`, `life.js`, `adventure.js`, `romance.js` and `magic.js` resolve turns, character schedules and outcomes.
 * `dist/dialogue.js`, `memory.js`, `recall.js`, `provider.js`, `portrait-card.js`, `art-direction.js`, `card-file.js`, `router.js`, `credentials.js` and `studio.js` implement prompts, provider calls, credentials and portrait jobs.
 * `android/` contains the native host, foreground services and C++ bridges.

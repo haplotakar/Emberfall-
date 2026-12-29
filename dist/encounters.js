@@ -1,8 +1,10 @@
 // Attach people only at an actual encounter. No hidden starter population or AI call.
 import {makePerson,cast,ids,spots,add,present,observe,memory,note,activity} from './world.js';
 import {extraPerson,core,presets,relations,activate} from './settings.js';
+import {shieldBackground} from './identity.js';
 import {knowsNature,pools,origins} from './magic.js';
 import {planDay,citizen} from './life.js';
+import {startingMoney,withOpening} from './finance.js';
 import {modernWorld,formatMoney} from './regions.js';
 import {nameIdeas,setGender,diceFor} from './names.js';
 import {completeLook,applyLook} from './appearance.js';
@@ -84,11 +86,12 @@ function createEncounter(s,request,rng){
 export function introduce(s,c,{duration=60,announce=true,source='encounter'}={}){
  if(Object.keys(s.config.cast).length>=64)return null;
  const id=nextId(s.config);
+ c=withOpening(s.config,c,false,Object.keys(s.config.cast).length);
  // Copy on write. A staged roll or a rewind must not leak a new person into the old timeline.
  s.config={...s.config,cast:{...s.config.cast,[id]:c}};
  activate(s.config);
  const r=relations[c.relation];
- const p=s.people[id]={...makePerson(),trust:r[1],affection:r[2],relation:c.relation,mana:c.mana,knowsForm:knowsNature(s.config.player,c.relation),life:citizen(id,ids),met:true,dating:c.relation==='partner',noRomance:s.config.romance==='off'||c.relation==='family'};
+ const p=s.people[id]={...makePerson(),trust:r[1],affection:r[2],relation:c.relation,mana:c.mana,knowsForm:knowsNature(s.config.player,c.relation,c),life:citizen(id,ids,startingMoney(s.config,c,false)),met:true,dating:c.relation==='partner',noRomance:s.config.romance==='off'||c.relation==='family'};
  if(p.noRomance)p.affection=0;
  if(c.relation!=='stranger')p.knownName=s.name;
  for(const other of ids)if(other!==id)s.people[other].life.contacts[id]=38;
@@ -96,8 +99,9 @@ export function introduce(s,c,{duration=60,announce=true,source='encounter'}={})
  if(!p.noRomance&&sc.newRomance!==false&&sc.focus.length<(sc.dynamic==='single'?1:sc.dynamic==='triangle'?2:64))sc.focus.push(id);
  planDay(s,cast,id);
  p.visit={place:s.place,since:s.time,until:s.time+duration,task:c.resides?'At home':source==='authored'?'Joining you':'Taking a moment to talk',reason:'Meeting at '+spots[s.place].name+'.'};
- if(c.history)memory(s,id,c.history,'important');
- const greeting=c.sample||(c.relation!=='stranger'?c.resides?'There you are. I was about to put the kettle on. Want some?':'Hey, '+s.name+'. You have a minute?':{
+ const safe=shieldBackground(s,id,c);
+ if(c.history)memory(s,id,safe.history,'important');
+ const greeting=safe.sample||(c.relation!=='stranger'?c.resides?'There you are. I was about to put the kettle on. Want some?':'Hey, '+s.name+'. You have a minute?':{
   tavern:'Hi, I’m '+c.name+'. The window seat just opened up. What can I get you?',market:'I’m '+c.name+'. Looking for anything in particular?',work:'I’m '+c.name+'. Is this your first time here too?',park:'I’m '+c.name+'. Mind if I share this bench?',docks:'I’m '+c.name+'. Are you heading out or just getting in?',veil:'You can see this place too? I’m '+c.name+'.'
  }[s.place]||'Hello. I’m '+c.name+'.');
  const line=c.name+' · '+c.role+' · '+spots[s.place].name;

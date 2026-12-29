@@ -1,9 +1,11 @@
 import {cast,ids,spots,begin,present,memory,observe} from './world.js';
 
+import {shieldBackground} from './identity.js';
 import {initialLaws,knowsNature} from './magic.js';
 import {planDay} from './life.js';
 import {placeAliases,placeKeys,placeScene,placeArt} from './geography.js';
 import {formatMoney} from './regions.js';
+import {fundWorld,startingMoney} from './finance.js';
 import {setGender} from './names.js';
 const originals=structuredClone(cast),baseSpots=structuredClone(spots);
 export const core=Object.keys(originals);
@@ -62,7 +64,8 @@ export const skills={insight:'Reading people',agility:'Quick hands',strength:'Fi
 const baseFaces=Object.values(presets).flatMap(p=>core.map(id=>p.faces+id));
 export const portraitKeys=['ribbon',...baseFaces.map(k=>'a'+k),...baseFaces];
 export const avatarFile=key=>'./art/'+key+'.webp';
-export const sceneFile=(cfg,place)=>avatarFile(placeArt(cfg,place));
+export const defaultSceneFile=(cfg,place)=>avatarFile(placeArt(cfg,place));
+export const sceneFile=(cfg,place)=>cfg.placeImages?.[place]||defaultSceneFile(cfg,place);
 export const currency=cfg=>['modern','arcane'].includes(cfg.preset)?'credits':'gold';
 export const pronouns=['She / her','He / him'];
 export function defaultConfig(preset='fantasy'){
@@ -127,6 +130,7 @@ export function activate(cfg){
 const escaped=s=>s.replace(/[.*+?^$()|[\]\\]/g,'\\$&');
 export function canonical(raw){
   const pairs=[...Object.entries(cast).map(([id,c])=>[c.name,id]),...Object.entries(spots).map(([id,c])=>[c.name,id])];
+  pairs.sort((a,b)=>b[0].length-a[0].length);
   const lower=raw.toLowerCase();
   let value=lower;
   for(const [label,key] of pairs)if(label.toLowerCase()!==key)value=value.replace(new RegExp('(?<![\\p{L}0-9])'+escaped(label)+'(?![\\p{L}0-9])','giu'),key);
@@ -161,17 +165,18 @@ export function themeText(str,who='',cfg=current){
   return replaceWords(txt,[...core.filter(k=>cfg.cast[k]).map(k=>[originals[k].name,cfg.cast[k].name]),...Object.keys(baseSpots).map((k,i)=>[baseSpots[k].name,cfg.locations?.[k]||presets[cfg.preset].names[i]])]);
 }
 export function newStory(cfg=defaultConfig()){
-  activate(cfg);const standard=core.every(k=>cfg.cast[k]);const s=begin(standard);s.config=cfg;s.name=cfg.player.name;s.mana=cfg.player.mana;s.transformed=false;
+  cfg=fundWorld(cfg);
+  activate(cfg);const standard=core.every(k=>cfg.cast[k]);const s=begin(standard);s.config=cfg;s.coins=startingMoney(cfg,cfg.player,true);s.name=cfg.player.name;s.mana=cfg.player.mana;s.transformed=false;
   for(const id of ids){
     const c=cfg.cast[id],r=relations[c.relation],p=s.people[id];
-    p.knowsForm=knowsNature(cfg.player,c.relation);p.mana=c.mana;p.trust=r[1];p.dating=c.relation==='partner';p.affection=r[2];p.relation=c.relation;
+    p.knowsForm=knowsNature(cfg.player,c.relation,c);p.mana=c.mana;p.trust=r[1];p.dating=c.relation==='partner';p.affection=r[2];p.relation=c.relation;
     p.noRomance=cfg.romance==='off'||c.relation==='family';
     if(p.noRomance)p.affection=0;
     if(c.relation!=='stranger'){p.met=true;p.knownName=s.name;}
-    if(c.history)memory(s,id,c.history);
+    if(c.history)memory(s,id,shieldBackground(s,id,{history:c.history}).history);
   }
   if(!standard){planDay(s,cast);return s;}
-  const host=cast.elara,place=spots.tavern.name;
+  const host=shieldBackground(s,'elara',cast.elara),place=spots.tavern.name;
   const opening={
     fantasy:'Rain taps against the tavern windows. As you pull up a stool, Elara slips a sealed letter beneath the bar. Across the room, Marcus looks up from his drink.',
     modern:'A bus splashes past the windows of Afterhours Café. Elara slides a letter under the till as Marcus looks up from a half-finished coffee.',

@@ -1,0 +1,55 @@
+// Entire phone flow with no external services. Enter real displayed yen,
+// resume the editor and keep live changes distinct from initial conditions.
+const {webview,shot,errors,selectLatest}=require('./mobile.cjs');
+const assert=require('node:assert/strict');
+(async()=>{
+ const {page:p,browser}=await webview(null,false);
+ p.setDefaultTimeout(80000);
+ const hit=key=>p.locator('[data-act="'+key+'"]:visible').last().click();
+ const input=key=>p.locator('[data-field="'+key+'"]');
+ const choose=label=>p.getByText(label,{exact:true}).and(p.locator('#answerList b')).first().click();
+ const state=()=>p.evaluate(async()=>{const db=await import('./store.js');return await db.loadStory(await db.getPref('active'));});
+ const snap=async n=>{
+   await shot(p,n);assert.deepEqual(errors,[]);
+   assert.equal(await p.evaluate(()=>[document.documentElement,...document.querySelectorAll('.pbody,.fundPanel,.fundTotal')].every(el=>el.scrollWidth<=el.clientWidth+1)),true);
+ };
+ const exact=async n=>{await p.locator('[data-funds=exact]').click();await input('cashAmount').fill(n);};
+ const preview=()=>p.locator('#cashPreview').innerText();
+ await hit('create');await hit('mk:preset:modern');
+ for(const v of ['Japan','Tokyo','Shinjuku','A university district','Studio apartment','I live alone','University studies as an adult','Nobody yet','The arts scene','By train','Spring','An approaching festival','No'])await choose(v);
+ assert.match(await p.locator('[data-act="mk:funds"]').innerText(),/¥2,800/);
+ await hit('mk:funds');assert.equal(await preview(),'¥2,800');
+ await input('fund_income').selectOption('Steady work');assert.equal(await preview(),'¥7,200');
+ await input('fund_reserve').selectOption('A small cushion');assert.equal(await preview(),'¥9,600');
+ await input('fund_expenses').selectOption('Paying off debt');assert.equal(await preview(),'¥6,400');await snap('StartingMoney');
+ await p.locator('#cashReroll').click();assert.notEqual(await preview(),'¥6,400');
+ await hit('mk:applyFunds');await hit('mk:hero');await hit('mk:gender:Female');await input('name').fill('Aki');
+ await hit('mk:funds');await input('fund_income').selectOption('custom');assert.ok(await p.locator('[data-act="mk:applyFunds"]').isDisabled());
+ await input('fund_incomeText').fill('Shop owner');assert.equal(await preview(),'¥14,800');
+ await exact('-4');assert.ok(await p.locator('[data-act="mk:applyFunds"]').isDisabled());
+ await input('cashAmount').fill('7,351');assert.equal(await preview(),'¥7,351');
+ await snap('ExactMoney');await p.setViewportSize({width:320,height:716});await snap('MoneyNarrow');await p.setViewportSize({width:412,height:900});
+ await hit('close');await p.waitForFunction(async()=>(await (await import('./store.js')).getPref('setupDraft'))?.funds?.form?.value==='7,351');
+ await p.reload();await hit('resumeSetup');assert.equal(await preview(),'¥7,351');await hit('mk:applyFunds');
+ assert.equal(await input('name').inputValue(),'Aki');await hit('mk:cast');await hit('mk:add');await hit('mk:gender:Male');
+ await input('name').fill('Kai');await input('role').fill('Merchant');
+ assert.match(await p.locator('[data-act="mk:funds"]').innerText(),/¥14,400/);
+ await hit('mk:funds');await exact('0');assert.equal(await preview(),'¥0');await hit('mk:applyFunds');
+ await hit('mk:doneChar');await snap('CastWallets');await hit('mk:sceneSetup');await hit('mk:playDefault');
+ await p.waitForFunction(async()=>!!await (await import('./store.js')).getPref('active'));
+ let s=await state();assert.equal(s.coins,7351/400);assert.equal(s.people.guest0.life.money,0);
+ await hit('player');assert.match(await p.locator('[data-act="pack"]:visible').last().innerText(),/7,351/);
+ await hit('who:guest0');assert.match(await p.locator('[data-act="mind:guest0"]').innerText(),/¥0/);
+ await hit('change:guest0');await hit('mk:funds');await input('cashAmount').fill('315');await snap('EditMoney');
+ await hit('mk:applyFunds');await hit('mk:doneChar');
+ await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).people.guest0.life.money>0;});
+ await p.reload();await selectLatest(p);s=await state();assert.equal(s.coins,7351/400);assert.equal(s.people.guest0.life.money,315/400);assert.equal(s.config.cast.guest0.wallet.opening,0);
+ await hit('nearby');await hit('author');await hit('mk:gender:Female');await input('name').fill('Rin');await input('role').fill('Artist');
+ await hit('mk:funds');await exact('111');await hit('mk:applyFunds');await hit('mk:doneChar');await p.locator('#story .message').first().waitFor();
+ s=await state();assert.equal(s.people.guest1.life.money,111/400);assert.equal(s.people.guest0.life.money,315/400);
+ await hit('player');await hit('playerEdit');await hit('mk:funds');await input('cashAmount').fill('0');await hit('mk:applyFunds');await hit('mk:savePlayer');
+ await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).coins===0;});
+ s=await state();assert.equal(s.config.player.wallet.opening,7351/400);assert.equal(s.people.guest1.life.money,111/400);
+ assert.deepEqual(errors,[]);await browser.close();
+ console.log('World estimate, savings questions, live role, exact yen, 320px, draft, zero balance, NPC edits and mid-scene wallets passed.');
+})().catch(e=>{console.error(e,errors);process.exit(1)});

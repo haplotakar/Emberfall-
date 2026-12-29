@@ -1,3 +1,4 @@
+import {notePlace} from './journey.js';
 import {openers,toneLine} from './scenes.js';
 import {localOpening} from './geography.js';
 import {cardPortrait,kreaPayload,directionText,defaultStyle} from './portrait-card.js';
@@ -147,6 +148,7 @@ export function replaceLine(s,r,text){
   if(!row||row.who!==r.id)return;
   const before=cast[r.id].name+': '+row.text.slice(0,620);
   row.text=text;row.literal=true;
+  notePlace(s,row,!r.enRoute);
   for(const id of r.witnesses){
     const p=s.people[id];
     const rec=p.memories.slice().reverse().find(item=>item.text===before&&item.time===row.time);
@@ -166,6 +168,8 @@ export async function storyDraft(session,cfg,sc){
 }
 export function imagePayload(o){
   const body=/^krea\/krea-2-medium(?:-turbo)?$/.test(o.model)?kreaPayload(o.model,o.prompt,o.framing):{model:o.model,prompt:o.prompt,aspect_ratio:o.framing==='full'?'2:3':'1:1',response_format:'b64_json'};
+  // Scenery is wide on every image endpoint, independent of portrait defaults.
+  if(o.framing==='landscape')body.aspect_ratio='16:9';
   if(o.reference){
     if(!o.reference.startsWith('data:image/jpeg;base64,')||o.reference.length>1600000)throw Error('Check the portrait reference.');
     body.input_references=[{type:'image_url',image_url:{url:o.reference}}];
@@ -244,13 +248,13 @@ export const portraitPrompt=(cfg,c,full=false,local=false,trueForm=false,style=d
  pictureLook(c,trueForm),c.role
 ].filter(Boolean).join(', '):illustratedCard(cfg,c,full,trueForm,style);
 export async function apiPortrait(o){
-  const prompt='Original portrait, one clothed adult only. No nudity, no sexual imagery. '+o.prompt;
+  const prompt=o.framing==='landscape'?o.prompt:'Original portrait, one clothed adult only. No nudity, no sexual imagery. '+o.prompt;
   if(o.provider==='openrouter')return generateImage(o);
   const gemini=o.provider==='gemini';
   const url=gemini?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(o.model)+':generateContent':'https://api.openai.com/v1/images/generations';
   const response=await fetch(url,{method:'POST',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(150000),
     headers:{'Content-Type':'application/json',...(gemini?{'x-goog-api-key':o.key}:{'Authorization':'Bearer '+o.key})},
-    body:JSON.stringify(gemini?{contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE'],imageConfig:{aspectRatio:o.framing==='full'?'2:3':'1:1'}}}:{model:o.model,prompt,n:1,size:o.framing==='full'?'1024x1536':'1024x1024',quality:'medium'})
+    body:JSON.stringify(gemini?{contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE'],imageConfig:{aspectRatio:o.framing==='landscape'?'16:9':o.framing==='full'?'2:3':'1:1'}}}:{model:o.model,prompt,n:1,size:o.framing==='landscape'?'1536x1024':o.framing==='full'?'1024x1536':'1024x1024',quality:'medium'})
   });
   if(!response.ok)throw providerError(response.status);
   const data=await response.json();

@@ -1,9 +1,17 @@
 import {$,esc,btn,ib,choice,icon,panel,close,toast,area,sel,field,toggle,readFields,pickFile,arr} from './ui.js';
 import {cast,ids,items,spots,add,advance,awayMinutes,activity,clock,day,journey,bond,present,observe,note,arrival} from './world.js';
+import {selfAware,belief,visibleToPlayer,apparentNature,resetBelief} from './identity.js';
+import {investigate} from './heritage.js';
 import {formatMoney} from './regions.js';
+import {setBalance} from './finance.js';
 import {memoryPanel} from './memory-panel.js';
 import {travelMode,encounterModes,placeTitles} from './geography.js';
 import {canMeet,sharesHome} from './encounters.js';
+import {closet,closetAction} from './closet-ui.js';
+import {garment,dressed,atShop,inCostume} from './wardrobe.js';
+import {locationsPanel,sitesAction} from './environment.js';
+import {drawingAction} from './illustrate.js';
+import {roadAction} from './travel-ui.js';
 import {bindKeyboard} from './keyboard.js';
 import {preservePins} from './memory.js';
 import {preferredArt,artChoices,stylePanel} from './art-direction.js';
@@ -129,12 +137,21 @@ async function generate(resuming=false){
 }
 async function send(turn){
   if(busy){controller?.abort();return;}
-  if(!turn.text.trim()||s.pendingCheck)return;
+  if(!turn.text.trim()||s.pendingCheck||s.invite)return;
   const result=stageTurn(s,turn);
   $('#input').value='';$('#input').style.height='';
   close();
   if(result.waiting){s=result.s;draw();await commit();return;}
   return finishTurn(result);
+}
+async function storyChoice(fn){
+  if(!s||s.pendingCheck||busy||navigating)return;
+  const next={...structuredClone({...s,config:null}),config:s.config};
+  try{
+    if(fn(next)===false){activate(s.config);return toast('This choice is no longer available.');}
+  }catch(e){activate(s.config);return toast(e.message);}
+  next.turn++;observe(next);
+  return finishTurn({s:next,requests:[]});
 }
 async function finishTurn(result,manual=false){
   close();
@@ -144,7 +161,7 @@ async function finishTurn(result,manual=false){
   if(roll&&s.config.animateDice!==false)showRoll(roll,!manual);
   if(result.requests.length){
     const r=result.requests[0];
-    s.lastReply={id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,prompt:r.prompt,base:r.row.text,fixed:r.fixed,quiet:r.quiet};
+    s.lastReply={id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,prompt:r.prompt,base:r.row.text,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet};
     if(sessionAI&&!r.fixed)return generate();
     s.lastReply.started=true;
   }
@@ -152,7 +169,7 @@ async function finishTurn(result,manual=false){
 }
 function nearby(){
   const people=present(s);
-  panel('Nearby',people.map(id=>choice('who:'+id,cast[id].name,cast[id].role+' · '+activity(id,s.time,s)[2],'',portrait(cast[id]))).join('')||
+  panel('Nearby',people.map(id=>choice('who:'+id,cast[id].name,cast[id].role+' · '+activity(id,s.time,s)[2],'',portrait(dressed(s,id)))).join('')||
     '<p>It’s quiet here. Try visiting a public place or waiting for someone.</p>'+
     (s.config.atlas&&s.place==='home'&&!sharesHome(s.config)?minor('You live alone. Nobody will appear here unless invited.'):'')+
     '' ,
@@ -210,39 +227,59 @@ async function browseRouter(){
    search.addEventListener('input',update);update();
  }catch(e){if(root.isConnected)root.innerHTML=minor('Couldn’t check the live catalog. Check your connection or use a known model ID.');}
 }
+function natureChoice(id){
+  const c=id==='player'?s.config.player:cast[id],mine=id==='player';
+  if(!c?.hidden||s.trip||s.invite)return '';
+  if(!selfAware(s,id)){
+    const hint=belief(s,id)==='suspects';
+    return choice('nature:'+id,hint?'Follow the clue':mine?'Investigate unusual signs':'Look for clues together',
+      hint?'Discover the truth about '+(mine?'your past.':c.name+'’s past.'):'Examine the first sign in private.','search',arrow);
+  }
+  if(!mine&&!visibleToPlayer(s,id))return choice('nature:'+id,'Ask in private','Whether '+c.name+' opens up depends on trust.','lock',arrow);
+  return '';
+}
 function who(id){
-  const c=cast[id],p=s.people[id],here=present(s).includes(id);
-  panel(c.name,'<div class="preview">'+portrait(c,'large')+'<span><h3>'+esc(c.role)+'</h3>'+minor(c.age+' · '+(sexOf(c)||'Adult'))+minor(here?activity(id,s.time,s)[2]:p.lastPlace?'Last seen at '+spots[p.lastPlace].name:'Not here')+'</span></div>'+
+  const c=inCostume(dressed(s,id),garment(s,id)),p=s.people[id],here=present(s).includes(id);
+  panel(c.name,'<div class="preview">'+portrait(dressed(s,id),'large')+'<span><h3>'+esc(c.role)+'</h3>'+minor(c.age+' · '+(sexOf(c)||'Adult'))+minor(here?activity(id,s.time,s)[2]:p.lastPlace?'Last seen at '+spots[p.lastPlace].name:'Not here')+'</span></div>'+
+    choice('wardrobe:'+id,'Wardrobe',garment(s,id).name,'bag',arrow)+
     (illustration(c)?choice('art:'+id,'Full illustration','View character artwork.','eye',arrow):'')+
     (s.config.magic?hintLine('Mana   '+p.mana.toLocaleString()+' / '+c.maxMana.toLocaleString()+' MP'):'')+
     '<b>How you know each other</b><p>'+esc(relations[p.relation][0])+' · '+esc(bond(p))+'</p>'+
     (c.history?minor(c.history):'')+(c.appearance?minor(c.appearance):'')+
+    (c.hidden&&visibleToPlayer(s,id)?minor('Known to you · '+apparentNature(s,id)):'')+
+    (here?natureChoice(id):'')+
+    (here&&!s.trip&&!s.invite?choice('road:together:'+id,'Travel together','Pick a destination and how to get there.','map',arrow):'')+
     (here?choice('whisper:'+id,'Whisper privately','Only '+c.name+' hears your words.','lock',arrow)+
-      (mayCast(s.config,c)&&c.maxMana?choice('healer:'+id,'Ask for healing','Costs '+c.name+' 15 MP.','drop',arrow):'')+
-      (s.config.player.hidden&&!p.knowsForm?choice('confide:'+id,'Reveal your secret','Tell only '+c.name+' your true identity.','eye',arrow):''):'')+
-    choice('change:'+id,'Edit character','Portrait, personality and voice.','edit',arrow)+choice('mind:'+id,'Character memory','Director view · May reveal secrets.','journal',arrow),
+      (!s.trip&&selfAware(s,id)&&mayCast(s.config,c)&&c.maxMana?choice('healer:'+id,'Ask for healing','Costs '+c.name+' 15 MP.','drop',arrow):'')+
+      (!s.trip&&selfAware(s)&&s.config.player.hidden&&!p.knowsForm?choice('confide:'+id,'Reveal your secret','Tell only '+c.name+' your true identity.','eye',arrow):''):'')+
+    choice('change:'+id,'Edit character','Portrait, personality and voice.','edit',arrow)+choice('mind:'+id,'Character memory','Director view · Savings '+formatMoney(s.config,p.life.money),'journal',arrow),
     here?foot('to:'+id,'Talk to '+c.name,'chat'):'','nearby');
 }
 function mind(id){memoryPanel(s,id,commit);}
 function player(){
-  const c=s.config.player;
-  panel('Your character','<div class="preview">'+portrait(c,'large')+'<div><h3>'+esc(c.name)+'</h3>'+minor(speciesOf(c)+' · '+c.age+' · '+(sexOf(c)||'Adult'))+minor(skills[c.skill]+' +3')+'</div></div>'+stats(s)+
+  const c=inCostume(dressed(s,'player'),garment(s,'player'));
+  panel('Your character','<div class="preview">'+portrait(dressed(s,'player'),'large')+'<div><h3>'+esc(c.name)+'</h3>'+minor(apparentNature(s)+' · '+c.age+' · '+(sexOf(c)||'Adult'))+minor(skills[c.skill]+' +3')+'</div></div>'+stats(s)+
+    choice('pack','Wallet',formatMoney(s.config,s.coins)+' · View inventory','coins',arrow)+
+    choice('wardrobe:player','Wardrobe',garment(s,'player').name,'bag',arrow)+
     (illustration(c)?choice('art:player','Full illustration','View your character artwork.','eye',arrow):'')+
-    (c.hidden?hintLine(s.transformed?'In true form':'Passing as '+c.form):'')+
-    (c.appearance?'<p>'+esc(s.transformed&&c.trueLook?c.trueLook:c.appearance)+'</p>':'')+minor(c.bio)+
+    (c.hidden&&selfAware(s)?hintLine(s.transformed?'In true form':'Passing as '+c.form):'')+
+    (c.roots?.memory?minor('Earliest memory · '+c.roots.memory):'')+
+    (c.roots?.token&&c.roots.token!=='No keepsake'?minor(c.roots.token):'')+natureChoice('player')+
+    (c.appearance?'<p>'+esc(s.transformed&&c.trueLook?c.trueLook:c.appearance)+'</p>':'')+(selfAware(s)?minor(c.bio):'')+
     (c.goal?'<b>Your goal</b><p>'+esc(c.goal)+'</p>':'')+
     (s.config.magic?choice('magic','Abilities & mana',s.config.laws.regen+'% recovery per game hour.','drop',arrow):'')+
-    '<h3>Relationships</h3>'+ids.map(id=>choice('who:'+id,cast[id].name,relations[s.people[id].relation][0]+' · '+bond(s.people[id]),'',portrait(cast[id]))).join(''),
+    '<h3>Relationships</h3>'+ids.map(id=>choice('who:'+id,cast[id].name,relations[s.people[id].relation][0]+' · '+bond(s.people[id]),'',portrait(dressed(s,id)))).join(''),
     foot('playerEdit','Edit character','edit'));
 }
 function magic(){
   const c=s.config.player,l=s.config.laws;
+  if(!selfAware(s)&&(l.source==='innate'||s.config.magicAnswers?.users==='Only nonhumans'))return panel('Abilities',stats(s)+natureChoice('player')+minor('Your gifts are still a mystery.'),'','actions');
   if(!mayCast(s.config,c))return panel('Abilities',stats(s)+hintLine('You cannot cast under this world’s magic rules.')+minor(l.rules),'','actions');
   const option=(k,label,t)=>choice('spell:'+k,label,l.cost==='mana'?(s.transformed&&k==='form'?'Free':spellCost(t,speciesOf(c))+' MP'):l.cost==='free'?'No cost':l.cost==='coin'?'1 coin':'1 health','spark',arrow);
   panel('Abilities',stats(s)+minor('Restore '+Math.ceil(c.maxMana*l.regen/100)+' MP per game hour. Resting doubles recovery.')+
-    (c.abilities?hintLine(c.abilities):'')+
-    (speciesOf(c)!=='Human'||c.trueLook?option('form',s.transformed?'Resume disguise':'Reveal true form','transform'):'')+
-    (speciesOf(c)==='Dragon'?option('fire','Breathe fire','breathe fire'):'')+
+    (selfAware(s)&&c.abilities?hintLine(c.abilities):'')+
+    (selfAware(s)&&(speciesOf(c)!=='Human'||c.trueLook)?option('form',s.transformed?'Resume disguise':'Reveal true form','transform'):'')+
+    (selfAware(s)&&speciesOf(c)==='Dragon'?option('fire','Breathe fire','breathe fire'):'')+
     option('light','Cast light','cast light')+option('heal','Cast healing','heal')+option('fireball','Cast fireball','fireball')+
     (l.rules?minor(l.rules):'')+minor('Other spells can be described in chat. Custom lore guides the story, while game rules handle these actions.'),'','actions');
 }
@@ -258,9 +295,22 @@ function inventory(){
     (s.place==='market'?'<h3>Market stall</h3>'+['bread','flower','tonic'].map((k,i)=>choice('buy:'+k,'Buy '+items[k].name,formatMoney(s.config,[1,2,3][i]),items[k].icon)).join(''):minor('Visit the market to buy provisions or a gift.'))+
     choice('work','Work an hour','Earn '+formatMoney(s.config,3)+'.','coins'),foot('travel','Travel','map'));
 }
+function openWardrobe(id,shop=false,offer=null,outfit=null){
+  if(id!=='player'&&!s.people[id])return;
+  closet(s.config,id,{s,shop,offer,outfit,change:storyChoice,back:()=>id==='player'?player():who(id),save:async cfg=>{
+    s.config=cfg;activate(cfg);delete s.lastReply;undo=null;await commit();draw(false);
+  }});
+}
+function openPlaces(key=''){
+  locationsPanel(s.config,{s,back:travelPanel,save:async cfg=>{
+    s.config=cfg;activate(cfg);delete s.lastReply;undo=null;await commit();draw(false);
+  }},key);
+}
 function travelPanel(){
   const c=s.config,t=c.atlas;
   panel('Travel',(t?'<h3>'+esc(t.region)+'</h3>'+minor(t.season+' · '+travelMode(c)+' · Day '+day(s.time)+' · '+clock(s.time)):'')+
+    choice('places','Places & scenery','Add a destination or create location artwork.','pin',arrow)+
+    (present(s).length?choice('travelWith','Travel together','Ask someone nearby to join you.','group',arrow):'')+
     '<div class="cards mapcards">'+Object.entries(spots).map(([k,spot])=>{
       const cost=journey(s.place,k,c),label=s.place===k?'You are here':cost+' min · '+clock(s.time+cost);
       return '<button data-act="go:'+k+'" class="card '+(s.place===k?'selected':'')+'">'+pic(c,k)+'<strong>'+esc(spot.name)+'</strong>'+minor(label)+'</button>';
@@ -280,6 +330,7 @@ function worldDetails(t,c){
 }
 function actions(){
   const handy=[...(s.lastReply?[['regenerate','Regenerate','refresh']]:[]),['checkpoint','Rewind','back'],['player','Character','user'],['nearby','Nearby','group'],['travel','Travel','map'],['wait','Pass time','hourglass'],['dice','Roll dice','dice'],...(s.config.magic?[['magic','Abilities','spark']]:[]),['journal','Journal','journal'],['pack','Inventory','bag'],['selectScene','Select scene','journal'],['worlds','World menu','world'],['home','Exit world','home'],['help','How to play','help'],['settings','Settings','settings']];
+  if(atShop(s))handy.unshift(['shopOutfit','Shop for clothes','bag']);
   if(native()?.listPictures)handy.push(['studio','Portrait studio','eye']);
   panel('Actions',hintLine(currentAim(s))+'<div class="pairs">'+handy.map(([k,label,img])=>btn(k,label,img,'secondary')).join('')+'</div>'+(undo?btn('undo','Undo last message','back','light'):''));
 }
@@ -316,6 +367,11 @@ function help(){
    '<h3>Who can hear you?</h3><p>Tap a portrait to address someone. Others nearby can still listen. Choose Whisper to speak privately.</p>'+
    '<h3>Your world</h3><p>Tap the globe for Select scene or Exit world. Every scene keeps its own progress. The book holds your journal. Tap HP and MP to see your character, or the time to wait. The plus menu has abilities, travel and dice.</p>'+
    '<p>Talk and act to advance the clock. Reading and typing cost no game time. A new scene can carry your memories forward or start fresh.</p>'+
+   '<h3>Travel with someone</h3><p>Try “Shall we ride to Silverleaf Tower together?” or tap a companion, then Travel together. Confirm the method and destination. Keep talking on the way, or tap Arrive now. A dragon who understands their form can offer a flight. The engine warns you before you reveal a secret.</p>'+
+   '<h3>Places & scenery</h3><p>Open Travel to design a place or give one a picture. Tap a discovery in chat to add it to your map. You decide when to draw each picture.</p>'+
+   '<h3>Identity</h3><p>In a character editor, choose Origins & upbringing. Characters who pass as human may believe it themselves. Look for clues in their profile or ask a trusted guardian what happened.</p>'+
+   '<h3>Money</h3><p>Set your starting money in World rules or on a character. Choose From answers or enter an exact amount. Each person pays from a separate wallet. Your profile and inventory show your money. See others’ savings in their director view. Edit a character to adjust the current balance.</p>'+
+   '<h3>Wardrobe</h3><p>Tap a profile or an outfit label. Add looks by hand or shop at the market. Companions can dress for their plans, up to five changes a day. You control your character unless you turn on automatic changes. An outfit can be used before it has art.</p>'+
    '<h3>Checks and dice</h3><p>The narrator asks before a risky action. Roll on screen or enter your own d20. The game adds your bonus. You can switch to automatic checks or story mode in Settings.</p>'+
    '<h3>Character memory</h3><p>Open a character profile and tap Character memory. Search by name, place or phrase. Pin five moments per person or twenty for a main character. The engine searches the speaker’s own memories on each AI turn. You can also let the model request one deeper search in Character dialogue. A cloud follow-up may cost extra.</p>'+
    '<h3>Dialogue</h3><p>Built-in responses understand a limited set of topics and actions. For open-ended writing, select the sparkle beside Think and connect a model. Game rules still decide rolls and outcomes.</p>'+
@@ -329,6 +385,7 @@ async function worlds(){
     choice('selectScene','Select scene','Resume a saved scene or create a new one.','journal',arrow)+
     choice('home','Exit world','Save your progress and return to Select world.','home',arrow)+
     choice('facts','World details',s.config.atlas?.region||s.config.title,'map',arrow)+
+    choice('places','Places & scenery','Discover, create and illustrate destinations.','pin',arrow)+
     (draft?'<div class="linepair">'+choice('resumeSetup','Resume world creation',draft.cfg.title||presets[draft.cfg.preset].title+' · Draft','edit',arrow)+ib('discardDraft','close','Discard setup draft')+'</div>':'')+
     btn('clone','Edit a copy of this world','edit','light'),btn('import','Import','bag','secondary')+foot(draft?'replaceDraft':'create','New world','plus'));
 }
@@ -355,8 +412,22 @@ async function route(key){
   let [a,k]=key.split(':');
   if(a==='studio')return studioAction(k,key.split(':')[2]);
   if(busy&&a!=='close')return toast('Finish or stop the current reply first.');
+  if((s?.trip||s?.invite)&&['go','wait','until','waitFor','rest','work','item','give','buy','meet','author','change','playerEdit','magic','spell','healer','confide','nature','roll','dice','actions','travel','scene','startScene'].includes(a)){close();$('#story').scrollTop=$('#story').scrollHeight;return toast(s.invite?'Choose Yes or No on the invitation.':'Finish this journey first.');}
   if(s?.pendingCheck&&!['home','worlds','selectScene','saves','load','rollCheck','manualRoll','enterRoll','cancelRoll','close','art','who','player','mind','help','nearby','journal','notes','export'].includes(a)){close();return toast('Roll the die or cancel the action first.');}
   switch(a){
+    case 'wardrobe':return openWardrobe(k,false,null,key.split(':')[2]);
+    case 'shopOutfit':return openWardrobe('player',true);
+    case 'reviewBuy':{
+      const offer=s.log[+k]?.shopOffer;
+      if(offer&&atShop(s))return openWardrobe(offer.id,true,offer);
+      return toast('Visit the local shops to buy this outfit.');
+    }
+    case 'closet':return closetAction(k,key.split(':')[2]);
+    case 'draw':return drawingAction(k,sessionAI,forgetKey);
+    case 'sites':return sitesAction(k,key.split(':')[2]);
+    case 'places':return openPlaces();
+    case 'travelWith':return panel('Travel together',present(s).map(id=>choice('road:together:'+id,cast[id].name,'Choose a destination','',portrait(dressed(s,id)))).join(''),'','travel');
+    case 'road':return roadAction(s,key,storyChoice,k=>openPlaces(k));
     case 'trial':return trialAction(k,sessionAI,forgetKey,s?.config);
     case 'home':return goHome();
     case 'retryHome':return welcome();
@@ -395,11 +466,14 @@ async function route(key){
       panel('Discard setup draft?',minor('Your saved stories will stay intact.'),btn(s?'worlds':'close','Keep draft','','secondary')+btn('discardConfirmed','Discard','','danger'));break;
     case 'discardConfirmed':await setPref('setupDraft',null);return s?worlds():close();
     case 'author':case 'resumeSetup':case 'change':case 'create':case 'clone':case 'playerEdit':
-      wizard(a==='change'?key:a,s,async (newState,cfg)=>{
+      wizard(a==='change'?key:a,s,async (newState,cfg,balanceEdit)=>{
         if(cfg){
+          if(balanceEdit!=null)setBalance(s,k||'player',balanceEdit);
           if(k&&cfg.cast[k]){
             const p=s.people[k],c=cfg.cast[k];
+            resetBelief(s,k,s.config.cast[k],c);
             preservePins(p,s.config.cast[k].mainCharacter,c.mainCharacter);
+            p.knowsForm=knowsNature(cfg.player,c.relation,c)||!!p.sawForm||(!s.config.cast[k].guardian&&!c.guardian&&p.knowsForm&&p.relation===c.relation);
             if(p.relation!==c.relation){
               p.relation=c.relation;p.trust=relations[c.relation][1];p.affection=relations[c.relation][2];p.dating=c.relation==='partner';p.rejected=false;p.confessed=false;
             }
@@ -407,10 +481,11 @@ async function route(key){
             p.mana=Math.min(c.mana,c.maxMana);
           }
           if(!k){
+            resetBelief(s,'player',s.config.player,cfg.player);
             const changed=speciesOf(s.config.player)!==speciesOf(cfg.player)||s.config.player.hidden!==cfg.player.hidden;
             if(changed)s.transformed=false;
             for(const [id,p] of Object.entries(s.people)){
-              p.knowsForm=knowsNature(cfg.player,p.relation)||(!changed&&!!p.knowsForm);
+              p.knowsForm=knowsNature(cfg.player,p.relation,cfg.cast[id])||(!changed&&(p.sawForm||!!p.knowsForm&&s.config.player.knows===cfg.player.knows&&s.config.player.roots?.truth===cfg.player.roots?.truth));
             }
           }
           delete s.lastReply;
@@ -432,16 +507,17 @@ async function route(key){
     case 'help':help();break;
     case 'who':who(k);break;
     case 'mind':mind(k);break;
+    case 'nature':return storyChoice(next=>investigate(next,k));
     case 'player':player();break;
     case 'art':{
-      const c=k==='player'?s.config.player:s.config.cast[k];
+      const c=dressed(s,k);
       panel(c.name,'<img alt="Full illustration" class="fullart" src="'+esc(illustration(c))+'">','',k==='player'?'player':'who:'+k);break;
     }
     case 'pack':inventory();break;
     case 'work':return doIt('Work for one hour');
     case 'item':{
       if(k==='token')return panel('Hearth token',hintLine(themeText(items.token.info)),'','pack');
-      if(k==='flower')return panel('Give a flower',present(s).map(id=>choice('give:'+id,cast[id].name,cast[id].role,'',portrait(cast[id]))).join('')||'<p>Nobody is here.</p>','','pack');
+      if(k==='flower')return panel('Give a flower',present(s).map(id=>choice('give:'+id,cast[id].name,cast[id].role,'',portrait(dressed(s,id)))).join('')||'<p>Nobody is here.</p>','','pack');
       return doIt(({bread:'Eat bread',tonic:'Drink tonic',receipt:'Show the receipt',key:'Unlock the box'})[k]);
     }
     case 'give':return doIt('Give the flower to '+cast[k].name,k);

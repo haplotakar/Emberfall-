@@ -3,6 +3,7 @@ import {newStory,activate,relations,core,themeText} from './settings.js';
 import {dynamics,dere,routes,eligible,arcOf,vibeOf,romanceStage} from './romance.js';
 import {missions,findMission,objective} from './adventure.js';
 import {localOpening} from './geography.js';
+import {shieldBackground} from './identity.js';
 import {planDay} from './life.js';
 export const openers={
   local:['Your neighborhood','An opening shaped by where you live and what’s happening around you.',''],
@@ -48,7 +49,7 @@ export function buildScene(cfg,options,prev=null){
   const config={...cfg,story:letter,romance:sc.romance};
   activate(config);
   const s=linked?{...structuredClone({...prev,config:null}),config}:newStory(config);
-  delete s.lastReply;delete s.pending;
+  delete s.lastReply;delete s.pending;delete s.invite;delete s.trip;
   if(!sc.title.trim())sc.title=sc.kind==='local'&&cfg.atlas?cfg.atlas.lead.title:openers[sc.kind][0];
   if(letter){sc.time='19:42';sc.place='tavern';sc.guests=['elara','marcus'];sc.closed=false;}
   else if(sc.time!=='same'){
@@ -84,7 +85,7 @@ export function buildScene(cfg,options,prev=null){
     for(const id of present(s))memory(s,id,opening.slice(0,480));
     if(!linked&&cfg.preset==='isekai'&&cfg.answers?.arrival)note(s,'A previous life — '+[cfg.answers.hometown,cfg.answers.earth,cfg.answers.arrival,cfg.answers.keepsake,cfg.answers.returning].filter(Boolean).join(' · '));
     if(s.last){
-      const c=cast[s.last],arc=arcOf(s,s.last);
+      const c=shieldBackground(s,s.last,cast[s.last]),arc=arcOf(s,s.last);
       const intro=mission?'We should start here. '+objective(s):eligible(s,s.last)&&arc.name!=='Open-ended'?arc.cue:c.sample||({
         portal:'Did you just fall out of thin air? Are you hurt?',festival:'If you could make one wish, what would it be?',rain:'There’s room here. Do you want to share?',rivalry:'Feeling lucky? Best of three?',mystery:'I saw who dropped that. Want me to tell you?',date:'I wasn’t sure you’d come. I’m glad you did.',reunion:'I almost couldn’t believe it was you.'
       }[sc.kind]||relationGreeting(s,s.last));

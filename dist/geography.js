@@ -1,9 +1,10 @@
+import {siteKeys} from './discovery.js';
 import {countryInfo,modernWorld,fold} from './regions.js';
 import {diceFor} from './names.js';
 import {worldQuestions,resolveChoices} from './questions.js';
 
 export const placeTitles={home:'Home',tavern:'Social spot',market:'Local shops',work:'Work or study',park:'Outdoor space',docks:'Travel hub',landmark:'Local landmark',veil:'Hidden place'};
-export const placeKeys=cfg=>cfg.atlas?Object.keys(placeTitles).filter(id=>id!=='veil'||cfg.atlas.veil&&cfg.magic):['tavern','market','docks'];
+export const placeKeys=cfg=>cfg.atlas?Object.keys(placeTitles).filter(id=>id!=='veil'||cfg.atlas.veil&&cfg.magic).concat(siteKeys(cfg)):['tavern','market','docks'];
 export const encounterModes={natural:'As I explore',ask:'When I seek someone out',off:'Only people I create'};
 const contextName={
  Tokyo:'Ueno Park',Osaka:'Osaka Castle Park',Kyoto:'Kamo River Walk',Yokohama:'Yamashita Park',Sapporo:'Odori Park',Fukuoka:'Ohori Park',Nagoya:'Atsuta Shrine',Kobe:'Meriken Park',Hiroshima:'Shukkeien Garden',Nara:'Nara Park',Sendai:'Aoba Castle Ruins',Kamakura:'Hasedera Temple',Kanazawa:'Kenrokuen Garden',Naha:'Kokusai Street',
@@ -74,15 +75,18 @@ const terrain=[
  [/./,'Rosekeep','Castle Gardens','City Gate','Crown Tower','Narrow stone steps wind up toward the old watch walls.']
 ];
 const transport={
- 'On foot':[1,'on foot'],'By train':[.39,'by train'],'By bicycle':[.47,'by bicycle'],'By car':[.4,'by car'],'By bus':[.61,'by bus'],'By motorcycle':[.32,'by motorcycle'],'On horseback':[.46,'on horseback'],'By carriage':[.66,'by carriage'],'By boat':[.74,'by boat'],'By airship':[.39,'by airship'],'Through gates':[.14,'by gate']
+ 'On foot':[1,'on foot'],'By train':[.39,'by train'],'By bicycle':[.47,'by bicycle'],'By car':[.4,'by car'],'By bus':[.61,'by bus'],'By motorcycle':[.32,'by motorcycle'],'On horseback':[.46,'on horseback'],'By carriage':[.66,'by carriage'],'By boat':[.74,'by boat'],'By airship':[.39,'by airship'],'Through gates':[.14,'by gate'],'Dragon flight':[.16,'by dragon']
 };
-export const travelMode=cfg=>(own(transport,cfg?.atlas?.transport)||[1,cfg?.atlas?.transport||'on foot'])[1];
-export function travelTime(cfg,from,to){
+export const transportModes=Object.keys(transport);
+export const travelMode=(cfg,mode=cfg?.atlas?.transport)=>(own(transport,mode)||[1,mode||'on foot'])[1];
+export function travelTime(cfg,from,to,mode=cfg?.atlas?.transport){
  if(from===to)return 0;
- if(!cfg?.atlas)return from!=='market'&&to!=='market'?12:6;
+ const rate=own(transport,mode)?.[0]||1;
+ if(!cfg?.atlas)return Math.max(1,Math.round((from!=='market'&&to!=='market'?12:6)*rate));
  const grid={home:[1,2],tavern:[2,1],market:[3,1],work:[6,5],park:[2,4],docks:[4,1],landmark:[6,3],veil:[4,4]};
+ for(const key of siteKeys(cfg)){const {x,y}=cfg.atlas.extra[key];grid[key]=[x,y];}
  const [x,y]=grid[from]||grid.home,[tx,ty]=grid[to]||grid.tavern;
- const scale=cfg.atlas.rural?8:5,rate=own(transport,cfg.atlas.transport)?.[0]||1;
+ const scale=cfg.atlas.rural?8:5;
  return Math.max(1,Math.round(Math.hypot(tx-x,ty-y)*scale*rate));
 }
 export function fillWorld(type,answers){
@@ -161,6 +165,12 @@ export function makeAtlas(type,a,enabled){
 export function generateWorld(cfg,answers){
  const previous=cfg.atlas;
  const atlas=makeAtlas(cfg.preset,answers,cfg.magic);
+ if(previous?.extra){
+   atlas.extra={...previous.extra};
+   for(const key of siteKeys(cfg)){
+     atlas.names[key]=previous.names[key];atlas.descriptions[key]=previous.descriptions[key];
+   }
+ }
  cfg.encounters||='natural';
  // Keep handcrafted labels when revisiting an answer. Don't rewrite the player's cast.
  if(!cfg.title||cfg.title===previous?.city)cfg.title=atlas.city;
@@ -197,19 +207,21 @@ export function placeAliases(key){
    park:/\b(park|gardens?|grove|trail|beach|outdoors)\b/i,
    landmark:/\b(landmark|temple|shrine|monument|lookout|tower)\b/i,
    veil:/\b(veil|hidden district|secret market|other side|hidden place)\b/i
- }[key];
+ }[key]||/(?!)/;
 }
 export function placeArt(cfg,key){
  if(!cfg.atlas)return (cfg.preset==='fantasy'?'':cfg.preset)+key;
  const t=cfg.atlas,modern=modernWorld(cfg.preset),jp=countryInfo(t.country)?.[0]==='JP';
+ const original=key;
+ key=t.extra?.[key]?.kind||key;
  if(key==='veil')return 'arcanemarket';
  if(key==='home')return modern?jp?'japanhome':'cityhome':'realmhome';
  if(key==='park')return modern?jp?'japanpark':'citypark':'realmpark';
  if(key==='work')return modern?/university/i.test(t.job)?'campus':'citywork':'realmwork';
  if(key==='landmark'){
-   if(/park|garden|gyoen|grove|pond/i.test(cfg.locations.landmark))return modern?jp?'japanpark':'citypark':'realmpark';
-   if(/station/i.test(cfg.locations.landmark))return modern?jp?'japanstation':'citystation':'realmgate';
-   if(/hill|court|crossing|street|square|market|avenue/i.test(cfg.locations.landmark)&&modern)return jp?'japanmarket':'cityland';
+   if(/park|garden|gyoen|grove|pond/i.test(cfg.locations[original]))return modern?jp?'japanpark':'citypark':'realmpark';
+   if(/station/i.test(cfg.locations[original]))return modern?jp?'japanstation':'citystation':'realmgate';
+   if(/hill|court|crossing|street|square|market|avenue/i.test(cfg.locations[original])&&modern)return jp?'japanmarket':'cityland';
    return modern?jp?'japanland':'cityland':'realmland';
  }
  if(key==='docks'&&!t.water)return modern?t.rural?'rural':jp?'japanstation':'citystation':/cloud|floating/.test(t.land)?'isekaidocks':'realmgate';

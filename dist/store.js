@@ -1,5 +1,7 @@
 // One transaction per save. Keep personal recollections in a separate object
 // store keyed by both timeline and individual. No credentials ever go here.
+import {validWallet,legalBalance} from './finance.js';
+import {validateExtras,stripCard,reattachArt} from './save-extras.js';
 const idbName='fableweave-worlds';
 let dbPromise;
 const request=q=>new Promise((res,rej)=>{q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});
@@ -30,11 +32,11 @@ export async function save(s,prior=null){
   }
   tr.objectStore('scenes').put({...s,people},s.id);
   if(prior&&prior.id===s.id){
-    const withoutArt={...prior,config:{...prior.config,player:{...prior.config.player,portrait:'',illustration:''},cast:Object.fromEntries(Object.entries(prior.config.cast).map(([k,c])=>[k,{...c,portrait:'',illustration:''}]))}};
+    const withoutArt={...prior,config:{...prior.config,placeImages:undefined,player:stripCard(prior.config.player),cast:Object.fromEntries(Object.entries(prior.config.cast).map(([k,c])=>[k,stripCard(c)]))}};
     const pref=tr.objectStore('prefs'),key='auto:'+s.id,q=pref.get(key);
     q.onsuccess=()=>pref.put([withoutArt,...(q.result||[])].slice(0,12),key);
   }
-  tr.objectStore('library').put({id:s.id,world:s.world,title:s.config.title,scene:s.scene.title,time:s.time,place:s.place,preset:s.config.preset,player:s.name,location:s.config.locations?.[s.place]||'',art:sceneFile(s.config,s.place),pending:s.pending||'',pendingCheck:!!s.pendingCheck,updated:Date.now()},s.id);
+  tr.objectStore('library').put({id:s.id,world:s.world,title:s.config.title,scene:s.scene.title,time:s.time,place:s.place,preset:s.config.preset,player:s.name,location:s.config.locations?.[s.place]||'',art:defaultSceneFile(s.config,s.place),pending:s.pending||'',pendingCheck:!!s.pendingCheck,updated:Date.now()},s.id);
   tr.objectStore('prefs').put(s.id,'active');await done(tr);
 }
 export async function loadStory(id){
@@ -63,7 +65,7 @@ export function exportSave(s){
 }
 
 import {memoryLimits,pinLimit} from './memory.js';
-import {activate,presets,relations,portraitKeys,core,sceneFile} from './settings.js';
+import {activate,presets,relations,portraitKeys,core,defaultSceneFile} from './settings.js';
 import {items,spots,present} from './world.js';
 import {dere,routes,dynamics} from './romance.js';
 import {openers} from './scenes.js';
@@ -72,13 +74,7 @@ export async function checkpoints(id){
   const points=await getPref('auto:'+id)||[];
   if(points.length){
     const {config}=await loadStory(id);
-    for(const p of points){
-      p.config.player.portrait=config.player.portrait;
-      p.config.player.illustration=config.player.illustration||'';
-      for(const [key,c] of Object.entries(config.cast))if(p.config.cast[key]){
-        p.config.cast[key].portrait=c.portrait;p.config.cast[key].illustration=c.illustration||'';
-      }
-    }
+    for(const p of points)reattachArt(p.config,config);
   }
   return points;
 }
@@ -101,7 +97,7 @@ export function readSave(raw){
   valid([s.hp,s.coins,s.mana,c.laws.regen].every(n=>Number.isFinite(n)&&n>=0&&n<=1e7));
   valid(Object.keys(s.bag).every(key=>Object.hasOwn(items,key)&&Number.isSafeInteger(s.bag[key])));
   const checkPic=person=>valid((!person.illustration||/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(person.illustration))&&typeof person.portrait==='string'&&(!person.portrait||portraitKeys.includes(person.portrait)||/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(person.portrait)));
-  checkPic(c.player);
+  checkPic(c.player);valid(validWallet(c.player.wallet));
   const keys=Object.keys(c.cast);
   if(s.socialRounds)valid(Array.isArray(s.socialRounds)&&s.socialRounds.length<=48&&s.socialRounds.every(r=>
     typeof r.key==='string'&&r.key.length<650&&r.key.split(',').every(id=>keys.includes(id))&&Number.isInteger(r.round)&&r.round>=0&&r.round<64));
@@ -110,7 +106,7 @@ export function readSave(raw){
     valid((core.includes(k)||/^guest\d{1,2}$/.test(k))&&core.includes(v.route));
     valid((!v.base||okPlace(v.base))&&typeof v.role==='string'&&(!v.look||Object.values(v.look).every(x=>typeof x==='string')));
     valid(typeof v.name==='string'&&v.name.length>0&&v.name.length<80&&Object.hasOwn(relations,v.relation)&&Object.hasOwn(dere,v.dere)&&Number.isInteger(v.age)&&v.age>=18);
-    checkPic(v);
+    checkPic(v);valid(validWallet(v.wallet)&&legalBalance(people[k]?.life?.money));
     const p=people[k];valid(p&&Number.isFinite(p.mana)&&Number.isFinite(v.maxMana)&&Array.isArray(p.memories)&&Array.isArray(p.important)&&p.life&&p.life.contacts&&Array.isArray(p.life.plans)&&Array.isArray(p.life.facts)&&p.topics&&Object.hasOwn(relations,p.relation));
     valid((!p.lastPlace||okPlace(p.lastPlace))&&(!p.visit||okPlace(p.visit.place))&&p.life.plans.every(plan=>!plan.loc||okPlace(plan.loc)));
     valid((sc.arcs[k]===undefined||Object.hasOwn(routes,sc.arcs[k]))&&Object.keys(p.life.contacts).every(z=>keys.includes(z)));
@@ -136,5 +132,6 @@ export function readSave(raw){
     valid(typeof title==='string'&&Number.isSafeInteger(bonus)&&bonus>=0&&bonus<=100&&Number.isSafeInteger(dc)&&dc>=1&&dc<=100&&t&&typeof t.text==='string'&&t.text.length<=2500&&['say','do'].includes(t.mode)&&(!t.target||keys.includes(t.target)));
   }
   if(!core.every(k=>keys.includes(k)))valid(s.quest.free&&s.quest.resolved&&sc.kind!=='letter');
+  validateExtras(s,valid);
   delete s.pending;delete s.lastReply;activate(c);present(s);return s;
 }

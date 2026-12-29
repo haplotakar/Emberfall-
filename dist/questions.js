@@ -88,8 +88,8 @@ function originOptions(species){
 }
 export function speciesQuestions(species){
  return [
- q('origin',species==='Human'?'Where did you grow up?':'What is your origin as '+species+'?',...originOptions(species)),
- q('upbringing','Who shaped your early life?','My family','A mentor','A close friend','An entire community','I raised myself','I remember very little'),
+ q('origin',species==='Human'?'Where did you grow up?':'How did your story begin?',...originOptions(species),...(species==='Human'?[]:hiddenOrigins)),
+ q('upbringing','Who shaped your early life?','My family','A mentor','A close friend','An entire community','I raised myself','I remember very little','A human foster family','My adoptive parents','The people at a sanctuary'),
  q('training','How did you learn your skills?','Formal training','Trial and error','An apprenticeship','On the road','By necessity','An inherited gift'),
  q('promise','What do you carry from your past?','An unfinished promise','A debt','A treasured friendship','An unanswered question','A clean slate'),
  q('abilities','What talent sets you apart?',...(talents[species]||['Unusual strength','A sharp memory','Healing','Reading people','Stealth'])),
@@ -132,7 +132,7 @@ export const canon=(qs,answers)=>qs.filter(item=>answers[item.key]).map(item=>re
 export function castQuestions(species,name){
  const qname=name||'this character';
  return [
-   q('origin','What shaped '+qname+' growing up?',...(species==='Dragon'?['A remote mountain home','Ancient guardianship','Exile from the clan','Living among humans']:['A tight-knit community','An isolated childhood','Years on the road','A life of privilege','A new life in this world'])),
+   q('origin','What shaped '+qname+' growing up?',...(species==='Dragon'?['A remote mountain home','Ancient guardianship','Exile from the clan','Living among humans']:['A tight-knit community','An isolated childhood','Years on the road','A life of privilege','A new life in this world']),...(species==='Human'?[]:hiddenOrigins)),
    q('feature','What makes this '+species.toLowerCase()+' recognizable?',...(species==='Half-elf'?['Fine pointed ears','Bright eyes and a red ribbon','A leaf-shaped pendant','An unusual accent']:species==='Dragon'?['Curved horns','Scales like gemstones','A long shadow with wings','Glowing eyes']:['A distinctive voice','A well-worn pendant','A bright smile','A careful, formal manner'])),
    q('priority','What drives '+qname+' today?','Earn money','Build friendships','Finish work','Recover energy'),
    q('training','How did they learn their skills?','Formal training','Trial and error','An apprenticeship','On the road','An inherited gift'),
@@ -156,4 +156,24 @@ const complications={'Nothing, let it unfold':'','Someone arrives unexpectedly':
 export function sceneNotes(o){
  const sentence=(map,key)=>!key?'':Object.hasOwn(map,key)?map[key]:key+(/[.?!…]$/.test(key)?'':'.');
  return [sentence(setups,o.setup),sentence(stakes,o.stake),sentence(complications,o.complication)].filter(Boolean).join(' ');
+}
+
+// A separate set of optional follow-ups. Birth, upbringing and present-day
+// belief can disagree without the narrator silently correcting the author.
+export const hiddenOrigins=[
+ 'Abandoned and raised by humans','Found as a baby after a disaster','Secretly exchanged at birth',
+ 'Sent away to escape a hunt','An egg left on a doorstep','Adopted after crossing worlds',
+ 'Raised in a sanctuary','Taken in by another species','Survived the fall of a clan',
+ 'Born under a human disguise','Memories sealed by magic','Reborn without memories'
+];
+export function lineageQuestions(){
+ return [
+   q('beginnings','How did this story begin?',...hiddenOrigins,'Born into a family in hiding','Grew up among their own kind','No one knows'),
+   q('guardians','Who raised them?','A human family','One human parent','Human foster parents','Two human shopkeepers','A human farming village','Staff at a children’s home','A wandering healer','A shrine keeper','An adventuring party','A magical creature in disguise','Family of their own kind','They grew up alone'),
+   q('truth','Did the people raising them know the truth?','They never knew','They suspected something','They knew and kept it secret','They knew and told the child','Only one of them knew','No one was there to tell them'),
+   q('belief','What do they believe about themselves now?','They believe they are human','They believe their everyday form is real','They have doubts','They know exactly what they are'),
+   q('memory','What do they actually remember?','A kitchen full of familiar voices','A lullaby in a forgotten language','Being carried through a storm','A name no one uses now','Growing up in an ordinary human home','Waking up alone in a strange place','Nothing before the day they were found'),
+   q('token','What survives from their past?','A locket that never opens','A blanket embroidered with a crest','A letter in an unfamiliar hand','A cracked fragment of shell','A photograph with a face missing','A charm that grows warm at night','A recurring dream','A birthmark that changes shape','No keepsake'),
+   q('clue','What might make them question their past?','A stranger recognizes a family crest','An impossible reflection','A familiar song in a language they never learned','An old record gives a different name','A power surfaces in a moment of danger','An animal responds to an unspoken thought','A sealed letter opens on its own','An unexpected family confession')
+ ];
 }

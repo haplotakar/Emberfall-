@@ -75,10 +75,18 @@ const money={
  JPY:['¥',400],USD:['$',5],GBP:['£',4],EUR:['€',4],CAD:['C$',6],AUD:['A$',6],CNY:['CN¥',18],KRW:['₩',5000],INR:['₹',180],MXN:['MX$',65],BRL:['R$',15],THB:['฿',75],PHP:['₱',140],TWD:['NT$',90],HKD:['HK$',25],SGD:['S$',5],NZD:['NZ$',6],ZAR:['R',45],CHF:['CHF ',5],IDR:['Rp',25000],VND:['₫',40000],MYR:['RM',10],RUB:['₽',250],TRY:['₺',80],PLN:['zł ',12],DKK:['kr ',30],SEK:['kr ',38],NOK:['kr ',40],AED:['AED ',15],PKR:['Rs ',450],NGN:['₦',2800],ARS:['AR$',3300],COP:['COL$',9000],CLP:['CLP ',2600],UAH:['₴',110]
 };
 export const modernWorld=p=>p==='modern'||p==='arcane';
-export function formatMoney(cfg,n){
- if(!modernWorld(cfg.preset))return n+' gold';
- const iso=cfg.atlas&&countryInfo(cfg.atlas.country)?.[2];
- if(!iso)return n+' credits';
+// The simulation prices items in common units. A wallet may contain a fraction
+// of a unit so that the player can choose any whole local amount, e.g. ¥725.
+export function moneyInfo(cfg){
+ const modern=modernWorld(cfg.preset);
+ const iso=modern&&countryInfo(cfg.atlas?.country||cfg.answers?.country)?.[2];
+ if(!iso)return {code:modern?'credits':'gold',sign:'',factor:1};
  const [sign,factor]=money[iso]||[iso+' ',5];
- return sign+(factor*n).toLocaleString('en-US');
+ return {code:iso,sign,factor};
+}
+export const localAmount=(cfg,units)=>Math.round(units*moneyInfo(cfg).factor);
+export function formatMoney(cfg,n){
+ const {sign,code}=moneyInfo(cfg);
+ const value=localAmount(cfg,n).toLocaleString('en-US');
+ return sign?sign+value:value+' '+code;
 }

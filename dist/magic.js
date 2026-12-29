@@ -1,3 +1,5 @@
+import {inCostume,garment} from './wardrobe.js';
+import {selfAware,familiarWith,guardianKnowledge} from './identity.js';
 import {add,adjust,advance,cast,memory,note,present,clamp} from './world.js';
 export const pools={Human:100,Dragon:5000,Elf:300,'Half-elf':200,Demon:1500,Angel:2500,Spirit:700,Vampire:800,Werewolf:200,Kitsune:900,Fae:650,Beastfolk:150,Merfolk:350,Shapeshifter:450,Android:0,Celestial:10000,'Reincarnated hero':1000,Custom:100};
 export const spellCost=(a,species)=>/transform|shapeshift|shift into|true form|spread my wings|become a dragon/.test(a)?species==='Dragon'?100:30:/breath(?:e)? fire|dragon breath/.test(a)?150:/fireball/.test(a)?25:/heal|mend|cure/.test(a)?15:5;
@@ -23,19 +25,19 @@ export function mayCast(cfg,person){
     default:return true;
   }
 }
-export function knowsNature(pc,relation){
-  return !pc.hidden||pc.knows==='Everyone'||(pc.knows==='My family'&&relation==='family')||
-    (pc.knows==='My closest friends'&&['friend','partner','ally'].includes(relation));
+export function knowsNature(pc,relation,other){
+  return guardianKnowledge(pc,other)??familiarWith(pc,relation);
 }
 export function seenForm(s,id){
-  const pc=s.config.player,aware=s.people[id]?.knowsForm||s.transformed||!pc.hidden;
-  return {visible:s.transformed?(pc.trueLook||speciesOf(pc)):(pc.appearance||pc.form||'Traveler'),nature:aware?speciesOf(pc):pc.form||'Human',abilities:aware?pc.abilities:undefined};
+  const pc=inCostume(s.config.player,garment(s,'player')),flying=s.trip?.flyer==='player',aware=s.people[id]?.knowsForm||s.transformed||!pc.hidden;
+  return {visible:s.transformed||flying?(pc.trueLook||speciesOf(pc)):(pc.appearance||pc.form||'Traveler'),nature:aware?speciesOf(pc):pc.form||'Human',abilities:aware?pc.abilities:undefined};
 }
 export function useMagic(s,a,id,check,random,action=true,reply=(speaker,text)=>add(s,speaker,text)){
   const pc=s.config.player,l=s.config.laws,here=present(s);
   const requested=here.includes(id)&&(/^(?:i )?(ask|tell|request|have)\b/.test(a)||a.startsWith(id)||/can you|could you|please|would you/.test(a))&&/cast|heal me|magic trick|use.*spell/.test(a);
   if(requested){
     const who=s.people[id],c=cast[id];
+    if(!selfAware(s,id)&&(/true form|dragon|breath|shapeshift|my powers/.test(a)||l.source==='innate'||s.config.magicAnswers?.users==='Only nonhumans')){reply(id,'“I don’t know how to do that.”');return true;}
     if(!mayCast(s.config,c)||!c.maxMana){reply(id,'“I can’t use magic.”');return true;}
     if(who.anger>=15){reply(id,'“You’ve got some nerve asking me for a favor.”');return true;}
     const cost=spellCost(a,c.species);
@@ -55,7 +57,8 @@ export function useMagic(s,a,id,check,random,action=true,reply=(speaker,text)=>a
   if(!shift&&!revert&&!secret&&!/\b(cast|magic|spell|conjure|summon|heal myself|teleport|breathe fire|use my powers)\b/.test(a))return false;
   const end=(text,duration=0)=>{add(s,'narrator',text,{literal:true});if(duration)advance(s,duration);return true;};
   const who=secret&&id&&here.includes(id)?[id]:here;
-  const show=text=>{for(const k of who){s.people[k].knowsForm=true;memory(s,k,text);}};
+  const show=text=>{for(const k of who){s.people[k].knowsForm=s.people[k].sawForm=true;memory(s,k,text);}};
+  if(!selfAware(s)&&(secret||shift||/breathe fire|dragon breath|my powers/.test(a)||s.config.laws.source==='innate'||s.config.magicAnswers?.users==='Only nonhumans'))return end('You don’t know how to do that yet. Investigate the unusual signs in your character profile.');
   if(secret){
     if(!id||!here.includes(id))return end('Choose someone here to confide in.');
     const fact='The traveler privately revealed their true nature as '+speciesOf(pc)+'.';

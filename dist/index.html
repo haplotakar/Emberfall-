@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#10151e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Emberfall">
+<meta name="referrer" content="no-referrer">
+<title>Emberfall · Interactive stories</title>
+<link rel="icon" href="./mark.svg">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body class="intro">
+<section id="welcome" aria-label="Emberfall"></section>
+<div id="app">
+<header><div class="wrap flex">
+<button class="brand" data-act="worlds" aria-label="World menu"><img src="./mark.svg" alt="">Emberfall</button>
+<nav id="nav"></nav>
+</div></header>
+<section id="hero"><div class="wrap" id="location"></div></section>
+<div class="wrap columns">
+<main>
+<div id="story" tabindex="0" aria-label="Story transcript" role="log"></div>
+<div id="deck">
+<div id="suggestions" class="scrollrow"></div>
+<form id="composer">
+<div class="modes" id="modes"></div>
+<div id="target"></div>
+<div class="inputline">
+<textarea aria-label="Your message" id="input" rows="1" placeholder="What do you say?" maxlength="2500"></textarea>
+<button type="submit" id="send" aria-label="Send"></button>
+</div>
+</form>
+</div>
+</main>
+<aside id="side"></aside>
+</div>
+</div>
+<button id="studioBadge" data-act="studio" hidden></button>
+<dialog id="panel"></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Enable JavaScript to play Emberfall.</noscript>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

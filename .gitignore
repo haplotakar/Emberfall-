@@ -1,0 +1,13 @@
+out/
+node_modules/
+*.p12
+*.jks
+*.keystore
+*.apk
+*.gguf
+*.safetensors
+.env
+.env.*
+*.log
+build-keypass
+.tools/

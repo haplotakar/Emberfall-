@@ -1,0 +1,215 @@
+import {interaction} from './life.js';
+import {travelMode,travelTime,localNotes} from './geography.js';
+// All times are game minutes since midnight on the first day.
+export const spots = {
+  tavern: {name:'Riverside Tavern', aliases:/\b(tavern|bar|inn|pub)\b/i, scene:'Logs settle in the hearth. A line of wet boots steams beside it, and the air smells of baked apples and peat.'},
+  market: {name:'Market Square', aliases:/\b(market(?:place)?|square|bazaar|shops?)\b/i, scene:'Blue awnings stretch between the crooked houses. A money changer’s sign creaks above a long row of stalls.'},
+  docks: {name:'Moonlit Docks', aliases:/\b(docks?|harbou?r|piers?|quay|wharf|river(?:bank)?|boats?|skiff)\b/i, scene:'The river tugs at the mooring lines. Beside a blue skiff, a little brass-bound box is wedged between the pilings.'}
+};
+export const cast = {
+  elara: {name:'Elara', role:'Tavern keeper', age:30, voice:'Dry wit, direct, observant. Treats her late father’s tavern as a home for anyone who needs one. Slow to trust.', 
+    schedule:[[0,null,'Asleep'],[420,'market','Choosing fruit'],[540,'tavern','Baking bread'],[720,'tavern','Serving lunch'],[1020,'tavern','Tending the bar'],[1380,'tavern','Closing up']]},
+  marcus:{name:'Marcus',role:'Town guard',age:34, voice:'Wry, steady and kind. Keeps his word, values evidence and notices small details. Enjoys awful jokes.',
+    schedule:[[0,null,'Off duty'],[360,'docks','Checking cargo'],[660,'market','Walking the beat'],[1080,'tavern','Off duty'],[1215,'docks','On patrol'],[1380,null,'Off duty']]},
+  nia:{name:'Nia',role:'River courier',age:26,voice:'Quick, daring, playful. Knows the river better than the streets. Wants to own a boat one day.',
+    schedule:[[0,null,'Asleep'],[480,'market','Taking deliveries'],[840,'docks','Unloading cargo'],[1230,'market','Collecting orders'],[1320,'tavern','Warming up'],[1410,null,'Asleep']]},
+  darius:{name:'Darius',role:'Moneylender',age:48,voice:'Precise and calculating, always civil. Has a weakness for flattery. Protects his reputation.',
+    schedule:[[0,null,'At home'],[540,'market','Keeping accounts'],[1200,'tavern','Making a call'],[1260,'market','Balancing the books'],[1380,null,'At home']]}
+};
+export const items = {
+  bread:{name:'Bread',info:'Restores 3 health.',icon:'bread'},
+  tonic:{name:'Herbal tonic',info:'Restores 6 health.',icon:'flask'},
+  receipt:{name:'Signed receipt',info:'Proof that Elara’s father paid in full. Show Elara or Darius.',icon:'scroll'},
+  key:{name:'Brass key',info:'Opens the box by the blue skiff at the docks.',icon:'key'},
+  flower:{name:'Starflower',info:'A small blue flower from the market. Give it to someone nearby.',icon:'flower'},
+  token:{name:'Hearth token',info:'A gift from Elara. Drinks at the tavern are on the house.',icon:'flame'}
+};
+export const ids = Object.keys(cast);
+export const day = t=>1+Math.floor(t/1440);
+export const clock = t=> (Math.floor(t/60)%12 || 12)+':'+String(t%60).padStart(2,'0')+(t%1440>=720?' PM':' AM');
+export function activity(id,t,s){
+  const sc=s?.scene;
+  const visit=s?.people[id]?.visit;
+  if(visit&&t>=visit.since&&t<visit.until)return [visit.since,visit.place,visit.task||'Visiting',visit.reason||'A recent meeting.'];
+  const usual=cast[id].schedule.filter(([m])=>m<=t%1440).at(-1);
+  const plan=s?.people[id]?.life?.plans.find(p=>p.from<=t&&p.to>t);
+  if(sc&&t>=sc.since&&t<sc.until){
+    if(sc.guests.includes(id))return [0,sc.place,'Visiting','Invited to this scene.'];
+    if(sc.closed&&(plan?plan.loc:usual[1])===sc.place)return [0,null,'Away','Respecting a private meeting.'];
+  }
+  if(plan)return [0,plan.loc,plan.task,plan.reason];
+  return [...usual,usual[1]?'Following the usual daily routine.':'Off duty at home.'];
+}
+export const present = s=>ids.filter(id=>activity(id,s.time,s)[1]===s.place);
+export const journey = (from,to,cfg) => travelTime(cfg,from,to);
+export const names = list=>list.map(id=>cast[id].name).join(', ').replace(/, ([^,]+)$/,' and $1');
+export const clamp = (n,lo=0,hi=100)=>Math.min(hi,Math.max(lo,n));
+export function add(s,who,text,extra={}) {
+  s.log.push({who,text,time:s.time,...extra});
+  if(s.log.length>450){
+    s.log.shift();
+    if(s.lastReply&&--s.lastReply.index<0)delete s.lastReply;
+  }
+  return s.log.at(-1);
+}
+export function note(s,text) {
+  s.journal.unshift({time:s.time,text,place:s.place});
+  s.journal.length=Math.min(s.journal.length,150);
+}
+export function memory(s,id,text,kind='witnessed',place=s.place) {
+  let p=s.people[id];
+  const m={time:s.time,text,kind,place};
+  p.memories.push(m);
+  p.important||=[];
+  if(kind==='private'||kind==='important'||/promis|secret|my name is|call me|true nature|debt|received|receipt|paid|transform|confess|fallen for|forgive|apolog|died|love you|remember this|birthday|allergic|favorite|favourite|my family|marry|owe you|dating/i.test(text)){
+    p.important.push(m);
+    if(p.important.length>500)p.important.shift();
+  }
+  if(p.memories.length>90)p.memories.shift();
+}
+export function makePerson(){return {trust:28,affection:0,anger:0,memories:[],important:[],topics:{},seen:false,met:false};}
+export function begin(includeDemo=!!cast.elara) {
+  let s={version:1,time:1182,place:'tavern',coins:12,hp:10,bag:{bread:1,tonic:1},name:'Traveler',
+    people:{},last:'elara',quest:{stage:0,visit:false,taken:false,resolved:false,attempts:0},
+    log:[],journal:[],turn:0,away:'paused',savedAt:Date.now()};
+  for(let id of ids)s.people[id]={...makePerson(),trust:id==='elara'?40:28};
+  if(!includeDemo){s.last=null;s.quest.free=true;s.quest.resolved=true;return s;}
+  for(let id of present(s))s.people[id].seen=true;
+  add(s,'narrator','Rain taps against the tavern windows. As you pull up a stool, Elara slips a sealed letter beneath the bar. Across the room, Marcus looks up from his drink.');
+  add(s,'elara','“You’re back.” She slides a glass your way. “Tell me, are you here for a drink or a little trouble?”');
+  memory(s,'elara','You hid a sealed letter, then offered the traveler a drink or a little trouble.');
+  note(s,'Elara hid a sealed letter under the bar. Marcus was watching.');
+  return s;
+}
+export function adjust(s,id,trust=0,affection=0,anger=0) {
+  const p=s.people[id];
+  p.trust=clamp(p.trust+trust);p.affection=p.noRomance||p.rejected?0:clamp(p.affection+Math.round(affection*({slow:.5,natural:1,bold:1.6,off:0}[s.config?.romance]??1)));p.anger=clamp(p.anger+anger);
+}
+export function bond(p) {
+  return p.anger>=15?'Wary':p.trust<25?'Guarded':p.affection>=24&&p.trust>=50?'Fond of you':p.trust>=65?'Trusted friend':p.trust>=45?'Friendly':p.met?'Acquainted':'Just met';
+}
+export function grant(s,id,n=1) {
+  s.bag[id]=(s.bag[id]||0)+n;
+  if(s.bag[id]<=0)delete s.bag[id];
+}
+export function observe(s) {
+  for(let id of present(s)){
+    let p=s.people[id];if(s.transformed)p.knowsForm=true;p.seen=true;p.lastPlace=s.place;p.lastSeen=s.time;
+  }
+}
+export function hint(s){
+  let q=s.quest;
+  if(q.free)return s.scene?.premise||localNotes(s)||'Explore and meet the residents.';
+  if(q.resolved)return 'The debt is settled. Elara’s hearth token earns you free drinks.';
+  if(s.bag.receipt)return 'Show the signed receipt to Elara or Darius.';
+  if(s.bag.key)return 'Use the brass key on the box at Moonlit Docks.';
+  if(q.stage>=2)return 'Search the brass-bound box beside the blue skiff at Moonlit Docks.';
+  if(q.stage>=1)return 'Ask Marcus or Nia about the missing receipt. You could also pay Darius 8 gold.';
+  return 'Ask Elara why she hid the letter.';
+}
+export function clue(s,stage){
+  if(!s.quest.resolved&&s.quest.stage<stage){s.quest.stage=stage;note(s,hint(s));}
+}
+export function revealDebt(s){
+  const q=s.quest;
+  if(q.taken&&!q.knownTaken){q.knownTaken=true;note(s,'Darius took the tavern seal as collateral. He will return it for proof or payment.');}
+}
+function eventAt(s,witness) {
+  const q=s.quest;
+  if(q.resolved||q.free)return;
+  const now=s.time%1440,here=witness&&s.place==='tavern';
+  if(!q.visit&&now===1200){
+    q.visit=true;
+    const event='Darius lays a contract on the bar. “Eight gold or proof of payment by nine, Elara. Otherwise I take the tavern seal.”';
+    for(let id of ids.filter(k=>activity(k,s.time,s)[1]==='tavern'))memory(s,id,event,'important','tavern');
+    if(here){add(s,'narrator',event);clue(s,1);note(s,'At nine, Darius will take the tavern seal unless he gets 8 gold or a receipt.');}
+  }
+  if(!q.taken&&q.visit&&now===1260){
+    q.taken=true;
+    const event='Elara presses the tavern seal into Darius’s palm. “You’ll give it back the moment I prove you wrong.”';
+    for(let id of ids.filter(k=>activity(k,s.time-1,s)[1]==='tavern'))memory(s,id,event,'important','tavern');
+    if(here){add(s,'narrator',event);clue(s,1);revealDebt(s);}
+  }
+}
+// Jump between schedule boundaries. Off-screen events affect the people present there,
+// but only witnessed events enter the player's transcript.
+export function advance(s,minutes,witness=true){
+  if(s.pendingCheck)return;
+  const end=s.time+Math.round(clamp(minutes,0,10080)),start=s.time;
+  let changes=[];
+  for(let d=day(start)-1;d<day(end);d++){
+    const ticks=new Set([0,510,750,900,950,1020,1125,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...cast[id].schedule.map(a=>a[0]),s.people[id].visit?.until%1440||0])]);
+    for(const m of [...ticks].sort((a,b)=>a-b)){
+      let t=d*1440+m;
+      if(t<=start||t>end)continue;
+      s.time=t;
+      if(m===0) for(let p of Object.values(s.people))p.anger=Math.max(0,p.anger-5);
+      const before=ids.filter(id=>activity(id,t-1,s)[1]===s.place);
+      interaction(s,cast,activity,memory,add,witness);
+      const after=present(s);
+      const enter=after.filter(id=>!before.includes(id)),exit=before.filter(id=>!after.includes(id));
+      const movement=(list,verb)=>{
+        if(!list.length||!witness)return;
+        const text=names(list)+' '+verb+(list.length===1?'s':'')+'.';
+        if(minutes<=120)add(s,'event',text);
+        else changes.push(text);
+      };
+      movement(enter,'arrive');
+      eventAt(s,witness);
+      movement(exit,'leave');
+      if(witness)observe(s);
+    }
+  }
+  if(s.config?.magic){
+    const hours=Math.floor(((s.recovery||0)+end-start)/60);
+    const gain=cap=>Math.ceil(cap*s.config.laws.regen/100)*hours;
+    s.recovery=((s.recovery||0)+end-start)%60;
+    s.mana=Math.min(s.config.player.maxMana,s.mana+gain(s.config.player.maxMana));
+    for(const id of ids)s.people[id].mana=Math.min(cast[id].maxMana,s.people[id].mana+gain(cast[id].maxMana));
+  }
+  s.time=end;
+  if(witness&&changes.length)add(s,'event',present(s).length?names(present(s))+' '+(present(s).length>1?'are':'is')+' here now.':'The place is quiet now.');
+  if(!present(s).includes(s.last))s.last=null;
+  if(witness)observe(s);
+}
+export function awayMinutes(s,now=Date.now()){
+  let elapsed=Math.max(0,(now-s.savedAt)/60000);
+  return s.away==='live'?Math.min(10080,Math.floor(elapsed)):s.away==='slow'?Math.min(10080,Math.floor(elapsed/6)):0;
+}
+export function arrival(s){
+  const idsHere=present(s);
+  let line=spots[s.place].scene;
+  if(!s.config?.atlas&&s.place==='docks'&&(s.bag.receipt||s.quest.resolved))line='River water laps at the pilings. The blue skiff rocks against its mooring.';
+  if(!s.config?.atlas&&s.place==='tavern'&&!idsHere.includes('elara'))line='The common room is quiet. A few coals still glow in the grate.';
+  if(!s.config?.atlas&&s.quest.free&&s.place==='docks')line=spots.docks.scene.split('. ')[0]+'.';
+  if(idsHere.length)line+=' '+idsHere.map(id=>cast[id].name+' is '+activity(id,s.time,s)[2].toLowerCase()+'.').join(' ');
+  else line+=' There’s nobody here to talk to.';
+  add(s,'narrator',line,s.config?.atlas?{literal:true}:{});
+  observe(s);
+}
+export function travel(s,to,onArrival){
+  if(to===s.place){arrival(s);return;}
+  const cost=journey(s.place,to,s.config);
+  advance(s,cost,false);s.place=to;s.last=null;
+  add(s,'event',spots[to].name+' · '+cost+' min '+travelMode(s.config),{literal:true});
+  onArrival?.();
+  arrival(s);
+  if(to==='docks'&&!s.quest.resolved)clue(s,2);
+}
+export function parseWait(str,t){
+  const a=str.toLowerCase();
+  if(!/^(?:i\s+)?(?:wait|pass time|rest|sleep|nap|stay|skip|fast forward|let time pass|spend)\b/.test(a))return 0;
+  if(/\b(until|till|to)\b/.test(a)){
+    let m=a.match(/(?:until|till|to)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+    let goal=/dawn|sunrise|morning/.test(a)?420:/midnight/.test(a)?0:/noon/.test(a)?720:/dusk|evening/.test(a)?1080:null;
+    if(m&&+m[1]<24&&+(m[2]||0)<60)goal=(m[3]?+m[1]%12+(m[3]==='pm'?12:0):+m[1])*60+Number(m[2]||0);
+    if(goal!==null)return (goal-t%1440+1440)%1440||1440;
+  }
+  if(/half (?:an? )?hour/.test(a))return 30;
+  const nums={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,ten:10,fifteen:15,thirty:30};
+  let total=0;
+  for(const m of a.matchAll(/\b(\d+|an?|one|two|three|four|five|six|seven|eight|ten|fifteen|thirty)\s*(hours?|h(?:rs?)?|minutes?|min(?:s)?|m|days?|d)\b/g)){
+    total+=(nums[m[1]]||+m[1])*(m[2][0]==='h'?60:m[2][0]==='d'?1440:1);
+  }
+  return Math.min(1440,total||(/sleep/.test(a)?480:/nap/.test(a)?60:15));
+}

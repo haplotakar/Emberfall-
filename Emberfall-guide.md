@@ -1,0 +1,327 @@
+# Emberfall player guide
+
+## Your first scene
+
+1. Choose **New world**. Pick its setting, then answer the follow-up questions. Write your own answers for details the options don’t cover. For a modern setting, start with a country, city and neighborhood. Check the generated places before playing.
+2. Set the laws of magic, including who can use it, what it costs and how resources return. A dragon with an everyday human appearance can keep its true nature hidden. Set the character’s mana pool to match the world.
+3. Create your character. Choose a name or generate suggestions. Describe appearance, voice, history and relationships. You can begin alone. The encounter setting controls whether anyone new appears as you explore.
+4. Pick a scene, location, time, tone and guests. Use a quest if you want a clear objective. Decide whether romance belongs in this scene.
+5. Send a message like **\*I fold the letter.\* (I recognize that seal.) Did anyone else see this?** Text inside asterisks describes visible action. Parentheses hold private thoughts. The rest is speech. Address someone by tapping their portrait. Use Whisper when only that listener should hear.
+6. The narrator describes the consequences. When the game calls for a check, roll the on-screen die or enter your own result. Watch health and mana on your character sheet. You can also change the roll mode in Settings.
+
+## Coming back
+
+Open the globe for **Select scene** or **Exit world**. At the welcome screen, select a world, then a saved scene. The most recent one is marked. To branch, choose **New scene**. Continue from an existing scene to keep its clock, relationships, belongings and memories. A fresh timeline starts with the world and character definitions and new game state. Each branch saves separately.
+
+**Regenerate** changes the character’s wording for the same outcome. **Rewind** opens a saved turn in another scene. Review an individual character’s memories in their profile if you don’t mind learning secrets. Back up important scenes with Export before clearing app storage or changing devices. Exported files contain your story and may include private thoughts.
+
+## Portraits
+
+In **Settings → Try a portrait**, edit the description, check the current price and tap Generate once when ready. The ribbon traveler is an illustration prompt and never joins a world automatically. To use a finished image, open a character’s portrait picker and choose the studio or import the saved illustration. You can adjust its chat crop without changing the full artwork.
+
+For a portrait based on a specific character, open their editor, choose their portrait, then **Generate an AI portrait**. Review the description and framing. If you want the model to see an existing picture, enable the reference switch for that request. A provider can charge for reference inputs. Krea’s style guidance can change facial details. Use the same image for a consistent chat portrait.
+
+## Story ideas beyond romance
+
+These are starting situations. Choices and checks during the scene decide what happens next.
+
+### Mystery
+
+* **The missing courier** — A courier vanishes mid-route. A delivery bag turns up with its strap cut.
+
+* **The locked room** — Someone stole a collection of rare maps from a room locked from inside.
+
+* **Counterfeit currency** — Somebody is paying merchants with coins that turn black in water.
+
+* **The silent witness** — A witness will speak only to someone who can solve a coded note.
+
+### Adventure
+
+* **The sunken vault** — A map promises a fortune beneath the oldest pier. The water is falling fast.
+
+* **Escort through danger** — A traveler carrying medicine needs a safe route through hostile streets.
+
+* **The last expedition** — An explorer leaves a compass that points away from north.
+
+* **Tournament day** — A champion issues an open challenge. The winner gets one wish from the judges.
+
+### Intrigue
+
+* **The midnight heist** — A corrupt broker keeps a record of every bribe in a little black book.
+
+* **Election night** — Two candidates claim victory. One ballot box is missing.
+
+* **Double agent** — Two factions send you an identical invitation with different instructions.
+
+* **The peace talks** — A feud between two influential families threatens to close the harbor.
+
+### Survival
+
+* **Flood warning** — The water is rising. Two districts still need help before the storm hits.
+
+* **The blackout** — Every light goes out at the same instant. Someone is moving in the dark.
+
+* **The siege** — A gang has barricaded the streets. Food is running low.
+
+### Everyday
+
+* **Open for business** — A struggling shop needs a fresh idea and a partner.
+
+* **Battle of the bands** — A performer drops out hours before a charity show. Someone needs to take the stage.
+
+* **Found family** — A group of misfits wants a permanent place to meet.
+
+### Magic
+
+* **The fractured ward** — A crack spreads across the city’s protective ward. Something whispers through it.
+
+* **The dungeon gate** — A stairway to a sealed labyrinth appears beneath the floor.
+
+* **A familiar’s pact** — A tiny talking fox insists that you are its missing summoner.
+
+* **A way home** — An artifact can return one traveler to another world. It has one charge left.
+
+* **Dragon’s bargain** — A sleeping dragon demands tribute in dreams. Every morning another treasure disappears.
+
+* **The repeating day** — The same bell rings each morning. Only you remember yesterday.
+
+## Romance and personalities
+
+Choose the rules of the world and who your character knows. Then pick a scene, a pace, and an arc for each potential love interest. Your own feelings stay yours. These are game interpretations of community terms. Less common terms have no single standard definition.
+
+## Example — an anime ensemble
+
+A slow-burn story could put three friends at the same festival. An old friend keeps finding excuses to stand close, a rival challenges you to win a prize, and a newcomer invites you to watch the fireworks. Which invitation you take is up to you.
+
+## Pace
+
+* **Platonic** keeps things friendly.
+* **Slow burn** takes roughly twice as many positive interactions to open up.
+* **Natural** uses the standard pace.
+* **Flirtatious** develops feelings faster.
+
+## Group dynamics
+
+* **organic** — Open story *“Let relationships develop individually, without a fixed endgame.”*
+
+* **single** — One love interest *“One character has a romantic route. Others remain friends.”*
+
+* **triangle** — Love triangle *“Two people have feelings for the same person. Mixed signals and choices matter.”*
+
+* **harem** — Harem *“Several people develop a crush on the protagonist. Nobody is automatically a partner.”*
+
+* **reverse** — Reverse harem *“A cast of suitors courts the protagonist. Traditionally several men and a woman lead, with any cast welcome.”*
+
+* **poly** — Polyamory *“Multiple relationships can coexist with everyone’s knowledge and agreement.”*
+
+* **ensemble** — Ensemble romance *“Friends pursue their own matches while you decide your own path.”*
+
+## Personalities
+
+* **Natural** — Let the character’s own personality guide them. *“I’ve been hoping you’d come by.”*
+
+* **Tsundere** — Defensive or prickly on the surface, with a soft side that slips through. *“I made extra, okay? Don’t read anything into it.”*
+
+* **Kuudere** — Calm and reserved, showing care through quiet, deliberate actions. *“Your hands are cold. Take my gloves.”*
+
+* **Dandere** — Quiet out of shyness, then talkative around someone they trust. *“Um… if it’s just us, I think I can say it.”*
+
+* **Deredere** — Cheerful and openly affectionate, without hiding their delight. *“There you are! My whole day just got better.”*
+
+* **Yandere** — Intense devotion that can turn into obsession and jealousy. Boundaries still matter. *“I keep thinking about you even when I’m supposed to be thinking about anything else.”*
+
+* **Himedere** — Wants to be treated like a princess and hides vulnerability behind high standards. *“I suppose I could make an exception for you.”*
+
+* **Oujidere** — Princely and proud, expecting admiration and offering grand gestures in return. *“Allow me the honor of making this an evening to remember.”*
+
+* **Kamidere** — A grandiose sense of superiority makes admitting affection especially difficult. *“You’ve achieved the impossible. You’ve impressed me.”*
+
+* **Bakadere** — Lovably scatterbrained, stumbling into sincere romantic moments. *“I practiced this speech all day and forgot it the second you smiled.”*
+
+* **Mayadere** — A former adversary whose affection prompts a change of allegiance. *“I had orders to stop you. I’m starting to question them.”*
+
+* **Sadodere** — Enjoys playful provocation and getting a reaction, within agreed limits. *“You blush so easily. Should I go easy on you?”*
+
+* **Masodere** — Enjoys being on the receiving end of playful teasing. *“Oh, go on. I quite like it when you tease me.”*
+
+* **Shundere** — Melancholy and withdrawn, finding comfort in small moments of closeness. *“It’s been a heavy day. I’m glad you’re here.”*
+
+* **Darudere** — Low-energy and reluctant to make an effort, except for someone special. *“I actually got up early for this. That ought to tell you something.”*
+
+* **Hajidere** — Especially flustered around a crush, even if confident with everyone else. *“I can talk to a whole crowd. Why can’t I look at you?”*
+
+* **Hiyakasudere** — A flirtatious teaser who uses banter to test the waters. *“If I said I missed you, would you say it back?”*
+
+* **Goudere** — Eagerly takes a loved one’s wishes to extravagant extremes. *“You said you liked flowers, so I may have ordered the whole cart.”*
+
+* **Bodere** — Flustered affection comes out as abrupt gestures and hasty retreats. *“Here, take it! I’m going to stand over there now.”*
+
+* **Dorodere** — Pleasant on the outside, hiding conflicting feelings and resentment. *“I’m smiling. That doesn’t mean I’ve worked out how I feel.”*
+
+* **Nyandere** — Catlike, independent and playfully affectionate on their own terms. *“I saved you the sunny spot. Don’t expect it every day.”*
+
+* **Inudere** — Enthusiastic, loyal and eager to spend time together. *“You’re going somewhere? Can I come with you?”*
+
+* **Nemuidere** — Sleepy and dreamy, drawn to cozy shared moments. *“Just five more minutes. Stay here with me?”*
+
+* **Byoukidere** — Lives with illness and values the time and energy available for connection. *“Today’s a good day. Let’s do something we’ll remember.”*
+
+* **Utsudere** — Struggles with persistent sadness, sometimes finding it hard to accept care. *“I’m a little lost today. Some company would help.”*
+
+* **Undere** — Readily agrees with someone they adore, sometimes at the expense of their own wishes. *“I’d love that. Wait, let me think what I want as well.”*
+
+* **Kanedere** — Drawn to money or status at first, with room to discover deeper feelings. *“I noticed the fine clothes first. I stayed for the conversation.”*
+
+* **Kekkondere** — Thinks about commitment and marriage unusually early. *“Out of curiosity, what does your ideal wedding look like?”*
+
+* **Yottadere** — Usually guarded, becoming more candid over a drink. *“I’d like to tell you something while I still have the nerve.”*
+
+* **Megadere** — A wholehearted admirer who celebrates seemingly everything their crush does. *“I remember every detail of that story you told me.”*
+
+* **Custom** — Use the character’s personality, voice and example dialogue as your own archetype. *“Tell me what you’re thinking.”*
+
+## Romance arcs
+
+### History
+
+* **Open-ended** — No fixed arc. Get to know each other through play. *“There’s something I’ve been meaning to ask you.”*
+
+* **Childhood friends to lovers** — Two adults who grew up together discover that a lifetime of familiarity might be love. *“Remember our old hiding place? I went back yesterday. The marks we carved are still there.”*
+
+* **Friends to lovers** — Trust and ordinary companionship grow into attraction. *“When something good happens, you’re still the first person I want to tell.”*
+
+* **Best friends to lovers** — The person closest to you risks the friendship by admitting new feelings. *“You know every embarrassing thing about me. Except one.”*
+
+* **Strangers to lovers** — A chance encounter is the first step toward intimacy. *“I don’t believe we’ve met. Mind if I sit here?”*
+
+* **Childhood promise** — An old promise between two children carries a new meaning in adulthood. *“I brought my half of the promise. Do you still have yours?”*
+
+* **Reunion** — Years apart make two old friends see each other differently. *“I almost didn’t recognize you. Then you smiled.”*
+
+* **Second chance** — Former partners face the reasons they separated before trying again. *“If we could start that last conversation over, what would you say?”*
+
+* **The one that got away** — A missed opportunity returns, along with everything left unsaid. *“I waited on the platform until the last light went out.”*
+
+* **First love** — An unfamiliar rush of feelings makes even small moments memorable. *“Is it normal to rehearse saying hello?”*
+
+* **Old flame** — Past chemistry resurfaces despite changed circumstances. *“That song again. I’d forgotten what it felt like to hear it with you.”*
+
+* **Neighbors to lovers** — Little gestures between neighbors turn a shared routine into a bond. *“I baked too much again. That’s my excuse, anyway.”*
+
+* **Best friend’s sibling** — A friend’s adult sibling wants to be seen in a new light. *“Can we spend one evening together without talking about my brother?”*
+
+* **Pen pals** — A relationship built through letters meets the reality of a face-to-face encounter. *“You end every letter with a little star. I knew it had to be you.”*
+
+* **Long distance** — Time apart makes rare meetings especially precious. *“I’ve counted down to today for weeks.”*
+
+* **Established couple** — Two partners find new ways to choose one another in everyday life. *“Let’s go back to where we had our first date.”*
+
+### Tension
+
+* **Enemies to lovers** — Genuine hostility shifts through earned trust, accountability and changed loyalties. *“We need each other tonight. Tomorrow we can go back to hating each other.”*
+
+* **Rivals to lovers** — Competition slowly gives way to respect and attraction. *“Loser buys dinner. Unless you’re afraid of losing?”*
+
+* **Frenemies** — Bickering and reluctant affection keep getting tangled together. *“Unfortunately, you’re still my favorite nuisance.”*
+
+* **Opposites attract** — Contrasting temperaments help two people see past their assumptions. *“I planned every minute. You look like you came here to ruin the plan.”*
+
+* **Grumpy and sunshine** — An optimist gradually breaks through someone’s gruff exterior. *“You’re going to make me enjoy this, aren’t you?”*
+
+* **Forbidden love** — Rules or loyalties make being together risky. *“If they see us here, there will be questions.”*
+
+* **Star-crossed lovers** — Outside forces push two people apart even as they draw closer. *“Both our families want a feud. What do we want?”*
+
+* **Royal and commoner** — A public duty clashes with a private wish for an ordinary relationship. *“For tonight, could you forget my title?”*
+
+* **Hidden identity** — A concealed identity puts new trust to the test. *“Before I let this go any further, you should know my real name.”*
+
+* **Secret relationship** — Two partners try to keep their relationship out of public view. *“We agreed to arrive separately. You’re early.”*
+
+* **Secret admirer** — Unsigned gestures express feelings the admirer cannot say out loud. *“Did you like the flowers? I mean, I heard you got some.”*
+
+* **One-sided crush** — A character has feelings that might never be returned. *“It’s enough just to sit with you. At least that’s what I tell myself.”*
+
+* **Mutual pining** — Both sides start with an assumed attraction but fear taking the first step. *“We’ve been circling the same question for months.”*
+
+* **They fall first** — The other person catches feelings early and lets you set your own pace. *“It happened so quietly I didn’t notice until I was looking for you everywhere.”*
+
+* **Mistaken rivals** — A misunderstanding turns potential allies into competitors. *“Wait. You thought I was after the same person?”*
+
+* **Partners in crime** — A shared secret and mutual risk grow into loyalty. *“If anyone asks, we spent the entire evening here.”*
+
+* **Bodyguard romance** — Professional duty and personal concern start to overlap. *“Keeping watch is my job. Worrying when I’m off duty is new.”*
+
+### Circumstances
+
+* **Meet-cute** — An amusing accident makes two strangers remember each other. *“I think we grabbed each other’s order. Unless you also asked for six sugars?”*
+
+* **Meet-ugly** — A disastrous first meeting becomes a story worth retelling. *“That was my last clean shirt. Fantastic.”*
+
+* **Fake dating** — Two people pretend to be a couple until the feelings get complicated. *“Quick, they’re watching. What did we decide our first date was?”*
+
+* **Marriage of convenience** — A practical arrangement gradually becomes a genuine partnership. *“We wrote a hundred rules for this marriage. We missed one.”*
+
+* **Arranged match** — Two adults meet through a planned engagement and decide whether to go ahead. *“I’d like to hear your answer without either family in the room.”*
+
+* **Marriage pact** — An old joke about marrying someday comes due. *“I found our pact. You even made me sign it.”*
+
+* **Roommates to lovers** — Shared space and domestic rituals draw housemates closer. *“I saved the last slice for you. Don’t make a big deal of it.”*
+
+* **Forced proximity** — Bad weather or a shared task leaves little choice but to spend time together. *“The road is closed. Looks like we’re stuck here until dawn.”*
+
+* **Only one bed** — A lodging mix-up leads to an awkward negotiation over sleeping arrangements. *“One room, one bed. I can take the floor if you like.”*
+
+* **Road trip** — Shared journeys replace first impressions with familiarity. *“Pick a direction. Let’s see where it takes us.”*
+
+* **Workplace romance** — Colleagues discover a connection beyond their usual duties. *“We’re both off the clock. Want to get something to eat?”*
+
+* **Rescue romance** — An act of courage sets up a chance to know each other as equals. *“I owe you my life. Maybe we can start with lunch.”*
+
+* **Hurt and comfort** — Patient care during a hard time opens space for intimacy. *“I saved you a quiet corner. You can talk, or we can just sit.”*
+
+* **Blind date** — Two adults arrive at a meeting set up by someone else. *“Are you the person I’m meant to meet? They were very vague.”*
+
+* **The matchmaker** — Helping arrange someone else’s love life reveals a surprise connection. *“I tried to find someone perfect for you. I think I may be biased.”*
+
+* **Wedding date** — Two guests agree to go together and discover unexpected chemistry. *“We only have to get through the first dance. Easy, right?”*
+
+* **Festival romance** — Lanterns, food and a fleeting night make space for a confession. *“Meet me by the last lantern before the fireworks start.”*
+
+* **Under one umbrella** — A small kindness in the rain gives two people a reason to walk slowly. *“There’s room for two if you don’t mind walking close.”*
+
+### Feelings & fate
+
+* **Love at first sight** — One glance creates a startling spark of attraction. *“Sorry, I completely forgot what I was about to say.”*
+
+* **In denial** — A character keeps inventing excuses for obvious feelings. *“Of course I didn’t come just to see you. I happen to like this chair.”*
+
+* **Belated realization** — Something ordinary finally makes a character recognize long-standing feelings. *“All this time, I thought I was just being a good friend.”*
+
+* **Right person, wrong time** — A possible relationship arrives just before circumstances pull it apart. *“Why did I have to meet you the week I’m leaving?”*
+
+* **Soulmates** — A sign suggests a rare connection, but what to do about it is a choice. *“You’ve drawn the mark I’ve had on my wrist my whole life.”*
+
+* **Red thread of fate** — A mysterious red thread links two lives that keep intersecting. *“Can you see it too? It runs from my hand all the way to yours.”*
+
+* **Past-life lovers** — Memories of another lifetime complicate a new beginning. *“I’ve never met you, but I remember saying goodbye to you.”*
+
+* **Time loop** — One person remembers encounters that the other keeps forgetting. *“We’ve had this conversation seven times. This time I’ll tell the truth.”*
+
+* **Monster and human** — Two people from different worlds question what they were taught to fear. *“You’re the first person who hasn’t run away when I showed my face.”*
+
+* **Cursed heart** — A magical restriction makes honest affection difficult to express. *“If I try to say the words, my voice disappears. Listen.”*
+
+* **Amnesia** — A forgotten connection has to be rediscovered in the present. *“It’s all right if you don’t remember me. We can meet again.”*
+
+* **Time-travel romance** — Two people from different eras share a brief window of time. *“What year do you think it is? I’m afraid to ask.”*
+
+* **Otherworld guide** — A guide and a stranger from another world grow attached along the journey home. *“I found another clue about your way home. I wish it made me happier.”*
+
+* **Healing together** — Two guarded people learn to be vulnerable at their own pace. *“You don’t have to fix anything. Can we just stay here a little longer?”*
+
+* **Custom arc** — Describe your own relationship premise in the scene notes. *“How do you want our story to begin?”*
+
+## Background reading
+
+[Reedsy’s romance tropes](https://blog.reedsy.com/romance-tropes/) · [Glossary of anime and manga](https://en.wikipedia.org/wiki/Glossary_of_anime_and_manga)

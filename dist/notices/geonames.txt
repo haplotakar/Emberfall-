@@ -1,0 +1,5 @@
+Place names and currency identifiers
+GeoNames contributors · https://www.geonames.org/
+GeoNames data is available under the Creative Commons Attribution 4.0 International license.
+https://creativecommons.org/licenses/by/4.0/
+Emberfall contains an offline selection from GeoNames via geonamescache 3.0.0. The selection has been reordered, edited, supplemented, and abbreviated. Suggestions are for fictional roleplay. Local venues, characters, prices, and journeys are invented.

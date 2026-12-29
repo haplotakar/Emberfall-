@@ -1,0 +1,72 @@
+# Emberfall
+
+A single-player anime role-playing prototype for Android and modern browsers. You act as your own character. The game keeps time and simulates everyone else. Optional language models write a character’s reply when you interact.
+
+**[Read the player guide](Emberfall-guide.md)** for the controls, quest hooks, relationship dynamics and character archetypes.
+
+## Start playing
+
+Choose **New world**, answer the setting and character questions, then start a scene. There are no preloaded stories or mandatory characters. Returning players choose a world and then a scene. In play, the globe opens **Select scene** and **Exit world**. Branch from a scene to carry its history forward, or start a fresh timeline under the same world rules.
+
+Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
+
+## Android
+
+The current test build targets modern ARM64 Android phones with the ARM dot-product extension and an up-to-date Android System WebView. Its minimum platform is Android 9 (API 28) and it targets API 35. The package ID stays `app.fableweave` to preserve upgrades from the earlier name. The APK runs an embedded, offline copy of the web interface plus native model runtimes, storage and background services.
+
+For an upgrade, install a newer APK signed with the same key. Choose **Update**. Uninstalling or clearing application data removes local worlds, credentials, model downloads and artwork. Export important scenes and save artwork separately first. A build signed with a different key cannot update a previous installation.
+
+* Built-in dialogue and story rules work immediately with no account.
+* For offline conversation, install the optional [Stheno 8B Q4_K_M](https://huggingface.co/bartowski/L3-8B-Stheno-v3.2-GGUF) download in dialogue settings or import a compatible GGUF. For offline portraits choose [MeinaPastel V2](https://huggingface.co/Meina/MeinaMix) in the portrait generator. Read the respective model terms before downloading. Model weights are separate from this repository and APK. Allow about 5 GB and 2.13 GB respectively plus free working space.
+* The local models use CPU inference and can take considerable time and memory. Only one local model runs at once. Cloud dialogue and cloud portraits have independent worker threads. Foreground services can finish a started turn or image after leaving the app. Enable notifications for completion alerts. Force-stop, device policy and memory pressure can interrupt work. Remote jobs are never automatically resubmitted after a restart. Check provider activity before retrying.
+* The **Portrait studio** keeps completed Android pictures on the phone. Use them in character editors or save a copy to device storage. Opening an image from another app starts the import flow.
+
+## Browser
+
+Serve the static `dist` directory over HTTPS or locally with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`. Open `http://127.0.0.1:8080/`. Add `#portrait` to open the independent portrait tool. The browser edition supports the built-in engine, remote providers and file import/export. Keep the tab open while requests run. The Android model downloads, foreground services and Keystore require the APK.
+
+## Providers and privacy
+
+Worlds, scenes, setup drafts and checkpoints are stored locally in IndexedDB. Browser storage is per site and profile, separate from the APK. There is no automatic sync or server account. **Exported saves can contain private text and full character histories.** Keep them private.
+
+* OpenRouter dialogue uses a speaker’s card, relevant memories, visible context and game outcomes. Private thought segments are excluded from the dialogue payload. Treat other written material as potentially visible to a provider when using cloud features. No model can guarantee perfect characterization.
+* Use the live catalog to check the exact model you want. The Cydonia 24B v4.1 preset is an explicit choice. The availability of a different v4.3 fine-tune depends on the provider listing.
+* **Settings → Try a portrait** has an editable full-body example and checks Krea 2 prices before ordering one picture. Character editors also support OpenRouter Images, Gemini, OpenAI Images and copying a prompt for ChatGPT. API usage is billed by the selected provider. A ChatGPT subscription does not supply an API key. Reference images are optional and reset when switching models. Content rules depend on the provider. Romance and consensual adult text settings do not guarantee a provider will accept a request.
+* Android stores remembered API keys using AES-GCM and Android Keystore. A saved secret is resolved by native code. Browsers offer opt-in encryption with a non-exportable Web Crypto key in IndexedDB. Only remember keys in a trusted browser. Code running on the same origin can use browser credentials. Use a dedicated, spending-limited key, remove it with **Forget key**, and revoke it through the provider when appropriate. Credentials are excluded from story exports. Never put credentials or signing files in Git.
+
+## Build an Android APK
+
+Use x86-64 Linux, a JDK with `java` and `keytool` (JDK 17 recommended), Bash, Python 3 with pip, curl, OpenSSL, tar, unzip, zip and standard GNU tools. Review the [Android SDK terms](https://developer.android.com/studio/terms) before downloading Android components. Allow several GB for SDK, NDK and native compilation. The first build fetches and checks the source archives and tools listed in [android/dependencies.sha256](android/dependencies.sha256). CMake and Ninja are installed separately with pinned pip versions.
+
+```sh
+export TOOLS="$HOME/.cache/emberfall"
+bash android/build.sh
+```
+
+The wrapper bootstraps the toolchain, builds llama.cpp and stable-diffusion.cpp for arm64-v8a, compiles Java and DEX, packages and signs the app, then verifies the APK and extracts its assets. Output is `out/Emberfall.apk`. For an interface-only change rerun `bash android/package.sh` with the same `TOOLS` directory and then `python3 test/verify.py out/Emberfall.apk "$TOOLS/qa"`.
+
+The first local build creates a private development signing key in `$TOOLS/test.p12` and a random password file in `$TOOLS/build-keypass`. Keep both private and back them up securely if you plan to update that installation. For a preexisting PKCS12 file with alias `fableweave`, supply `BUILD_KEYPASS` through a secure environment. The original test signing material is intentionally excluded.
+
+## Tests
+
+Use Node.js 24. No paid API call is required. The browser suites use Playwright with Chromium installed at `/usr/bin/chromium`. They load the static assets through an isolated test origin with external traffic blocked. The speaker and portrait tests use test doubles. The sample saves under `test/` exercise compatibility with older installs.
+
+```sh
+node --test test/*.test.mjs
+npm install --no-save --package-lock=false playwright
+export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
+for suite in home wizard neighborhood draft interaction keys pictures reference studio dice release; do
+  node "test/$suite.cjs" || exit 1
+done
+```
+
+`node guide.mjs` refreshes the guide. The geographic lookup table is already bundled. To regenerate it, see [test/build-places.py](test/build-places.py).
+
+## Source map and licensing
+
+* `dist/app.js`, `home.js`, `maker.js` and `screen.js` implement navigation, creation and play.
+* `dist/engine.js`, `world.js`, `life.js`, `adventure.js`, `romance.js` and `magic.js` resolve turns, character schedules and outcomes.
+* `dist/dialogue.js`, `provider.js`, `router.js`, `credentials.js` and `studio.js` implement prompts, provider calls, credentials and portrait jobs.
+* `android/` contains the native host, foreground services and C++ bridges.
+
+Original source is released under the repository’s [Apache 2.0 license](LICENSE). See [notices](dist/notices) for third-party components and GeoNames credits, [fonts](dist/fonts) for font licenses and the respective upstream model cards for model terms. Geographic data is derived from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

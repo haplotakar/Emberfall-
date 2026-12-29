@@ -1,0 +1,65 @@
+import {$,esc,btn,ib,icon} from './ui.js';
+import {cast,spots,items,day,clock,present,activity,hint} from './world.js';
+import {themeText,sceneFile,portraitKeys,avatarFile,activate} from './settings.js';
+import {suggestions,interpret} from './engine.js';
+import {objective} from './adventure.js';
+export function portrait(c,cls=''){
+  const key=c.portrait||'';
+  const src=portraitKeys.includes(key)?avatarFile(key):/^data:image\/(png|webp|jpeg);base64,/.test(key)?key:'';
+  return '<span class="face '+cls+'">'+(src?'<img alt="" src="'+src+'">':icon('user',24))+'</span>';
+}
+export function stats(s){
+  const cap=s.config.player.maxMana;
+  const stat=(ico,color,name,n,max)=>'<span class="stat '+color+'">'+icon(ico,16)+'<span>'+name+'</span><b>'+n.toLocaleString()+'<i> / '+max.toLocaleString()+'</i></b><span class="track"><span style="width:'+(max?100*n/max:0)+'%"></span></span></span>';
+  return '<div class="stats">'+stat('heart','hp','HP',s.hp,10)+(s.config.magic?stat('drop','mp','MP',s.mana,cap):'')+'</div>';
+}
+export const display=(r,s)=>r.literal||['you','thought'].includes(r.who)?r.text:themeText(r.text,r.who,s.config);
+export function message(r,s){
+  const who=r.who,person=cast[who],you=who==='you',own=you||who==='thought';
+  if(who==='event'||who==='roll')return '<div class="event '+(r.ok===false?'miss':'')+'">'+(who==='roll'?icon('dice',18):'<i></i>')+esc(display(r,s))+'</div>';
+  const name=person?.name||(own?who==='thought'?'Private thought':s.name==='Traveler'?'You':s.name:'Narrator');
+  const prose=r.segments?r.segments.map(seg=>seg.kind==='think'?'<span class="mind">'+icon('lock',13)+' ('+esc(seg.text)+')</span>':seg.kind==='do'?'<em>'+esc(seg.text)+'</em>':esc(seg.text)).join(' '):esc(display(r,s)).replace(/“([^”]*)”/g,'<q>$1</q>');
+  const avatar=person||own?portrait(person||s.config.player):'<span class="face storyteller">'+icon('feather',24)+'</span>';
+  return '<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+(r.target&&cast[r.target]?'<span>to '+esc(cast[r.target].name)+'</span>':'')+(who==='thought'?icon('lock',14):'')+'<time>'+esc(clock(r.time))+'</time>'+(s.lastReply&&s.log[s.lastReply.index]===r?ib('regenerate','refresh','Regenerate reply','retry'):'')+'</div><div class="prose">'+prose+'</div></div></article>';
+}
+function askRoll(s){
+  const q=s.pendingCheck;if(!q)return '';
+  const t=q.turn,parts=interpret(t.text,t.mode),needed=Math.max(1,q.dc-q.bonus);
+  const action=message({who:'you',segments:parts.segments,text:parts.visible,target:t.target,time:s.time},s);
+  const desc=q.title==='Dexterity'&&s.place==='docks'&&/box|lock|latch/.test(parts.visible)?'The latch catches. Can you work it free without a key?':
+    q.title==='Magic'?'The spell gathers at your fingertips. Can you hold it steady?':
+    q.title==='Melee'?'There’s a brief opening. Can you get past their guard?':
+    q.title==='Sleight of hand'?'Can you take it without being noticed?':
+    q.title==='Persuasion'?'The room goes quiet. Will your argument land?':
+    q.title==='Insight'?'Something feels out of place. Can you spot it?':
+    q.title==='Strength'?'It will take a determined effort. Can you manage it?':'This will take a steady hand.';
+  return action+'<article class="message narrator rollRequest"><div><span class="face storyteller">'+icon('feather',24)+'</span></div><div><div class="byline"><b>Narrator</b><time>'+esc(clock(s.time))+'</time></div>'+
+    '<p class="prose">'+esc(desc)+'</p><div class="rollcard"><div class="flex">'+icon('dice',25)+'<b>'+esc(q.title)+' +'+q.bonus+'</b><span>Target '+q.dc+'</span></div>'+
+    '<small>Roll '+needed+' or higher on a d20 to succeed.</small>'+
+    btn('rollCheck','Roll d20','dice','primary')+'<div class="flex">'+btn('manualRoll','Enter my roll','','light')+btn('cancelRoll','Cancel action','','light')+'</div></div></div></article>';
+}
+export function refresh(s,mode,target,busy,ai,scroll=true){
+  activate(s.config);
+  const here=present(s),time=s.time%1440;
+  $('#nav').innerHTML=btn('worlds','Worlds','world','toplink')+btn('journal','Journal','journal','toplink')+btn('pack','Inventory','bag','toplink')+ib('settings','settings','Settings','gear');
+  $('#hero').style.backgroundImage='url("'+sceneFile(s.config,s.place)+'")';
+  $('#location').innerHTML='<div class="hero-title"><button class="eyebrow" data-act="worlds">'+icon('pin',15)+esc(s.config.title)+icon('down',13)+'</button><h1>'+esc(spots[s.place].name)+'</h1><button class="time" data-act="wait">'+icon(time>=1080||time<360?'moon':'sun',18)+' Day '+day(s.time)+'<i></i>'+clock(s.time)+icon('down',14)+'</button></div><div class="hero-actions">'+btn('travel','Travel','map','travel')+'</div>';
+  const people=here.map(id=>'<button class="resident" data-act="who:'+id+'">'+portrait(cast[id])+'<span><b>'+esc(cast[id].name)+'</b><small>'+esc(cast[id].role)+'</small></span>'+icon('chev',16)+'</button>').join('')||'<small>It’s quiet here.</small>';
+  $('#side').innerHTML='<button class="playerline" data-act="player">'+portrait(s.config.player)+'<span>'+esc(s.name)+'</span>'+icon('chev',16)+'</button><button class="vitals" data-act="player">'+stats(s)+'</button><div class="near"><h3>Nearby <span class="count">'+here.length+'</span></h3>'+people+'</div><button class="cluster" data-act="nearby" aria-label="Nearby characters">'+(here.map(id=>portrait(cast[id])).join('')||icon('group'))+icon('chev',15)+'</button><div class="worldmenu">'+btn('wait','Pass time','hourglass')+btn('dice','Roll dice','dice')+btn('selectScene','Select scene','journal')+'</div>';
+  const story=$('#story'),old=story.scrollTop;
+  story.innerHTML=s.log.map((r,i)=>busy&&s.lastReply?.index===i?'':message(r,s)).join('')+(busy?'<div class="event typing">Writing a reply…</div>':askRoll(s));
+  $('#app').classList.toggle('awaiting',!!s.pendingCheck);
+  if(scroll)story.scrollTop=story.scrollHeight;else story.scrollTop=old;
+  $('#suggestions').innerHTML=suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('');
+  setMode(mode,target,ai);
+  $('#send').innerHTML=icon(busy?'close':'send',21);
+  $('#send').setAttribute('aria-label',busy?'Skip AI reply':'Send');
+  $('#app').classList.toggle('busy',busy);
+}
+export function setMode(mode,target,ai){
+  $('#modes').innerHTML=['say','do','think'].map(key=>btn('mode:'+key,key[0].toUpperCase()+key.slice(1),key==='say'?'chat':key,'mode '+(mode===key?'active':''),'aria-pressed="'+(key===mode)+'"')).join('')+'<span class="spacer"></span>'+ib('ai','spark',ai?'AI dialogue on':'Dialogue settings',ai?'on':'')+ib('actions','plus','More actions');
+  $('#input').placeholder=mode==='think'?'Only you can see this thought…':mode==='do'?'What do you do?':target?'Say something to '+cast[target].name+'…':'Say, *act*, or (think)…';
+  $('#target').innerHTML=target&&mode!=='think'?'<button data-act="untarget">To '+esc(cast[target].name)+' '+icon('close',15)+'</button>':'';
+}
+export const currentAim=s=>s.mission?objective(s):themeText(hint(s),'',s.config);
+export const pic=(cfg,k)=>'<img class="land" src="'+sceneFile(cfg,k)+'" alt="">';

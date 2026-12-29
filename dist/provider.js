@@ -123,7 +123,10 @@ export function replaceLine(s,r,text){
   row.text=text;row.literal=true;
   for(const id of r.witnesses){
     const p=s.people[id];
-    const rec=p.memories.slice().reverse().find(item=>item.text===before);
+    const rec=p.memories.slice().reverse().find(item=>item.text===before&&item.time===row.time);
+    for(const pin of p.pins||[])if(pin.time===row.time&&pin.text===before){
+      pin.text=cast[r.id].name+': '+text.slice(0,620);pin.literal=true;
+    }
     if(rec){p.important=p.important.filter(m=>!(m.text===before&&m.time===rec.time));rec.text=cast[r.id].name+': '+text.slice(0,620);rec.literal=true;}
     if(rec&&(rec.kind==='private'||/promise|swear|secret|confess|forgiv|love you/i.test(text))){
       p.important.push(rec);if(p.important.length>500)p.important.shift();

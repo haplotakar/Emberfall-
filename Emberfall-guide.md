@@ -15,6 +15,14 @@ Open the globe for **Select scene** or **Exit world**. At the welcome screen, se
 
 **Regenerate** changes the character’s wording for the same outcome. **Rewind** opens a saved turn in another scene. Review an individual character’s memories in their profile if you don’t mind learning secrets. Back up important scenes with Export before clearing app storage or changing devices. Exported files contain your story and may include private thoughts.
 
+## People and memories
+
+Tap someone’s portrait, then **Character memory**. This is a director view of that person’s day. You can see plans, relationships, money, energy and memories. Reading them here does not teach your player character anything.
+
+Search a name, place, phrase or day. Use **Private** for things only that listener was told and **Overheard** for conversations they witnessed. Pin up to five moments per person using the bookmark. A pin stays in that person’s future dialogue context, including when you choose an online model. Unpinning removes this priority. The original moment may still be remembered. Private thoughts never become character memories.
+
+Characters can make plans, miss a meeting, cover a task or repay a loan while you are elsewhere. Try asking **“Any plans for later?”** or **“How was your day?”** In a generated world, asking about another resident draws on the speaker’s previous encounters. The simulation never spends API credits on these background events.
+
 ## Portraits
 
 In **Settings → Try a portrait**, edit the description, check the current price and tap Generate once when ready. The ribbon traveler is an illustration prompt and never joins a world automatically. To use a finished image, open a character’s portrait picker and choose the studio or import the saved illustration. You can adjust its chat crop without changing the full artwork.

@@ -1,6 +1,7 @@
 import {$,esc,btn,ib,choice,icon,panel,close,toast,area,sel,field,readFields,pickFile,arr} from './ui.js';
 import {cast,ids,items,spots,add,advance,awayMinutes,activity,clock,day,journey,bond,present,observe,note,arrival} from './world.js';
 import {formatMoney} from './regions.js';
+import {memoryPanel} from './memory-panel.js';
 import {travelMode,encounterModes,placeTitles} from './geography.js';
 import {canMeet,sharesHome} from './encounters.js';
 import {trialAction,trialPanel} from './tryart.js';
@@ -17,7 +18,6 @@ import {alternateTake} from './dialogue.js';
 import {portrait,stats,refresh,setMode,currentAim,pic,display} from './screen.js';
 import {checkpoints,readSave,list,save,getPref,setPref,loadStory,erase,uid,exportSave} from './store.js';
 import {speciesOf,spellCost,knowsNature,mayCast} from './magic.js';
-import {arcOf,romanceStage,eligible} from './romance.js';
 import {wizard,makeAction,incomingImage} from './maker.js';
 import {respond,replaceLine,native,receivePic,startDownload,illustration,applyPicture} from './provider.js';
 let controller;
@@ -219,20 +219,7 @@ function who(id){
     choice('change:'+id,'Edit character','Portrait, personality and voice.','edit',arrow)+choice('mind:'+id,'Character memory','Director view · May reveal secrets.','journal',arrow),
     here?foot('to:'+id,'Talk to '+c.name,'chat'):'','nearby');
 }
-function mind(id){
-  const c=cast[id],p=s.people[id],l=p.life;
-  const [,place,task,reason]=activity(id,s.time,s);
-  const notes=[...new Set([...(p.important||[]),...p.memories])].sort((a,b)=>b.time-a.time);
-  panel(c.name+' · Memory',hintLine((place?spots[place].name:'Away')+' · '+task+'. '+(reason||'Invited to this scene.'))+
-    minor('Director view. This information is for you as the author. Your character may not know it.')+
-    '<p>'+esc(c.personality)+'</p>'+
-    minor(c.dere+' · '+c.style+' · '+romanceStage(s,id))+
-    minor('Trust '+p.trust+' · Affection '+p.affection+' · Anger '+p.anger+' · Energy '+l.energy)+
-    '<h3>Connections</h3>'+Object.entries(l.contacts).map(([k,n])=>minor(cast[k].name+' · '+n+' trust')).join('')+
-    '<h3>Recollections</h3>'+
-    (notes.filter((m,i)=>!notes.slice(0,i).some(u=>m.text===u.text&&m.time===u.time)).slice(0,65).map(m=>'<div>'+minor('Day '+day(m.time)+' · '+clock(m.time)+' · '+m.kind)+'<p>'+esc(m.text)+'</p></div>').join('')||minor('No memories yet.')),
-    '','who:'+id);
-}
+function mind(id){memoryPanel(s,id,commit);}
 function player(){
   const c=s.config.player;
   panel('Your character','<div class="preview">'+portrait(c,'large')+'<div><h3>'+esc(c.name)+'</h3>'+minor(speciesOf(c)+' · '+c.age+' · '+(sexOf(c)||'Adult'))+minor(skills[c.skill]+' +3')+'</div></div>'+stats(s)+
@@ -325,6 +312,7 @@ function help(){
    '<h3>Your world</h3><p>Tap the globe for Select scene or Exit world. Every scene keeps its own progress. The book holds your journal. Tap HP and MP to see your character, or the time to wait. The plus menu has abilities, travel and dice.</p>'+
    '<p>Talk and act to advance the clock. Reading and typing cost no game time. A new scene can carry your memories forward or start fresh.</p>'+
    '<h3>Checks and dice</h3><p>The narrator asks before a risky action. Roll on screen or enter your own d20. The game adds your bonus. You can switch to automatic checks or story mode in Settings.</p>'+
+   '<h3>Character memory</h3><p>Open a character profile and tap Character memory. Search by name, place or phrase. Pin up to five moments per person to keep those memories in their dialogue context. Connected models receive that speaker’s pins.</p>'+
    '<h3>Dialogue</h3><p>Built-in responses understand a limited set of topics and actions. For open-ended writing, select the sparkle beside Think and connect a model. Game rules still decide rolls and outcomes.</p>'+
    '<h3>Try another reply</h3><p>Tap the circular arrow next to the latest reply to hear another version. Your costs, clock and dice stay the same. Under + choose Rewind to revisit a previous turn in a separate save.</p>'+
    (native()?'<p>After sending, you can leave Emberfall. Allow reply notifications under Settings. If Android force-stops the app, reopen it to recover the turn. You can retry an interrupted reply.</p>':'')+

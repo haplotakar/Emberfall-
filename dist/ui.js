@@ -1,6 +1,7 @@
 export const $=q=>document.querySelector(q);
 export const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const glyphs={
+bookmark:'M6 3h12v18l-6-4-6 4z',
 trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
 home:'M3 11 12 3l9 8v10h-6v-7H9v7H3Z',
 world:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',

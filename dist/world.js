@@ -1,4 +1,5 @@
 import {interaction} from './life.js';
+import {appointment,meetEnd} from './social.js';
 import {travelMode,travelTime,localNotes} from './geography.js';
 // All times are game minutes since midnight on the first day.
 export const spots = {
@@ -33,10 +34,12 @@ export function activity(id,t,s){
   if(visit&&t>=visit.since&&t<visit.until)return [visit.since,visit.place,visit.task||'Visiting',visit.reason||'A recent meeting.'];
   const usual=cast[id].schedule.filter(([m])=>m<=t%1440).at(-1);
   const plan=s?.people[id]?.life?.plans.find(p=>p.from<=t&&p.to>t);
+  const meeting=appointment(s,id,t);
   if(sc&&t>=sc.since&&t<sc.until){
     if(sc.guests.includes(id))return [0,sc.place,'Visiting','Invited to this scene.'];
-    if(sc.closed&&(plan?plan.loc:usual[1])===sc.place)return [0,null,'Away','Respecting a private meeting.'];
+    if(sc.closed&&(meeting?meeting.place:plan?plan.loc:usual[1])===sc.place)return [0,null,'Away','Respecting a private meeting.'];
   }
+  if(meeting)return [0,meeting.place,meeting.task,meeting.reason];
   if(plan)return [0,plan.loc,plan.task,plan.reason];
   return [...usual,usual[1]?'Following the usual daily routine.':'Off duty at home.'];
 }
@@ -138,7 +141,7 @@ export function advance(s,minutes,witness=true){
   const end=s.time+Math.round(clamp(minutes,0,10080)),start=s.time;
   let changes=[];
   for(let d=day(start)-1;d<day(end);d++){
-    const ticks=new Set([0,510,750,900,950,1020,1125,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...cast[id].schedule.map(a=>a[0]),s.people[id].visit?.until%1440||0])]);
+    const ticks=new Set([0,510,750,900,950,1020,1125,meetEnd,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...cast[id].schedule.map(a=>a[0]),s.people[id].visit?.until%1440||0])]);
     for(const m of [...ticks].sort((a,b)=>a-b)){
       let t=d*1440+m;
       if(t<=start||t>end)continue;

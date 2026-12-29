@@ -374,3 +374,23 @@ body.intro #studioBadge{left:14px;right:auto}
 #imagePrice{white-space:pre-line}
 #imageStatus:empty{display:none}
 @media(max-width:355px){.imageTools .secondary svg{display:none}}
+
+/* Character-specific memory browser */
+.recollectTitle,.recallWhere{display:flex;align-items:center;gap:14px}
+.recollectTitle b{font:600 1.15rem Lora,serif;line-height:1.45}
+.recollectTitle small,.recollection small,.lifeDetail small{display:block}
+.lifeDetail,.recollection{border:1px solid var(--line);border-radius:14px;background:#1e2430;padding:12px 14px}
+.lifeDetail summary{line-height:1.6;cursor:pointer;font-weight:600}
+.lifeDetail[open]>*+*{margin-top:10px}
+.recallTools,#recallNotes{display:grid;gap:10px}
+.recallTools h3{margin:0}
+#findRecall{font-size:1rem;min-height:46px}
+#recallFilters button{padding:8px 13px;font-size:.88rem}
+.recollection{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding-right:7px;overflow-wrap:anywhere}
+.recollection p{margin:6px 0;white-space:pre-wrap}
+.recollection .ib{margin-top:-5px}
+.recollection.isKept{border-color:#cfa15a99;background:#bd914913}
+.recollection.isKept .ib{color:var(--gold)}
+.recollection.isKept .ib svg{fill:currentColor}
+.recollection .recallWhere{display:flex;gap:6px;font-size:.82rem;color:#b1bdd2}
+.recallWhere svg{flex:none}

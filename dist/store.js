@@ -62,6 +62,7 @@ export function exportSave(s){
   setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 }
 
+import {pinLimit} from './memory.js';
 import {activate,presets,relations,portraitKeys,core,sceneFile} from './settings.js';
 import {items,spots,present} from './world.js';
 import {dere,routes,dynamics} from './romance.js';
@@ -102,6 +103,8 @@ export function readSave(raw){
   const checkPic=person=>valid((!person.illustration||/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(person.illustration))&&typeof person.portrait==='string'&&(!person.portrait||portraitKeys.includes(person.portrait)||/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(person.portrait)));
   checkPic(c.player);
   const keys=Object.keys(c.cast);
+  if(s.socialRounds)valid(Array.isArray(s.socialRounds)&&s.socialRounds.length<=48&&s.socialRounds.every(r=>
+    typeof r.key==='string'&&r.key.length<650&&r.key.split(',').every(id=>keys.includes(id))&&Number.isInteger(r.round)&&r.round>=0&&r.round<64));
   valid((c.atlas?keys.every(k=>!core.includes(k))||core.every(k=>keys.includes(k)):core.every(k=>keys.includes(k)))&&keys.length<=64&&Object.keys(people).every(k=>keys.includes(k)));
   for(const [k,v] of Object.entries(c.cast)){
     valid((core.includes(k)||/^guest\d{1,2}$/.test(k))&&core.includes(v.route));
@@ -111,6 +114,16 @@ export function readSave(raw){
     const p=people[k];valid(p&&Number.isFinite(p.mana)&&Number.isFinite(v.maxMana)&&Array.isArray(p.memories)&&Array.isArray(p.important)&&p.life&&p.life.contacts&&Array.isArray(p.life.plans)&&Array.isArray(p.life.facts)&&p.topics&&Object.hasOwn(relations,p.relation));
     valid((!p.lastPlace||okPlace(p.lastPlace))&&(!p.visit||okPlace(p.visit.place))&&p.life.plans.every(plan=>!plan.loc||okPlace(plan.loc)));
     valid((sc.arcs[k]===undefined||Object.hasOwn(routes,sc.arcs[k]))&&Object.keys(p.life.contacts).every(z=>keys.includes(z)));
+    if(p.pins)valid(Array.isArray(p.pins)&&p.pins.length<=pinLimit&&p.pins.every(m=>
+      typeof m.text==='string'&&m.text.length<=4000&&Number.isSafeInteger(m.time)&&(!m.place||okPlace(m.place))&&typeof m.kind==='string'));
+    const {meeting:e,loan,encounters}=p.life;
+    if(e){
+      const other=people[e.other]?.life?.meeting;
+      valid(keys.includes(e.other)&&e.other!==k&&other?.other===k&&other.place===e.place&&other.time===e.time&&other.status===e.status);
+      valid(['park','tavern'].includes(e.place)&&okPlace(e.place)&&Number.isSafeInteger(e.time)&&e.time%1440===1125&&['planned','kept','missed'].includes(e.status));
+    }
+    if(loan)valid(keys.includes(loan.other)&&loan.other!==k&&loan.amount===2&&Number.isSafeInteger(loan.time)&&loan.time<=s.time);
+    valid(Array.isArray(encounters)&&encounters.every(e=>keys.includes(e.other)&&(!e.place||okPlace(e.place))&&typeof e.outcome==='string'&&(!e.ownLine||typeof e.ownLine==='string')));
     valid([...p.memories,...p.important].every(m=>typeof m.text==='string'));
   }
   valid(Array.isArray(log)&&log.length<=450&&log.every(r=>typeof r.text==='string'&&['you','thought','roll','event','narrator',...keys].includes(r.who)&&(!r.segments||Array.isArray(r.segments)&&r.segments.every(t=>typeof t.text==='string'))));

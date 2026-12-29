@@ -4,6 +4,8 @@ import {canonical,themeText,core,relations} from './settings.js';
 import {romanticReply,relationGreeting,groupReaction} from './scenes.js';
 import {arcOf,eligible,romanceStage,vibeOf,dynamics} from './romance.js';
 import {seenForm} from './magic.js';
+import {dialoguePins,sameMemory} from './memory.js';
+import {socialAnswer,socialNotes} from './social.js';
 const lines={
   greeting:[
     '“Good to see you. You’ve brought half the weather in with you.”',
@@ -133,10 +135,11 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
   const row=add(s,id,reply);
   quiet=quiet||/\b(whisper|murmur|quietly|privately|aside|under my breath)/i.test(input);
   const witnesses=quiet?[id]:here;
-  const history=p.memories.slice(-10).map(m=>({...m}));
+  const unpinned=m=>!p.pins?.some(pin=>sameMemory(pin,m));
+  const history=p.memories.filter(unpinned).slice(-10).map(m=>({...m}));
   const words=input.toLowerCase().match(/[\p{L}\d]{4,}/gu)||[];
   const score=m=>words.filter(w=>m.text.toLowerCase().includes(w)).length;
-  const important=(p.important||[]).filter(m=>!history.some(u=>u.time===m.time&&u.text===m.text)).reverse().sort((a,b)=>score(b)-score(a)).slice(0,5).map(m=>m.text);
+  const important=(p.important||[]).filter(unpinned).filter(m=>!history.some(u=>u.time===m.time&&u.text===m.text)).reverse().sort((a,b)=>score(b)-score(a)).slice(0,5).map(m=>m.text);
   for(const other of witnesses)memory(s,other,(action?'Traveler acted: ':'Traveler said: ')+input.slice(0,520),quiet?'private':'witnessed');
   requests.push({id,row,history,important,input,action,quiet,witnesses,fixed});
   for(const other of witnesses)memory(s,other,cast[id].name+': '+reply.slice(0,620),quiet?'private':'witnessed');
@@ -171,9 +174,18 @@ export function talk(s,id,raw,requests,action=false){
     if(/\bsorry\b|apologi|forgive me/.test(a)){adjust(s,id,3,0,-15);return line('sorry');}
     if(/\b(hate you|idiot|stupid|ugly|shut up|fuck you|insult|threaten|worthless|bastard)\b/.test(a)){adjust(s,id,-8,-4,20);return line('angry');}
     if(p.anger>=15){fixed=true;return '“I’m still upset with you. An apology might help.”';}
+    const daily=socialAnswer(s,id,a);
+    if(daily)return daily;
     if(/\bwhere\b/.test(a)){
-      const other=ids.find(i=>a.includes(i)&&i!==id);
+      const other=ids.find(i=>i!==id&&a.split(/[^\p{L}\d]+/u).includes(i));
       if(other){
+        if(s.config.atlas){
+          fixed=true;
+          if(present(s).includes(other))return '“'+cast[other].name+' is right here.”';
+          const last=p.life.encounters.find(e=>e.other===other&&e.topic!=='missed'&&e.place);
+          if(last)return '“I last saw '+cast[other].name+' at '+spots[last.place].name+' '+(day(last.time)===day(s.time)?'today':'on day '+day(last.time))+' around '+clock(last.time)+'. I don’t know where they went next.”';
+          return '“I don’t know where '+cast[other].name+' is. I haven’t seen them lately.”';
+        }
         const [,place]=activity(other,s.time,s);
         fixed=true;
         return place?'“Try '+spots[place].name+'. That’s where I’d look for '+cast[other].name+' at this hour.”':'“'+cast[other].name+' has gone home. Try again in the morning.”';
@@ -306,6 +318,7 @@ export function dialoguePrompt(s,r){
       scenePremise:s.scene?.guests.includes(r.id)?s.scene.premise:undefined,
       romance:romantic?{pace:s.config.romance,stage:romanceStage(s,r.id),arc:arcOf(s,r.id).desc,arcDetails:s.scene?.arcNotes?.[r.id],dynamic:dynamics[s.scene?.dynamic||'organic'][1]}:'Platonic',
       day:day(s.time),time:clock(s.time),place:spots[s.place].name,activity:activity(r.id,s.time,s)[2],
+      pinnedMemories:dialoguePins(p),commitments:s.config.atlas?socialNotes(s,r.id):undefined,
       relationship:bond(p),nameToldToYou:p.knownName||null,lastingMemories:r.important,
       recentMemories:r.history.slice(-10).map(m=>m.text),visibleOutcomes:outcomes,
       kind:r.quiet?'whisper':r.action?'visible action':'speech',suggestedReply:themeText(r.row.text,r.id),event:r.input

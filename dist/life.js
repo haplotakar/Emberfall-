@@ -1,3 +1,4 @@
+import {meetEnd,socialStep} from './social.js';
 // Small goal planner. Characters spend their own money, prioritize work, and
 // share specific facts with co-located acquaintances. No transcript is sent to an API.
 export const aims={income:'Earn money',social:'Build friendships',duty:'Finish work',rest:'Recover energy'};
@@ -12,7 +13,7 @@ export function planDay(s,cast,only=null){
     const life=n.life,dayIndex=start/1440,urgent=id==='nia'&&dayIndex%3===1;
     const priorities=[
       ['duty',urgent?140:35+(c.goal==='duty'?22:0),'docks','Finishing a delivery',urgent?'An urgent package must leave before nightfall.':'There is work waiting by the water.'],
-      ['income',Math.max(5,60-life.money*3)+(c.goal==='income'?32:0),'market','Trading supplies','Building up savings for the coming week.'],
+      ['income',Math.max(5,60-life.money*3)+(c.goal==='income'?32:0)+(life.loan?52:0),'market','Trading supplies',life.loan?'Earning enough to pay back a loan.':'Building up savings for the coming week.'],
       ['social',30+(dayIndex%3)*12+(c.goal==='social'?35:0),'tavern','Catching up with friends','Keeping in touch with neighbors.'],
       ['rest',100-life.energy+(c.goal==='rest'?28:0),null,'Resting at home','Recovering energy after a long shift.']
     ];
@@ -48,7 +49,10 @@ export function interaction(s,cast,activity,memory,add,witness){
       }
     }
   }
-  if(![510,750,950,1125,1192,1220,1275,1340].includes(m))return;
+  if(![510,750,950,1125,meetEnd,1192,1220,1275,1340].includes(m))return;
+  if(s.config?.atlas&&!cast.elara)return socialStep(s,cast,activity,memory,add,witness);
+  if(m===meetEnd)return;
+  // Preserve the timed clues and conversations from legacy saves.
   const loc=id=>activity(id,s.time,s)[1];
   const pairs=[];
   if(m===1220&&cast.nia&&cast.marcus)pairs.push(['nia','marcus']);

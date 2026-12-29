@@ -25,6 +25,12 @@ For an upgrade, install a newer APK signed with the same key. Choose **Update**.
 
 Serve the static `dist` directory over HTTPS or locally with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`. Open `http://127.0.0.1:8080/`. Add `#portrait` to open the independent portrait tool. The browser edition supports the built-in engine, remote providers and file import/export. Keep the tab open while requests run. The Android model downloads, foreground services and Keystore require the APK.
 
+## Social simulation and memory
+
+In generated worlds, people make plans, meet and repay small loans in local currency. A rotating partner schedule gives even quiet residents a chance to talk. Appointments yield to private visits. An absent resident never learns the location of a private visit from a missed meeting. Background events run entirely in the rules engine. The original scripted interactions remain available in older campaign saves.
+
+Open **Character memory** for a searchable director view. A resident retains up to 90 recent and 500 significant memories. Up to five pins persist independently. Only the active speaker’s pins are added to a model request. The narrator, character replies and game outcomes are kept distinct.
+
 ## Providers and privacy
 
 Worlds, scenes, setup drafts and checkpoints are stored locally in IndexedDB. Browser storage is per site and profile, separate from the APK. There is no automatic sync or server account. **Exported saves can contain private text and full character histories.** Keep them private.
@@ -55,10 +61,12 @@ Use Node.js 24. No paid API call is required. The browser suites use Playwright 
 node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
 export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
-for suite in home wizard neighborhood draft interaction keys pictures reference studio dice release; do
+for suite in home wizard neighborhood draft interaction keys pictures reference studio memory dice release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
+
+To exercise browser storage compatibility, pass the extracted asset directories from builds 2, 3 and 4 to `node test/upgrade.cjs` in that order. This uses one browser origin for all releases.
 
 `node guide.mjs` refreshes the guide. The geographic lookup table is already bundled. To regenerate it, see [test/build-places.py](test/build-places.py).
 

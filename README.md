@@ -87,7 +87,7 @@ Use Node.js 24. No paid API call is required. The browser suites use Playwright 
 node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
 export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
-for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe funds phone phone-setup phone-ai release; do
+for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe funds phone phone-setup phone-ai phone-fit release; do
   node "test/$suite.cjs" || exit 1
 done
 ```

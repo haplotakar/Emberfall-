@@ -86,7 +86,7 @@
 .revealBtn{font-weight:550;font-size:.82rem;min-height:40px;padding:2px 8px;color:#a9d8ff;gap:5px}
 .sharedWith{font-size:.78rem;color:#90dbc9;padding-inline:4px;margin:-3px 0 6px}
 .smsCompose{border-top:1px solid #394153;padding:12px 14px 1px;background:#1b2331}
-#smsInput{display:block;width:100%;padding:10px 14px;background:#101622;border:1px solid #445369;border-radius:20px;resize:none;font:1rem/1.42 var(--ui);min-height:46px;max-height:116px;outline:none;color:#f4f5f8;overflow-wrap:anywhere}
+#smsInput{display:block;width:100%;min-width:0;padding:10px 14px;background:#101622;border:1px solid #445369;border-radius:20px;resize:none;font:1rem/1.42 var(--ui);min-height:46px;max-height:116px;outline:none;color:#f4f5f8;overflow-wrap:anywhere}
 #smsInput:focus{border-color:var(--gold)}
 .smsFooter,.shareDecision{justify-content:space-between;gap:10px}
 .smsFooter{margin-top:9px}
@@ -101,7 +101,7 @@
 .shareDecision{padding:14px 14px 5px;border-top:1px solid #374459}
 @media(max-width:355px){.handset .phead{padding:6px 5px;gap:2px}.handset .phead h2{font-size:1.04rem}.smsName .face{width:32px;height:32px}.smsName small{font-size:.72rem}.handset .phead .ib{width:39px;min-width:39px}.phonePerson button:first-child>.face{width:39px;height:39px}.phonePerson button:first-child{gap:7px}.phonePerson{gap:5px}.phoneList{padding-inline:11px}.phoneWhen time{font-size:.73rem}.smsFooter .primary,.shareDecision button{font-size:.84rem;padding-inline:11px}}
 @media(max-height:560px){#panel.handset{border-radius:20px}.phoneStatus,.phoneHome{display:none}.handset .phead{padding-block:4px}.smsCompose{padding:6px 10px}.smsFooter{margin-top:4px}.phoneHint{padding:6px 13px}.smsLine{margin-bottom:3px}#smsInput{max-height:23dvh}.phoneList{padding-bottom:10px}.phoneTabs{margin:4px 12px}}
-@media(max-height:350px){.smsFooter small,.smsName small{display:none}.smsFooter{margin:0}.smsCompose{display:flex;align-items:flex-end;gap:5px}.smsFooter .primary{padding:6px 10px}.smsFooter svg{display:none}.smsHistory{padding-block:4px}}
+@media(max-height:350px){.smsFooter small,.smsName small{display:none}.smsFooter{margin:0;flex:none}.smsCompose{display:flex;align-items:flex-end;gap:5px}.smsFooter .primary{padding:6px 10px}.smsFooter svg{display:none}.smsHistory{padding-block:4px}}
 
 /* Live and incoming calls */
 #connection{flex:none;padding-top:10px}

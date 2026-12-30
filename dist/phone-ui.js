@@ -1,11 +1,14 @@
+import {contactTitle} from './relationship-titles.js';
+import {hasNumber,labelFor} from './connections.js';
 import {$,ib,btn,choice,icon,esc,panel,toast,area,sel} from './ui.js';
 import {cast,clock,day,present} from './world.js';
 import {dressed} from './wardrobe.js';
 import {residence} from './residences.js';
 import {planChip} from './plans-ui.js';
 import {backendName} from './conversation.js';
-import {hasPhone,phoneContact,connected,canUsePhone,thread,messageByKey,unreadCount,canShow,openingIdea} from './phone.js';
+import {hasPhone,connected,canUsePhone,thread,messageByKey,unreadCount,canShow,openingIdea} from './phone.js';
 import {portrait} from './screen.js';
+import {replyChoices} from './topics-ui.js';
 
 // Unsent drafts live only in this app session, outside exports, checkpoints,
 // character memories and AI prompts. Attaching a text takes an explicit tap.
@@ -21,14 +24,14 @@ export function detach(s,clear=false){
  delete state.queued;
 }
 export function attach(s,id,text){
- if(!canUsePhone(s)||!phoneContact(s.config,id)||!text.trim()||text.length>1800)return false;
+ if(!canUsePhone(s)||!hasNumber(s,id)||!text.trim()||text.length>1800)return false;
  const state=edits(s);state.queued={id,text:text.trim()};state.drafts.set(id,text);
  return true;
 }
 export function queuedNote(s,ai){
  const q=attached(s);if(!q||!cast[q.id])return '';
  return '<div class="envelope"><button type="button" data-act="sms:'+q.id+'">'+icon('message',18)+
-   '<span><b>Text to '+esc(cast[q.id].name)+'</b><small>Ready to send · Tap to edit</small></span></button>'+
+   '<span><b>Text to '+esc(labelFor(s,q.id))+'</b><small>Ready to send · Tap to edit</small></span></button>'+
    ib('detach','close','Remove text from turn')+'</div>'+
    (ai?'<small class="textCost">Speaking and texting can use two AI replies.</small>':'');
 }
@@ -49,17 +52,18 @@ function launch(html){
 }
 const count=n=>n?'<span class="messageCount">'+n+'</span>':'';
 function callButton(s,id){
- return canUsePhone(s)?ib('dial:'+id,'phone','Call '+cast[id].name,'callIcon'):'';
+ return canUsePhone(s)?ib('dial:'+id,'phone','Call '+labelFor(s,id),'callIcon'):'';
 }
 function personRow(s,id,last,summary){
- return '<div class="phonePerson"><button type="button" data-act="sms:'+id+'">'+portrait(dressed(s,id))+'<span><b>'+esc(cast[id].name)+'</b><small>'+esc(summary)+'</small></span>'+
+ const role=contactTitle(s,id);
+ return '<div class="phonePerson"><button type="button" data-act="sms:'+id+'">'+portrait(dressed(s,id))+'<span><b>'+esc(labelFor(s,id))+'</b><small>'+(role?'<span class="phoneRelation">'+esc(role)+'</span> · ':'')+esc(summary)+'</small></span>'+
   '<span class="phoneWhen">'+(last?'<time>'+esc(day(last.time)===day(s.time)?clock(last.time):'Day '+day(last.time))+'</time>':'')+count(unreadCount(s,id))+'</span></button>'+callButton(s,id)+'</div>';
 }
 export function phoneHome(s,tab='messages'){
- const calls=tab==='calls',ids=Object.keys(s.config.cast);
+ const calls=tab==='calls',ids=Object.keys(s.config.cast).filter(id=>hasNumber(s,id));
  const newest=new Map();
  for(const item of s.phone?.book||[])newest.set(item.id,item);
- const order=[...ids].sort((a,b)=>(newest.get(b)?.key||0)-(newest.get(a)?.key||0)||cast[a].name.localeCompare(cast[b].name));
+ const order=[...ids].sort((a,b)=>(newest.get(b)?.key||0)-(newest.get(a)?.key||0)||labelFor(s,a).localeCompare(labelFor(s,b)));
  const history=(s.phone?.book||[]).filter(r=>r.tag==='call').reverse();
  const entry=id=>{
    const last=newest.get(id),draft=edits(s).drafts.get(id);
@@ -68,13 +72,13 @@ export function phoneHome(s,tab='messages'){
  const records=calls?history.map(row=>personRow(s,row.id,row,row.text)).join(''):
   order.map(entry).join('');
  const empty=ids.length?'<div class="emptyPhone">'+icon('phone',32)+'<b>No recent calls</b><small>Tap the phone icon beside a name in Messages to call.</small></div>':
-  '<div class="emptyPhone">'+icon('message',38)+'<b>No contacts yet</b><small>Create a cast member or meet someone in this world to add them here.</small>'+
+  '<div class="emptyPhone">'+icon('message',38)+'<b>No contacts yet</b><small>Exchange numbers in person or give someone yours. You can also start a scene with a call or text.</small>'+
   (canUsePhone(s)?btn('author','Create a character','plus','secondary'):'')+'</div>';
  launch(phoneHead(s,'<h2>Phone</h2>')+
    '<div class="phoneTabs">'+btn('phone','Messages','message',calls?'':'selected')+btn('phone:calls','Calls','phone',calls?'selected':'')+'</div>'+
    (ids.length>5&&!calls?'<input id="findContact" type="search" placeholder="Find a contact" aria-label="Find a contact" autocomplete="off">':'')+
    '<section class="phoneList">'+(records||empty)+'<small id="noContact" hidden>No matching contact.</small></section>'+
-   '<div class="phoneHint">'+icon('lock',15)+'<span>'+(!canUsePhone(s)?'Read only until you finish the current action.':'Only characters in this world. Private until you show a text.')+'</span></div>');
+   '<div class="phoneHint">'+icon('lock',15)+'<span>'+(!canUsePhone(s)?'Read only until you finish the current action.':'Only people you exchanged numbers with. Private until you show a text.')+'</span></div>');
  const filter=$('#findContact');
  if(filter)filter.oninput=()=>{
    let n=0;
@@ -88,13 +92,14 @@ export function phoneHome(s,tab='messages'){
 function bubble(s,row,highlight){
  if(row.tag==='call')return '<div class="callRecord">'+icon('phone',15)+esc(row.text)+' · '+esc(clock(row.time))+'</div>';
  const visit=residence(s.config,row.visitPlace)?btn('places:'+row.visitPlace,'View '+s.config.locations[row.visitPlace],'pin','placeChip'):'';
- const own=row.who==='you',shown=row.shown?.map(id=>cast[id].name).join(', ');
- const show=canUsePhone(s)?'<button type="button" class="revealBtn" data-act="showText:'+row.key+'" aria-label="Show message from '+esc(own?'you':cast[row.id].name)+' at '+esc(clock(row.time))+'">'+icon('eye',15)+' Show</button>':'';
+ const own=row.who==='you',shown=row.shown?.map(id=>labelFor(s,id)).join(', ');
+ const show=canUsePhone(s)?'<button type="button" class="revealBtn" data-act="showText:'+row.key+'" aria-label="Show message from '+esc(own?'you':labelFor(s,row.id))+' at '+esc(clock(row.time))+'">'+icon('eye',15)+' Show</button>':'';
  return '<div class="smsLine'+(own?' sent':'')+(highlight?' highlighted':'')+'" id="sms-'+row.key+'">'+
    '<div class="smsWords">'+esc(row.text)+'</div>'+planChip(row)+visit+'<div class="smsMeta"><time>'+esc(clock(row.time))+'</time>'+(row.source?btn('smsReceipt:'+row.key,backendName(row.source.backend),'','viaModel'):'')+show+'</div>'+
    (shown?'<small class="sharedWith">Shown to '+esc(shown)+'</small>':'')+'</div>';
 }
 export function openMessages(s,id,key=0){
+ if(!hasNumber(s,id))return;
  const c=cast[id],state=edits(s),rows=thread(s,id);
  let priorDay=0;
  const messages=rows.map(row=>{
@@ -103,12 +108,14 @@ export function openMessages(s,id,key=0){
    return date+bubble(s,row,row.key===key);
  }).join('');
  const draft=state.drafts.get(id)||'',other=state.queued&&state.queued.id!==id;
- const compose=canUsePhone(s);
- const title='<div class="smsName">'+portrait(dressed(s,id))+'<div><b>'+esc(c.name)+'</b><small>Private messages</small></div></div>';
+ const compose=canUsePhone(s),replies=compose&&replyChoices(s,id,'text');
+ const relation=contactTitle(s,id);
+ const title='<div class="smsName">'+portrait(dressed(s,id))+'<div><b>'+esc(labelFor(s,id))+'</b><small>'+(relation?esc(relation)+' · ':'')+(present(s).includes(id)?'In the same room · Private texts':'Private messages')+'</small></div></div>';
  launch(phoneHead(s,title,'phone',callButton(s,id))+
-  '<div class="smsHistory" tabindex="0" aria-label="Messages with '+esc(c.name)+'">'+(messages||
-  '<div class="emptyPhone">'+portrait(dressed(s,id),'large')+'<b>'+esc(c.name)+'</b><small>Start a private conversation.<br>Only '+esc(c.name)+' will receive your text.</small></div>')+'</div>'+
-  (compose?'<div class="smsCompose"><textarea id="smsInput" aria-label="Text to '+esc(c.name)+'" rows="1" maxlength="1800" placeholder="Message '+esc(c.name)+'…">'+esc(draft)+'</textarea>'+
+  '<div class="smsHistory" tabindex="0" aria-label="Messages with '+esc(labelFor(s,id))+'">'+(messages||
+  '<div class="emptyPhone">'+portrait(dressed(s,id),'large')+'<b>'+esc(labelFor(s,id))+'</b><small>Start a private conversation.<br>Only '+esc(labelFor(s,id))+' will receive your text.</small></div>')+
+   (replies&&!key?'<div class="pills talkReplies">'+replies+'</div>':'')+'</div>'+
+  (compose?'<div class="smsCompose"><textarea id="smsInput" aria-label="Text to '+esc(labelFor(s,id))+'" rows="1" maxlength="1800" placeholder="Message '+esc(labelFor(s,id))+'…">'+esc(draft)+'</textarea>'+
      '<div class="smsFooter"><small>'+(other?'Replaces the attached text.':'Send from the scene when ready.')+'</small>'+
      btn('attachText:'+id,other?'Replace text':'Add to turn','plus','primary')+'</div></div>':
   '<div class="phoneHint">Finish your current action to write or show a message.</div>'));
@@ -135,14 +142,14 @@ export function openMessages(s,id,key=0){
 }
 export function reviewMessage(s,key,to=''){
  const row=messageByKey(s,key);if(!row)return toast('That message isn’t on the phone anymore.');
- const from=cast[row.id].name,mine=row.who==='you',available=present(s).filter(id=>canShow(s,key,id));
+ const from=labelFor(s,row.id),mine=row.who==='you',available=present(s).filter(id=>canShow(s,key,id));
  const header='<h2>Show one message</h2>',back=to?'showText:'+key:'sms:'+row.id+':'+key;
  const before='<small>'+esc((mine?'You → '+from:from+' → You')+' · '+stamp(row.time))+'</small>';
  const text='<div class="reviewText">'+before+'<p>'+esc(row.text)+'</p></div>';
- const choices=available.map(id=>choice('chooseViewer:'+key+':'+id,cast[id].name,cast[id].role,'',portrait(dressed(s,id)))).join('');
+ const choices=available.map(id=>choice('chooseViewer:'+key+':'+id,labelFor(s,id),cast[id].role,'',portrait(dressed(s,id)))).join('');
  const confirm=to&&available.includes(to);
  launch(phoneHead(s,header,back)+'<div class="phoneReview">'+text+
-   (confirm?'<div class="chosenViewer">'+portrait(dressed(s,to))+'<b>'+esc(cast[to].name)+'</b></div><p>'+esc(cast[to].name)+' can react and remember this message. The rest of the thread stays private.</p>':
+   (confirm?'<div class="chosenViewer">'+portrait(dressed(s,to))+'<b>'+esc(labelFor(s,to))+'</b></div><p>'+esc(labelFor(s,to))+' can react and remember this message. The rest of the thread stays private.</p>':
      '<b>Who’s looking?</b>'+(choices||'<p>No one else nearby can see this message right now. You can show it later.</p>'))+
    '</div>'+(confirm?'<div class="shareDecision">'+btn(back,'Cancel','','secondary')+btn('revealText:'+key+':'+to,'Show message','eye','primary')+'</div>':''));
 }
@@ -153,21 +160,21 @@ export function notification(s,row,busy=false){
  const retry=!busy&&s.lastReply&&s.log[s.lastReply.index]===row?ib('regenerate','refresh','Regenerate reply','retry'):'';
  return '<div class="smsNote'+(mine?' sentNote':'')+(unread?' newNote':'')+'"><button type="button" data-act="sms:'+row.peer+':'+row.phoneKey+'">'+
   (mine?icon('message',16):portrait(dressed(s,row.peer,row.outfit||'base')))+
-  '<span><b>'+esc(mine?'Text sent to '+peer.name:peer.name)+'</b>'+
+  '<span><b>'+esc(mine?'Text sent to '+labelFor(s,row.peer):labelFor(s,row.peer))+'</b>'+
   (!mine?'<small>'+icon('message',14)+(unread?'New text · Tap to read':'Text message')+'</small>':'')+'</span>'+
   '<time>'+esc(clock(row.time))+'</time>'+icon('chev',16)+'</button>'+retry+'</div>';
 }
 export function callBar(s){
  const active=connected(s);if(active?.mode!=='call')return '';
- const id=active.id,mins=s.time-active.since;
- return '<div class="inCall">'+portrait(dressed(s,id))+'<div><b>'+esc(cast[id].name)+'</b>'+
-  '<small>'+icon('phone',13)+' On a call · '+(mins?mins+' min':'Connected')+'</small></div>'+
+ const id=active.id,mins=s.time-active.since,role=contactTitle(s,id);
+ return '<div class="inCall">'+portrait(dressed(s,id))+'<div><b>'+esc(labelFor(s,id))+'</b>'+
+  '<small>'+icon('phone',13)+(role?esc(role):'On a call')+' · '+(mins?mins+' min':'Connected')+'</small></div>'+
   btn('hangup','Hang up','hangup','endCall')+'</div>';
 }
 export function ringingCard(s){
  const id=connected(s)?.id,c=cast[id];
  return '<section class="ringCard"><div class="ringPulse">'+portrait(dressed(s,id),'large')+'</div><div class="ringIdentity"><small>Incoming call</small>'+
-  '<h2>'+esc(c.name)+'</h2><span>'+esc(c.role)+'</span></div>'+
+  '<h2>'+esc(labelFor(s,id))+'</h2><span>'+esc([contactTitle(s,id),c.role].filter(Boolean).join(' · '))+'</span></div>'+
   '<div>'+btn('decline','Decline','hangup','endCall')+btn('answerCall','Answer','phone','acceptCall')+'</div></section>';
 }
 export function openingPicker(cfg,sc,canAdd){

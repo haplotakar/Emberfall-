@@ -1,3 +1,5 @@
+import {participating,remaining} from './pastimes.js';
+import {weeklyAt} from './weekly.js';
 import {playerHome,workKey,roleKey} from './map.js';
 // The explicitly selected, free built-in mode. Use the same state as model
 // dialogue. Choose a concrete answer when the world actually knows one.
@@ -7,6 +9,51 @@ import {homeOf} from './residences.js';
 import {shieldBackground} from './identity.js';
 import {activePlans} from './agenda.js';
 import {recentDialogue} from './conversation.js';
+
+// Only participants know about an ongoing activity. Do not infer
+// off-screen plot details or decide what the player saw.
+function pastimeLine(s,id,text,pick,{dry,formal,upbeat,terse}){
+ const q=s.pastime;
+ if(!participating(s,id))return;
+ const left=remaining(s),seen=q.duration-left;
+ const showing=['movie','show','play'].includes(q.kind);
+ if(/\b(?:how much (?:time|longer|is left)|how long (?:is left|until|till|have we|has it)|what time (?:does|will) (?:this|it|the movie|the film) end|how far (?:in|along))\b/.test(text)){
+   return pick((seen?seen+' minutes in. ':'')+left+' minute'+(left===1?'':'s')+' to go.'+(q.paused?' Whenever we get back to it.':''),
+     q.paused?'We paused it with '+left+' minutes left.':'We’ll be done around '+clock(s.time+left)+'.');
+ }
+ const asks=/\b(?:how (?:are you liking|do you like|is|does)|enjoying|having fun|like (?:the|this|it)|think (?:of|about)|feel about|any good|look(?:s)? good)\b/.test(text);
+ const subject=asks&&/\b(?:this|it|so far|the (?:movie|film|episode|play|concert|show|performance|meal|food|dinner|book|chapter|workout|practice|lesson|recipe|dish))\b/.test(text);
+ if(showing){
+    if(/\b(?:pause|stop for a minute|take a break)\b/.test(text)&&text.includes('?'))
+       return q.paused?'It’s paused. Take your time.':pick('Sure. Want me to get us something to drink?',dry?'Good. I was going to have to ask first.':'Sure. I could use a stretch.');
+    if(/\b(?:have you seen|seen (?:this|it) before|know (?:the ending|what happens))\b/.test(text)){
+       return pick(dry?'You’re fishing for spoilers. I’m keeping quiet.':'I’d rather watch it with you than talk through the ending.',
+          'I don’t remember enough to ruin a surprise.');
+    }
+    if(/\b(?:same |recognize |remember |that )(?:key|book|person|girl|guy|face|voice|place|song|room|house|note|ring|watch)\b/.test(text)){
+       return pick(dry?'I thought so too. Now I’m watching for it to turn up again.':terse?'Looks like it. Good catch.':
+         'Oh, I see what you mean. I nearly missed that.', 'I think so. Let’s see what they do with it.');
+    }
+    if(subject){
+       const early=seen<Math.min(10,q.duration/4);
+       const end=left<=Math.max(5,q.duration/8);
+       if(early)return pick(dry?'Ask me again in ten minutes. Although I did just put my phone away.':formal?'It’s a promising start. I’m curious where this goes.':
+          upbeat?'I’m already leaning forward. I think that’s a yes.':terse?'Good start. Too early to tell.':'I like the opening. Let’s give it a little longer.',
+          'I’m curious enough to keep watching. What made you pick this one?');
+       if(end)return pick(dry?'I hate to admit it, but you picked a good one. They still have time to ruin the ending, though.':
+         'I’m glad we picked this one. I don’t want it to end just yet.', 'I’m going to need a minute to talk about that ending when it’s over.');
+       return pick(dry?'I had a whole list of complaints ready. Trouble is, I’m actually enjoying it.':
+         upbeat?'I love it. We should do this more often.':terse?'Yeah. It’s growing on me.':'I’m enjoying it. It’s moving a little slower than I expected.',
+         'I keep trying to guess what happens next. Are you doing that too?', 'I’m glad we’re watching it together.');
+    }
+ }else if(subject){
+    if(q.kind==='meal')return pick(dry?'I’d tell you it’s awful, but I’m about to ask for seconds.':'I like it. Want to try a bite of mine?', 'That really hit the spot.');
+    if(q.kind==='cooking')return pick('Smells good so far. Want me to get the plates?', 'I need a taste before I decide.');
+    if(q.kind==='training')return pick(terse?'Tiring. Worth it.':'I can feel it in my legs. Give me a minute between rounds.', 'I’m glad you’re here to keep me going.');
+    if(q.kind==='reading')return pick('I keep going back to that first page. There’s something I missed.','I like it so far. Which part stood out to you?');
+    if(q.kind==='study')return pick('I think it’s starting to stick. Want to quiz me?', 'I might need a break soon. My notes are starting to look like one long sentence.');
+ }
+}
 
 export function characterLine(s,id,input,medium=null){
  if(!s.config.atlas||s.usingModel)return;
@@ -21,6 +68,8 @@ export function characterLine(s,id,input,medium=null){
    const choices=items.filter(Boolean);
    return choices.find(choice=>!history.some(h=>h.content.includes(choice)))||choices[(p.topics.other||s.turn)%choices.length];
  };
+ const about= !farewell(text)&&pastimeLine(s,id,text,pick,{dry,terse,formal,upbeat});
+ if(about)return about;
  const plans=activePlans(p,s.time);
  const home=homeOf(s.config,id);
  if(home&&p.anger<15&&p.relation!=='stranger'&&/\b(?:where (?:do you live|is your (?:home|place|apartment|house))|what(?:'s| is) your address)\b/.test(text)){
@@ -32,7 +81,7 @@ export function characterLine(s,id,input,medium=null){
    formal?'Take care on your way back.':dry?'Try to stay out of trouble. At least until I’m there.':upbeat?'See you! I’m glad we got to talk.':terse?'See you. Be safe.':call?'I’ll let you go. It was good hearing your voice.':'I’m glad we had a minute together. Take care.',
    'Until next time.','Bye for now.');
  if(/\b(?:get off|when (?:are you done|do you finish|does (?:your )?(?:class|shift|work) end|will you be free|can you leave)|what time (?:do you finish|are you free|can you leave|does (?:your )?(?:shift|class) end))\b/.test(text)){
-   const scheduled=cast[id].schedule.filter(([m])=>m>s.time%1440);
+   const scheduled=weeklyAt(cast[id],s.time).filter(([m])=>m>s.time%1440);
    const end=scheduled.find(([,key,task])=>key!==where&&!/work|class|shift|study|finish|lecture/i.test(task));
    const plan=plans[0];
    if(plan)return 'I’ve set aside '+clock(plan.time)+' for you. I’ll leave in time to make it.';

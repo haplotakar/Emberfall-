@@ -10,6 +10,30 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Relationship titles in 0.3.14
+
+Open your partner’s card to see both sides of the relationship. For an engaged couple, you might see **Fiancée** and **You’re her fiancé**. Boyfriend or girlfriend, fiancé or fiancée, and husband or wife follow mutual agreements and each character’s details. Titles update on the phone and in character memory. The dialogue model receives the current relationship in private, and earlier memories keep their wording. Existing saves work without restarting a scene.
+
+## Try the world engine in 0.3.13
+
+Open **Settings → Device test** before or after entering a world. Choose the setting, size and detailed cast. Run the benchmark with the app in the foreground. It creates a temporary world in a separate database, simulates two weeks, measures twenty turns with saves, skips a day and checks a reload. No model request or upload is involved. [What the numbers mean and how to reproduce the cloud tests](docs/characters/performance.md).
+
+- **Town life** in the journal shows the age mix, arrivals, public locations and recent visitors. Each town can have 1,000 to 50,000 residents. An opening town starts around 90% of its target. Different district types, world rules, seasons and community events change the simulation. **Travel → Towns & cities** can add another settlement with six places. Absent towns catch up on return.
+- **Characters** separates people you know from strangers. Browse nearby people, choose **Say hello**, and learn a name in conversation. Each scene supports 64 detailed cast members across all towns. Ordinary residents use compact records with personal schedules, changing resources and paired social histories. Unintroduced characters keep seven game days of ordinary memories. Lasting changes, active promises and player pins survive.
+- **Decisions** in Character memory shows personal goals, alternative actions and what happened. The project catalog has 2,000 actions across 25 fields. The planner filters and weighs the choices that suit the person, place and time. You can review the [139 relationship topics](docs/characters/relationship-questions.md) and what makes each possible. Only the player sees the interest indicator. Partners can address long-running issues or serious events without treating every disagreement as a crisis.
+- **Start an activity** under the clock turns a movie, meal or study session into a timed activity with room for conversation. The running clock is optional. Time advances with player actions by default. Set weekly days off on character cards.
+- **Exchange numbers** in person before texting or calling. Asking can result in a refusal. A phone opening, prior saved conversation or an explicit **Already exchanged numbers** setting can establish a contact. A nearby recipient can react visibly or answer out loud without disclosing your text to the room.
+
+## Character life in 0.3.13
+
+- **First moves.** Someone waiting for you, following up on a promise or checking on a friend can reach out. In person they have to be in the same room. In modern worlds they can text or call. **Settings → Characters reaching out** has three levels. The simulation never calls a model while the clock advances. Opening the invitation uses the normal reply path.
+- **Promises.** Open **Journal → Promises** for commitments, confidences and ideas. Review, correct or resolve one, or return to its original text. The engine recognizes common English phrasing. Appointments still live under **Plans**.
+- **Feelings.** Trust, affection, history and recent events inform eight relationship measures. Mood, cause and lingering effects age with world time. Expand **Character memory → Daily life and relationships** to see the director view.
+- **Knowledge.** A direct disclosure, a witnessed transformation, a suspicion, one shown message and a secondhand claim have different sources. **You can tell everyone that the club opens Friday** explicitly permits one trusted person to hear that news later. They receive it as a rumor.
+- **Continuity.** Old saves need no reset. A one-time check looks for clear open topics in the last in-game day of delivered texts. It skips phone promises that might have been fulfilled. Regenerating replaces the speaker’s own promise. Rewind and continued scenes keep their own records.
+
+[Try a garden meeting and follow a character’s decisions](docs/characters/README.md)
+
 ## Edit or delete existing places in 0.3.12
 
 Open **Travel → Places & scenery**. The pencil on a card opens the editor. Tap the card itself for **Edit place**, **Delete place**, **Rooms & areas**, residents and scenery. Larger maps can be searched by place or resident.
@@ -106,6 +130,14 @@ Open **Character memory** for a searchable director view. Supporting characters 
 
 Before a model reply, the engine ranks memories using keywords and synonyms from the speaker’s own history. The model can request one follow-up search. A local model can do this automatically. The OpenRouter control is in **Settings → Character dialogue** and a follow-up can incur another API charge. The Android foreground service handles both passes if the WebView is closed. The local search snapshot is held in memory only. An AI request includes the speaker’s selected context and matching entries. Search results are bounded. Models can miss information or hallucinate.
 
+## Local database and backups
+
+The Android package serves its bundled files from a stable, app-private origin. The game runs as JavaScript in Android System WebView. **IndexedDB** holds the scene library, active timeline, character memories and preferences. Android handles secure key storage, file transfers, background jobs and optional native inference. An installation and a regular browser have independent databases.
+
+One read/write transaction updates a scene and its last twelve rewind points. The timeline indexes immutable versions of individual people, configuration, large art strings and population pages. Unchanged records can be reused. Every record is scoped to one scene. An aborted transaction preserves the previous head. Older single-record saves upgrade on their next successful save. Erasing a scene removes its records and checkpoints.
+
+**Export current save** writes one portable JSON scene with private thoughts and phone history. Keep it private. It excludes credentials and the rewind stack. A 96 MiB limit applies. Android stages the backup in chunks to avoid a large single bridge call. If a large illustrated export fails, the smaller backup option omits custom pictures. Importing adds a new timeline. Keep a backup before uninstalling, clearing app data or changing devices.
+
 ## Providers and privacy
 
 Worlds, scenes, setup drafts and checkpoints are stored locally in IndexedDB. Browser storage is per site and profile, separate from the APK. There is no automatic sync or server account. **Exported saves can contain private text and full character histories.** Keep them private.
@@ -138,12 +170,19 @@ node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
 export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
 node test/map-stress.mjs
-for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
+node test/inner-life-stress.mjs
+node test/decisions-stress.mjs
+node test/population-stress.mjs
+node test/device-benchmark.cjs
+node test/turn-benchmark.cjs
+for suite in home device-test save-frames relationship-titles population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
 
-The rollback test interrupts a browser database transaction after the scene and private memories have been written. It checks the editor, the save and the rewind list before retrying the change.
+The device test uses the Android content security policy. The save-frames test injects a quota error during a multi-store transaction, checks valid references after 22 timeline changes, verifies two independent caches, reloads 12 rewind points and proves that deleting one world leaves the other intact. The population stress test compares all 120 resident pages after a single week skip and 10,080 one-minute updates.
+
+The map rollback test interrupts a browser database transaction after the scene and private memories have been written. It checks the editor, the save and the rewind list before retrying the change.
 
 The map stress test runs 1,020 actions across 12 fictional worlds. Each step advances time and round-trips the save through the importer. It checks the active location and room, NPC schedules, appointment history and current objective.
 
@@ -157,6 +196,12 @@ The optional seventh directory is the extracted 0.3.10 build. The upgrade test l
 
 The optional eighth directory contains the extracted 0.3.11 build. It checks an existing apartment, edited room, resident, appointment, deletion and recovery across a real database upgrade.
 
+The optional ninth directory contains the extracted 0.3.12 build. It verifies one-time recovery of delivered promises, the speaker’s identity, trust, time and isolation across two real reloads.
+
+Pass the extracted 0.3.13 assets to `node test/relationship-titles.cjs PATH` to exercise an in-place upgrade. The test checks existing memories, both sides of a relationship, the phone and the character editor. Without a path it uses the current version to create the save.
+
+Run `node test/local-life.mjs OUT` to capture four fictional character scenarios for the local GGUF runner. They cover the first move at a waiting spot, a promise after the conversation has aged out, an apology and an incoming call. The test checks for private information from another speaker or a thought in the outgoing context.
+
 To inspect model behavior without a network, run `node test/local-dialogue.mjs OUT` with an empty output directory. It writes synthetic call, text and in-room prompts for two character profiles. The host target in `android/CMakeLists.txt` accepts a locally supplied GGUF followed by the generated prompt files. The optional host target `contact-format-test` takes a GGUF path and checks valid and invalid local dialogue formats using its vocabulary only. `test/meeting.cjs` exercises two rejected replies followed by the player’s explicit retry, then verifies that moving to the right room completes the appointment. Set `LOCAL_MEETING_REPLY` to the path of a host call sample to replay that final reply with the local bridge. Save an individual host response under the prompt name with a `.answer` suffix and rerun the command to verify how the app would render it. The Android and browser transport comparison in `test/dialogue-wire.mjs` uses a host JSON implementation and a fake HTTPS connection. No API credentials are required.
 
 `node guide.mjs` refreshes the guide. The geographic lookup table is already bundled. To regenerate it, see [test/build-places.py](test/build-places.py).
@@ -165,6 +210,7 @@ To inspect model behavior without a network, run `node test/local-dialogue.mjs O
 
 * `dist/app.js`, `home.js`, `maker.js` and `screen.js` implement navigation, creation and play.
 * `dist/conversation.js`, `voice.js`, `performance.js`, `perspective.js` and `local-dialogue.js` prepare speaker context, render model output and record the reply source.
+* `dist/inner-life.js`, `feelings.js`, `knowledge.js`, `commitments.js` and `initiative.js` track personal evidence, obligations and attitudes. `commitments-ui.js` exposes the journal and director controls.
 * `dist/map.js`, `map-changes.js`, `residences.js` and `room-editor.js` manage changing addresses, room layouts, historical references and daily destinations.
 * `dist/plans.js`, `plan-language.js`, `agenda.js`, `plans-ui.js` and `rooms.js` handle proposals, appointments, the calendar and room occupancy.
 * `dist/phone.js`, `phone-ui.js` and `phone.css` implement private threads, message sharing, incoming calls and the in-world handset.

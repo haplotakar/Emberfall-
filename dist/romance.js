@@ -122,7 +122,8 @@ export const routeNames=Object.keys(routes);
 export const dereNames=Object.keys(dere);
 export function eligible(s,id){
   const p=s.people[id],sc=s.scene;
-  return !!p&&!p.noRomance&&!p.rejected&&s.config.romance!=='off'&&(!sc||sc.focus.includes(id));
+  return !!p&&!p.life?.partnerId&&!p.noRomance&&p.relation!=='family'&&!p.rejected&&s.config.romance!=='off'&&
+    (!s.exclusiveWith||s.exclusiveWith===id)&&(!sc||sc.focus.includes(id)||p.dating===true);
 }
 export function arcOf(s,id){return routes[s.scene?.arcs?.[id]]||routes['Open-ended'];}
 export function vibeOf(s,id){return dere[s.config.cast[id].dere]||dere.Natural;}

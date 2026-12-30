@@ -17,7 +17,7 @@ const assert=require('node:assert/strict');
     const {sceneDefaults,buildScene}=await import('./scenes.js'),{play}=await import('./engine.js'),db=await import('./store.js');
     const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',home:'Studio apartment',household:'I live alone'}));
     cfg.title='Tokyo at first light';cfg.player.name='Ren';cfg.encounters='off';
-    for(let i=0;i<64;i++)cfg.cast['guest'+i]={...extraPerson(i),name:i?'Friend '+i:'Mio-Seigetsu-Kurokawa-of-the-Hidden-Garden',role:'Journalist',relation:'friend',base:'market'};
+    for(let i=0;i<64;i++)cfg.cast['guest'+i]={...extraPerson(i),sharedNumber:true,name:i?'Friend '+i:'Mio-Seigetsu-Kurokawa-of-the-Hidden-Garden',role:'Journalist',relation:'friend',base:'market'};
     const s=buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',title:'Contacts',guests:['guest1','guest2'],time:'10:05',place:'home',closed:true,contactMode:'text',contactId:'guest0',contactLine:'Take a look at this. '+'山'.repeat(845)});
     s.id='edge';s.world='world';s.savedAt=Date.now();
     const result=play(s,{sms:{id:'guest0',text:'<script>window.NOPE=true</script> 🐉\n'+'X'.repeat(1750)}}).s;

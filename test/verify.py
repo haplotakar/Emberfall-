@@ -21,7 +21,7 @@ with apk.open('rb') as stream,ZipFile(apk) as bundle:
  assert actual==expected,actual^expected
  for key in expected:assert bundle.read('assets/'+key)==(assets/key).read_bytes(),key
  dex=bundle.read('classes.dex')
- for token in [b'EmberNative',b'hasApiKey',b'forgetApiKey',b'saveApiKey',b'AndroidKeyStore',b'https://openrouter.ai/api/v1/images',b'input_references',b'ReplyService',b'readReply',b'startReply',b'PortraitService',b'newPicture',b'listPictures',b'readPicture',b'Emberfall']:assert token in dex,token
+ for token in [b'BackupFile',b'beginSave',b'savePart',b'finishSave',b'cancelSave',b'EmberNative',b'hasApiKey',b'forgetApiKey',b'saveApiKey',b'AndroidKeyStore',b'https://openrouter.ai/api/v1/images',b'input_references',b'ReplyService',b'readReply',b'startReply',b'PortraitService',b'newPicture',b'listPictures',b'readPicture',b'Emberfall']:assert token in dex,token
  r=bundle.getinfo('resources.arsc');stream.seek(r.header_offset+26)
  assert not r.compress_type and (r.header_offset+30+sum(struct.unpack('<HH',stream.read(4))))%4==0
  assert [n for n in names if n.endswith('.so')]==['lib/arm64-v8a/libember.so']

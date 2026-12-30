@@ -18,7 +18,7 @@ const k='guest0',b='guest1',u='guest2';
 function scene({line,time='11:00',place='home',guests=[],encounters='off',count=2,closed=false}={}){
  const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',job:'University studies as an adult',household:'I live alone',people:'Nobody yet'}));
  cfg.player.name='Ren Hayashi';cfg.encounters=encounters;cfg.dice='story';
- for(let i=0;i<count;i++)cfg.cast['guest'+i]={...extraPerson(i),name:['Kaede Ito','Jin Tomo','Akira Hayashi'][i],role:i?'Artist':'Classmate',base:i?'market':'work',goal:'social',style:i?'Direct':'Wry',dere:i?'Kuudere':'Tsundere',relation:'friend',personality:'A ceramicist with a quick sense of humor',history:'The pottery club.'};
+ for(let i=0;i<count;i++)cfg.cast['guest'+i]={...extraPerson(i),sharedNumber:['modern','arcane'].includes(cfg.preset),name:['Kaede Ito','Jin Tomo','Akira Hayashi'][i],role:i?'Artist':'Classmate',base:i?'market':'work',goal:'social',style:i?'Direct':'Wry',dere:i?'Kuudere':'Tsundere',relation:'friend',personality:'A ceramicist with a quick sense of humor',history:'The pottery club.'};
  return buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',place,time,guests,closed,...(line?{contactMode:'text',contactId:k,contactLine:line}:{})});
 }
 const recover=s=>readSave(JSON.stringify(s));
@@ -183,7 +183,12 @@ test('An unplanned visit or looking around is usually quiet, including during a 
    s=act(s,command);if(s.place!=='work')assert.deepEqual(Object.keys(s.people),[]);
  }
  assert.equal(s.config.cast.guest0.role,'Classmate');
- assert.match(s.log.find(x=>x.who==='narrator'&&x.text.includes('Classmate')).text,/timetable/);
+ const arrival=s.log.find(x=>x.who==='narrator'&&x.text.includes('Classmate')).text;
+ assert.match(arrival,/Komorebi University/);
+ if(s.config.cast.guest0.residentId!=null){
+    assert.match(arrival,/You cross paths at Campus entrance/);
+    assert.ok(arrival.includes(s.config.cast.guest0.detail));
+ }else assert.match(arrival,/timetable/);
  s=speak(s,'Goodbye.').s;
  for(const command of ['Go to the café','Go to the market','Go to the station','Go to the park','Look around','Return to the university','Look around']){
    s=act(s,command);assert.equal(Object.keys(s.people).length,1,command);

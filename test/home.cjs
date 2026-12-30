@@ -10,7 +10,10 @@ const assert=require('node:assert/strict');
  const home=()=>p.locator('#welcome .worldHeading').waitFor();
  const snap=async n=>{await shot(p,n);await check();};
  await home();assert.equal(await count(),0);assert.equal(await p.locator('[data-act=sample],[data-act=ribbon]').count(),0);
- await snap('Welcome');await hit('create');await p.locator('[data-act="mk:preset:modern"]').waitFor();await hit('close');
+ await snap('Welcome');
+ await hit('settings');await hit('help');
+ assert.match(await p.locator('#panel').innerText(),/Settings → Device test/);
+ await hit('close');await check();await hit('create');await p.locator('[data-act="mk:preset:modern"]').waitFor();await hit('close');
  const make=([type,name,player,scene,place,world,id])=>p.evaluate(async([type,name,player,scene,place,world,id])=>{
     const {blankConfig}=await import('./settings.js'),{fillWorld,generateWorld}=await import('./geography.js');
     const {sceneDefaults,buildScene}=await import('./scenes.js'),db=await import('./store.js');

@@ -39,7 +39,12 @@ int main(int argc,char** argv){
     const auto call=contactGrammar(R"({"kind":"call","event":"Are you free?"})");
     verify(accepts(v,call,"speech",R"("I have class in a minute.")"));
     verify(!accepts(v,call,"speech","I check my watch. *nods*"));
-    verify(contactGrammar(R"({"kind":"text","event":"hi"})").empty());
+    const auto text=contactGrammar(R"({"kind":"text","event":"hi"})");
+    verify(accepts(v,text,"speech",R"("Gimme a second 🙂")"));
+    verify(accepts(v,text,"root",R"({"recall":"lunch tomorrow"})"));
+    verify(!accepts(v,text,"speech","I sit down. *I sigh.*"));
+    verify(!accepts(v,text,"speech","\"Hey.\"\nI start walking."));
+    verify(!accepts(v,text,"speech",R"("Hey *waves*")"));
     verify(contactGrammar(R"({"kind":"speech","meetingSpot":"Library"})").empty());
     verify(contactGrammar(R"({"kind":"call","event":"\"meetingSpot\":\"test\""})")==call);
     verify(contactGrammar(R"({"kind":"call","meetingSpot":"hello\\n\"bad"})")==call);

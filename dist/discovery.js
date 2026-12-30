@@ -1,5 +1,6 @@
 // Place suggestions contain no actions. The player decides whether to put a
 // suggestion on the map. Never inspect player thoughts, keys or model notes.
+import {townInfo} from './locality.js';
 import {modernWorld,countryInfo,fold} from './regions.js';
 export const siteLimit=64;
 export const siteTypes={home:'Home',apartment:'Apartment',tavern:'Café or gathering place',market:'Shop or market',park:'Nature or open space',work:'Workplace or school',docks:'Transport hub',landmark:'Landmark'};
@@ -45,7 +46,7 @@ export function makeSite(cfg,text,kind,description=''){
  const type=Object.hasOwn(siteTypes,kind)?kind:classifyPlace(name);
  return {name,kind:type,description:String(description||'').trim().slice(0,460)||describeSite(cfg,name,type)};
 }
-export function registerSite(cfg,candidate){
+export function registerSite(cfg,candidate,town='local'){
  const site=makeSite(cfg,candidate.name,candidate.kind,candidate.description);
  if(site.key)return {cfg,key:site.key};
  const old=cfg.atlas,extra=old.extra||{};
@@ -53,15 +54,16 @@ export function registerSite(cfg,candidate){
  let i=1;while(extra['site'+i])i++;
  const key='site'+i;
  let seed=0;for(const ch of site.name)seed=(Math.imul(seed,31)+ch.codePointAt(0))>>>0;
- const info={kind:site.kind,x:1+seed%12,y:1+Math.floor(seed/13)%10};
+ if(town!=='local'&&!Object.hasOwn(old.towns||{},town))throw Error('Choose a town on the map.');
+ const info={...(town==='local'?{}:{town}),kind:site.kind,x:1+seed%12,y:1+Math.floor(seed/13)%10};
  const atlas={...old,extra:{...extra,[key]:info},names:{...old.names,[key]:site.name},descriptions:{...old.descriptions,[key]:site.description}};
  return {cfg:{...cfg,atlas,locations:{...cfg.locations,[key]:site.name}},key};
 }
 const generic=['Lantern','Amber','Linden','Willow','Harbor','Violet','Honey','Juniper','Bluebell','Dawn','Saffron','Cedar','Penrose'];
 const japan=['Suzume','Aoba','Kitsune','Hoshino','Natsume','Momiji','Asahi','Hibari','Ame','Tsubaki','Kōyō','Shizuku','Usagi'];
 const fantasy=['Starfall','Moonwell','Hearthwood','Larkspur','Elderwind','Silverleaf','Foxglove','Bellwater','Ashwing','Crownstone','Sunward','Cinder','Cloudveil'];
-export function offerSite(cfg,n=0){
- const t=cfg.atlas;if(!t||siteKeys(cfg).length>=siteLimit)return null;
+export function offerSite(cfg,n=0,town='local'){
+ const t=townInfo(cfg,town);if(!t||siteKeys(cfg).length>=siteLimit)return null;
  const modern=modernWorld(cfg.preset),jp=modern&&countryInfo(t.country)?.[0]==='JP';
  const first=modern?(jp?japan:generic):fantasy;
  const last=modern?['Café',jp?'Shrine':'Gallery',t.water?'Pier':'Gardens','Bookshop',t.rural?'Trail':'Station',jp?'Tea House':'Bakery','Bridge','Market']:

@@ -1,5 +1,10 @@
-import {playerHome,placeKind,roleKey,storyKey,startKey,isAddress} from './map.js';
-import {destination} from './discovery.js';
+import {snapshot} from './snapshot.js';
+import {exchangeMinutes,pastimeCommand,participating,remaining} from './pastimes.js';
+import {activityCommand,watchParty} from './leisure.js';
+import {namedDestination,nearbyDestination} from './towns.js';
+import {currentTown} from './locality.js';
+import {hasNumber,labelFor,knownToPlayer} from './connections.js';
+import {playerHome,placeKind,roleKey,storyKey,startKey} from './map.js';
 import {laterPlan} from './plan-language.js';
 import {roomMove,farewell,areaKey} from './rooms.js';
 import {homeReference,homeOf} from './residences.js';
@@ -10,11 +15,14 @@ import {investigate} from './heritage.js';
 import {useMagic} from "./magic.js";
 import {missionTurn,questMoves} from './adventure.js';
 import {activate,canonical} from "./settings.js";
-import {meet,canMeet,seeksContact,sharesHome} from './encounters.js';
+import {approachResident,meet,canMeet,seeksContact,sharesHome} from './encounters.js';
 import {formatMoney} from './regions.js';
 import {transfer,walletAmount} from './finance.js';
 import {dialoguePrompt} from "./dialogue.js";
-import {connected,phoneContact,finishContactTurn,sendText,showText,canUsePhone,validText} from './phone.js';
+import {currentContact,motivation,openingWords,deliveredContact} from './initiative.js';
+import {meetingNow} from './plans.js';
+import {followThrough} from './commitments.js';
+import {acceptIncoming,connected,finishContactTurn,sendText,showText,canUsePhone,validText} from './phone.js';
 import {cast,ids,spots,items,begin,clock,day,add,adjust,advance,arrival,clamp,clue,grant,memory,note,observe,parseWait,present,travel} from './world.js';
 import {answer,targetOf,talk,settle} from './dialogue.js';
 
@@ -81,6 +89,7 @@ function use(s,k){
   grant(s,k,-1);add(s,'event',items[k].name+'   ·   +'+heal(s,k==='bread'?3:6)+' health');
 }
 function skip(s,n,rest){
+  if(rest)delete s.pastime;
   const was=day(s.time);advance(s,n,!rest);
   if(rest){s.mana=Math.min(s.config.player.maxMana,s.mana+Math.floor(n/60)*Math.ceil(s.config.player.maxMana*s.config.laws.regen/100));heal(s,Math.max(1,Math.floor(n/60)));observe(s);}
   const dur=[n>=60?Math.floor(n/60)+' h':'',n%60?n%60+' min':''].filter(Boolean).join(' ');
@@ -145,7 +154,7 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
   if(action&&/\b(eat|use|drink|consume)\b/.test(a)&&/bread|tonic|potion/.test(a))return use(s,/bread/.test(a)?'bread':'tonic');
   if(action&&/^(?:i )?(?:buy|purchase|get|pick up) (?:a |some |an )?(?:starflower|flower|bread|tonic|herbal tonic)/.test(a)){
     if(placeKind(s.config,s.place)!=='market'){
-      const market=spots[roleKey(s.config,'market')];
+      const market=spots[roleKey(s.config,'market',currentTown(s))];
       return add(s,'narrator',market?'You can buy those at '+market.name+'.':'Add a shop or market in Places & scenery to buy supplies.',{literal:true});
     }
     const k=/flower/.test(a)?'flower':/bread/.test(a)?'bread':'tonic',price={bread:1,flower:2,tonic:3}[k];
@@ -159,6 +168,7 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
     /\b(search|investigate|inspect|open|unlock|check|examine|use|look for|look under|pick|pry|break into|rummage)\b/.test(a);
   if(action&&investigateSpot&&!/\b(eyes|door|bag|inventory)\b/.test(a))return search(s,random);
   if(action&&/^(?:i )?(?:work(?: (?:a |the |my |another |one )?(?:shift|hour|job|overtime|here)\b| (?:for|at|until)\b|$)|earn (?:some )?gold|help unload)/.test(a)){
+    delete s.pastime;
     advance(s,59);s.coins+=3;add(s,'event','One hour of work   ·   +'+formatMoney(s.config,3),{literal:true});
     if(s.config.atlas)return add(s,'narrator','An hour of work is done. Your earnings are in your pocket.');
     return add(s,'narrator',s.place==='docks'?'The last crate lands on the jetty. A deckhand counts three coins into your hand.':placeKind(s.config,s.place)==='market'?'A fruit seller pays you for an hour of sorting apples.':'The kitchen pays you for an hour of washing up.');
@@ -176,7 +186,7 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
     if(!success){s.hp=Math.max(0,s.hp-3);add(s,'event','−3 health');}
     say(success?'“Back off!” '+cast[id].name+' stumbles out of reach, watching your hands.':'“What are you doing?” '+cast[id].name+' shoves you hard against a post.');
     if(!s.hp){
-      const lost=Math.min(3,s.coins);s.coins-=lost;advance(s,120,false);s.hp=5;s.place=roleKey(s.config,'tavern')||startKey(s.config);delete s.room;observe(s);
+      const lost=Math.min(3,s.coins);s.coins-=lost;advance(s,120,false);s.hp=5;delete s.pastime;s.place=roleKey(s.config,'tavern',currentTown(s))||startKey(s.config);delete s.room;observe(s);
       add(s,'narrator','You come to at '+spots[s.place].name+' two hours later. Someone has bandaged your head. The healer took '+formatMoney(s.config,lost)+'.',{literal:true});arrival(s);
     }
     return;
@@ -223,22 +233,24 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
 
 // Apply a complete turn to a copy. A failed or interrupted AI request never has
 // to run the clock, inventory changes, or random checks a second time.
-export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null,routeKey=null},random=Math.random,viaModel=false){
+export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null,routeKey=null,residentId=null},random=Math.random,viaModel=false){
   activate(prev.config);
   if(sms){
-    if(!canUsePhone(prev)||!validText(prev.config,sms))throw Error('That text can’t be sent right now.');
+    if(!canUsePhone(prev)||!validText(prev.config,sms)||!hasNumber(prev,sms.id))throw Error('That text can’t be sent right now.');
     // Resolve the room first, including any roll. Only the actual recipient
     // gets the text. A roll preview never delivers or charges a second time.
     const result=play(prev,{text,mode,target},random,viaModel),next=result.s;
     const originalTurn=next.turn;
     next.turn=Math.max(prev.turn+1,originalTurn);
-    sendText(next,sms,result.requests,answer,dialoguePrompt);
+    const physical=prev.place===next.place&&areaKey(prev)===areaKey(next)&&!next.trip&&
+      present(prev).includes(sms.id)&&present(next).includes(sms.id)?interpret(text.slice(0,2500),mode).actions.join(' '):'';
+    sendText(next,sms,result.requests,answer,dialoguePrompt,physical);
     notePlace(next,result.requests.at(-1).row,false);
-    if(next.time===prev.time&&!next.trip&&!next.invite)advance(next,1);
+    if(next.time===prev.time&&!next.trip&&!next.invite&&!result.activityHandled)advance(next,exchangeMinutes(next,sms.text));
     observe(next);
     return result;
   }
-  const s={...structuredClone({...prev,config:null}),config:prev.config},requests=[];
+  const s=snapshot(prev),requests=[];
   // Never create a fallback message, SMS notification or NPC memory for a pending model turn.
   useModel(s,viaModel);
   if(viaModel)Object.defineProperty(requests,'viaModel',{value:true});
@@ -247,16 +259,38 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   // invented player dialogue or action, and never runs from a timer.
   if(lead){
     const {id,channel=null}=lead;
+    const cue=lead.outreach?currentContact(s,present(s)):null;
+    if(lead.outreach&&(!cue||cue.id!==id||cue.channel!==channel||cue.at!==lead.at))throw Error('That moment has passed.');
+    const reason=cue?motivation(s,cue):undefined;
+    const opening=cue&&!viaModel?openingWords(s,cue,meetingNow(s,id)?.at):'';
+    if(cue&&channel==='call'&&!acceptIncoming(s,id,cue.promise))throw Error('The call cannot connect right now.');
     const call=connected(s);
-    const allowed=channel==='text'?canUsePhone(s)&&phoneContact(s.config,id):
+    const allowed=channel==='text'?canUsePhone(s)&&hasNumber(s,id):
       channel==='call'?call?.mode==='call'&&call.id===id:
       channel===null&&!call&&!s.trip&&present(s).includes(id);
-    if(!viaModel||!allowed||s.pending||s.pendingCheck)throw Error('Choose an available character and dialogue model.');
+    if(!viaModel&&!cue||!allowed||s.pending||s.pendingCheck)throw Error('Choose an available character and dialogue model.');
     s.turn++;
-    answer(s,id,'','',requests,{initiative:true,channel,quiet:!!channel});
+    const line=opening&&channel!=='text'?'“'+opening+'”':opening;
+    if(!viaModel&&channel==='text')followThrough(s,id,'text','npc',cue.promise);
+    answer(s,id,'',line,requests,{initiative:true,channel,quiet:!!channel,motivation:reason,questionTopic:cue?.question});
+    if(cue?.promise)requests[0].contactPromise=cue.promise;
+    if(cue){
+      requests[0].outreachReason=cue.reason;
+      if(!viaModel)deliveredContact(s,id,cue.reason);
+    }
     requests[0].prompt=dialoguePrompt(s,requests[0]);
-    advance(s,1);observe(s);
+    advance(s,exchangeMinutes(s));observe(s);
     return {s,requests};
+  }
+  if(residentId!==null){
+    const id=approachResident(s,residentId);
+    if(!id)throw Error('That person is no longer available here.');
+    s.turn++;
+    if(viaModel){
+       talk(s,id,'I walk over to say hello.',requests,true);
+       for(const r of requests)r.prompt=dialoguePrompt(s,r);
+    }
+    advance(s,1);observe(s);return {s,requests};
   }
   if(show){
     if(!showText(s,show.key,show.id,requests,answer,dialoguePrompt))throw Error('Choose an available person nearby.');
@@ -322,6 +356,21 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     }
     return finish();
   }
+  const activeCommand=action&&s.config.atlas&&pastimeCommand(s,parsed.actions.join(' '));
+  if(activeCommand){
+    const companion=target||s.last;
+    if(activeCommand.type==='begin')activeCommand.participants=watchParty(s,visible,companion);
+    if(activityCommand(s,activeCommand)){
+       if(mixed){
+         const other=targetOf(s,canonical(words),target)||Object.keys(s.pastime?.companions||{})[0];
+         if(other&&present(s).includes(other)){
+            talk(s,other,visible,requests,true);
+            for(const r of requests){r.prompt=dialoguePrompt(s,r);notePlace(s,r.row);}
+         }
+       }
+       return {...finish(),activityHandled:true};
+    }
+  }
   if(inviteTurn(s,userRow,target,requests))return finish();
   if(action&&clothingTurn(s,userRow)){
     const speaker=targetOf(s,canonical(visible),target);
@@ -343,14 +392,14 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
       const die=1+Math.floor(random()*sides);
       add(s,'roll','d'+sides+'   ·   You rolled '+die,{die,sides,rolledOn:s.turn});return finish();
     }
-    const directed=(s.config.atlas&&destination(s.config,parsed.actions.join(' '))?.key)||Object.keys(spots).find(k=>!isAddress(s.config,k)&&placeKind(s.config,k)===k&&new RegExp('(?:^|\\s)'+k+'(?:$|\\s|[,.!?])').test(a));
+    const directed=s.config.atlas&&namedDestination(s,parsed.actions.join(' '))?.key;
     const ref=homeReference(s.config,parsed.actions.join(' '),targetOf(s,canonical(visible),target));
     if(ref?.unmapped&&/\b(walk|head|return|visit|go|travel|move|run|enter|ride|fly|teleport)\b/.test(a)&&!laterPlan(visible)){
       add(s,'event','Choose a home in Places & scenery and assign the resident. Use their full name if two people share a name.',{literal:true});
       return finish();
     }
-    const to=ref?.key||directed||Object.keys(spots).find(k=>spots[k].aliases.test(a));
-    if(to&&to!==s.place&&!laterPlan(visible)&&/\b(walk|head|return|visit|go|travel|move|run|back|enter|step|ride|fly|make my way|leave|teleport)\b/.test(a)){
+    const to=ref?.key||directed||nearbyDestination(s,spots,a);
+    if(to&&to!==s.place&&!laterPlan(visible)&&/\b(walk|head|return|visit|go|travel|move|run|back|enter|step|ride|fly|drive|sail|make my way|leave|teleport)\b/.test(a)){
       speakBeforeLeaving();
       prepareForTrip(s,['player'],to,s.config.atlas?.transport);
       travel(s,to,()=>meet(s,parsed.actions.join(' '),seeksContact(a)));
@@ -393,7 +442,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     requests.forEach(r=>{r.departed=true;});
     partWays(s,id);
   }
-  advance(s,1);
+  advance(s,s.time===prev.time?exchangeMinutes(s,visible):1);
   for(const r of requests)notePlace(s,r.row);
   return finish();
 }
@@ -402,6 +451,14 @@ export function suggestions(s){
   if(s.trip||s.invite||connected(s))return [];
   const here=present(s),q=s.quest,tips=[];
   const tip=(label,text,icon='chat',mode='do',target=null)=>tips.push({label,text,icon,mode,target});
+  if(s.pastime){
+    const q=s.pastime,id=here.find(id=>participating(s,id));
+    if(id)tip('Ask how it’s going','How are you liking this so far?','chat','say',id);
+    tip(q.paused?'Resume':'Pause',q.paused?'Resume':'Pause','hourglass');
+    if(!q.paused&&remaining(s)>10&&tips.length<2)tip('Continue 10 min','Skip ahead 10 minutes','clock');
+    tip('Finish · '+remaining(s)+' min','Finish','check');
+    return tips;
+  }
   if(atDoor(s)){
     const host=here.find(id=>homeOf(s.config,id)===s.place);
     if(!host)tip('Knock','Knock on the door','pin');
@@ -429,7 +486,8 @@ export function suggestions(s){
   if(q.free&&here.length){
     const id=here.includes(s.last)?s.last:here[0];
     if(s.people[id].confessed){tip('Accept the date','Yes, I feel the same.','heart','say',id);tip('Stay friends','Let’s stay friends.','chat','say',id);}
-    else if(!s.usingModel&&!s.people[id].met)tip('Get to know '+cast[id].name,'Tell me about yourself.','chat','say',id);
+    else if(!knownToPlayer(s.people[id]))tip('Ask their name','What should I call you?','chat','say',id);
+    else if(!s.usingModel&&!s.people[id].met)tip('Get to know '+labelFor(s,id),'Tell me about yourself.','chat','say',id);
   }
   // When a conversation is underway the composer offers controls.
   // Keep story decisions, but don't repeatedly suggest the same player lines.
@@ -442,7 +500,7 @@ export function suggestions(s){
       if(s.place===a.lead.at)tip('Investigate','Look around','search');
       else tip('Visit '+spots[a.lead.at].name,'Go to '+spots[a.lead.at].name,'map');
     }else if(!here.length){
-      const tavern=roleKey(s.config,'tavern');
+      const tavern=roleKey(s.config,'tavern',currentTown(s));
       if(tavern&&s.place!==tavern)tip('Visit '+spots[tavern].name,'Go to '+spots[tavern].name,'map');
     }
   }

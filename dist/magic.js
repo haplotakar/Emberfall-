@@ -1,4 +1,5 @@
 import {inCostume,garment} from './wardrobe.js';
+import {learnNature} from './knowledge.js';
 import {selfAware,familiarWith,guardianKnowledge} from './identity.js';
 import {add,adjust,advance,cast,memory,note,present,clamp} from './world.js';
 export const pools={Human:100,Dragon:5000,Elf:300,'Half-elf':200,Demon:1500,Angel:2500,Spirit:700,Vampire:800,Werewolf:200,Kitsune:900,Fae:650,Beastfolk:150,Merfolk:350,Shapeshifter:450,Android:0,Celestial:10000,'Reincarnated hero':1000,Custom:100};
@@ -28,8 +29,8 @@ export function mayCast(cfg,person){
 export function knowsNature(pc,relation,other){
   return guardianKnowledge(pc,other)??familiarWith(pc,relation);
 }
-export function seenForm(s,id){
-  const pc=inCostume(s.config.player,garment(s,'player')),flying=s.trip?.flyer==='player',aware=s.people[id]?.knowsForm||s.transformed||!pc.hidden;
+export function seenForm(s,id,publicOnly=false){
+  const pc=inCostume(s.config.player,garment(s,'player')),flying=s.trip?.flyer==='player',aware=!publicOnly&&s.people[id]?.knowsForm||s.transformed||!pc.hidden;
   return {visible:s.transformed||flying?(pc.trueLook||speciesOf(pc)):(pc.appearance||pc.form||'Traveler'),nature:aware?speciesOf(pc):pc.form||'Human',abilities:aware?pc.abilities:undefined};
 }
 export function useMagic(s,a,id,check,random,action=true,reply=(speaker,text)=>add(s,speaker,text)){
@@ -57,7 +58,7 @@ export function useMagic(s,a,id,check,random,action=true,reply=(speaker,text)=>a
   if(!shift&&!revert&&!secret&&!/\b(cast|magic|spell|conjure|summon|heal myself|teleport|breathe fire|use my powers)\b/.test(a))return false;
   const end=(text,duration=0)=>{add(s,'narrator',text,{literal:true});if(duration)advance(s,duration);return true;};
   const who=secret&&id&&here.includes(id)?[id]:here;
-  const show=text=>{for(const k of who){s.people[k].knowsForm=s.people[k].sawForm=true;memory(s,k,text);}};
+  const show=text=>{for(const k of who){learnNature(s,k,secret?'told':'witnessed',secret);memory(s,k,text,secret?'private':'witnessed');}};
   if(!selfAware(s)&&(secret||shift||/breathe fire|dragon breath|my powers/.test(a)||s.config.laws.source==='innate'||s.config.magicAnswers?.users==='Only nonhumans'))return end('You don’t know how to do that yet. Investigate the unusual signs in your character profile.');
   if(secret){
     if(!id||!here.includes(id))return end('Choose someone here to confide in.');
@@ -101,6 +102,7 @@ export function useMagic(s,a,id,check,random,action=true,reply=(speaker,text)=>a
   if(here.length){
     const text={common:shift?'“So that’s what you really look like.”':'“Handy trick.”',rare:'“I thought that only happened in stories.”',hidden:'“Careful! Someone else might have seen.”',banned:'“Put that away before someone reports us!”'}[l.visibility];
     const speaker=here.includes(id)?id:here[0];
+    if(!shift&&pc.hidden&&(/breathe fire|dragon breath/.test(a)||l.source==='innate'))for(const k of here)learnNature(s,k,'suspected');
     reply(speaker,text);for(let k of here){memory(s,k,'You saw the traveler use magic.');if(l.visibility==='banned')adjust(s,k,-4,0,4);}
   }
   advance(s,delay);return true;

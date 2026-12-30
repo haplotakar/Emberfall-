@@ -1,3 +1,4 @@
+import {labelFor,knownToPlayer,playerStage} from './connections.js';
 import {$,esc,btn,icon,choice,panel} from './ui.js';
 import {cast,ids,present,spots,bond} from './world.js';
 import {dressed} from './wardrobe.js';
@@ -11,16 +12,18 @@ export function characters(s){
  const entry=id=>{
    const mine=id==='player',c=mine?s.config.player:cast[id],p=s.people[id];
    const status=mine?'Your character':here.includes(id)?'Here with you':p.lastPlace?'Last seen at '+spots[p.lastPlace].name:'Elsewhere';
-   const details=mine?status:[c.mainCharacter?'Main':'',c.role,bond(p)].filter(Boolean).join(' · ');
+   const name=mine?c.name:labelFor(s,id),details=mine?status:[c.mainCharacter?'Main':'',c.role,playerStage(p,c)].filter(Boolean).join(' · ');
    const edit=mine?'playerEdit':'change:'+id;
    return '<div class="castEntry" data-person="'+esc(id)+'"><button type="button" class="row" data-act="'+(mine?'player':'who:'+esc(id))+'">'+
-    portrait(dressed(s,id))+'<span><b>'+esc(c.name)+'</b><small>'+esc(details)+'</small>'+(!mine?'<small>'+esc(status)+'</small>':'')+'</span></button>'+
-    '<button type="button" class="castEdit" data-act="'+esc(edit)+'" aria-label="Edit '+esc(c.name)+'">'+icon('edit',16)+'Edit</button></div>';
+    portrait(dressed(s,id))+'<span><b>'+esc(name)+'</b><small>'+esc(details)+'</small>'+(!mine?'<small>'+esc(status)+'</small>':'')+'</span></button>'+
+    '<button type="button" class="castEdit" data-act="'+esc(edit)+'" aria-label="Edit '+esc(name)+'">'+icon('edit',16)+'Edit</button></div>';
  };
  const canAdd=!!s.config.atlas&&ids.length<64;
  panel('Characters','<small>Edit the people in this scene, wherever they are. Changes carry into continuations. Earlier saves stay as they were.</small>'+
   '<input id="findCharacter" type="search" aria-label="Find a character" class="searchbox" autocomplete="off" placeholder="Search by name or role">'+
-  '<div class="castEntries">'+list.map(entry).join('')+'<small id="emptyCast" hidden>No matches. Try a different name or role.</small></div>',
+  '<h3>People you know</h3><div class="castEntries">'+list.filter(id=>id==='player'||knownToPlayer(s.people[id])).map(entry).join('')+
+  '<h3>Strangers</h3>'+list.filter(id=>id!=='player'&&!knownToPlayer(s.people[id])).map(entry).join('')+
+  (s.config.atlas?choice('strangers','People around town','Browse people you haven’t met. Names stay private until you learn them.','group',icon('chev',16)):'')+'<small id="emptyCast" hidden>No matches. Try a different name or role.</small></div>',
   canAdd?btn('author','Create a character','plus','primary'):'','actions');
  const search=$('#findCharacter');
  search.oninput=()=>{

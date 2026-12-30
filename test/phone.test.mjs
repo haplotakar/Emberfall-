@@ -19,7 +19,7 @@ const detail='unheard heartbeat';
 const config=(preset='modern')=>{
  const cfg=generateWorld(blankConfig(preset),fillWorld(preset,{country:'Japan',city:'Tokyo',district:'Shinjuku',household:'I live alone',home:'Studio apartment',job:'Office work',people:'Nobody yet'}));
  cfg.player.name='Ren';cfg.encounters='off';cfg.dice='story';
- for(const [i,name] of ['Mio','Rin','Kai'].entries())cfg.cast['guest'+i]={...extraPerson(i),name,role:'Writer',relation:'friend',base:'market'};
+ for(const [i,name] of ['Mio','Rin','Kai'].entries())cfg.cast['guest'+i]={...extraPerson(i),sharedNumber:['modern','arcane'].includes(cfg.preset),name,role:'Writer',relation:'friend',base:'market'};
  return cfg;
 };
 function scene(mode='text',preset='modern',overrides={}){

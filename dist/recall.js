@@ -1,6 +1,6 @@
 // Queries are plain words, never commands, URLs or database keys. The caller
 // passes exactly one speaker's records. The model cannot choose a different ID.
-import {remembered,speakerMemory} from './memory.js';
+import {remembered,speakerMemory,privateMemory} from './memory.js';
 const skip=new Set('a about after all am an and any are as at be before but by can could did do does dont earlier ever for from had has have he her here him his how i in into is it its just know last like look me more my of on once one or our please recall remember remind said say she so some something tell than that the their them then there these they this those time to told too traveler up us was we were what when where which who why will with would you your'.split(' '));
 const equivalents=[
  'promise promised promises swore sworn vow vowed pledged pledge deal',
@@ -21,6 +21,7 @@ export function bankFor(person,context={},excluded=[]){
  const seen=new Set([...(context.recentMemories||[]),...(context.pinnedMemories||[]),...(context.lastingMemories||[]),...excluded]);
  const rows=[];
  for(const {m} of remembered(person)){
+   if(context.othersListening&&privateMemory(m))continue;
    if(typeof m.text!=='string'||!m.text.trim()||seen.has(m.text))continue;
    seen.add(m.text);
    rows.push({time:m.time,text:m.text.slice(0,640),place:m.formerPlace||m.place||'',kind:m.kind||'witnessed'});

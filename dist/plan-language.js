@@ -3,6 +3,7 @@ import {areaKey,mentionedRoom,campusAt} from './rooms.js';
 import {homeReference} from './residences.js';
 import {fold} from './regions.js';
 import {placeAliases} from './geography.js';
+import {townAt,currentTown} from './locality.js';
 import {destination} from './discovery.js';
 
 const words='zero one two three four five six seven eight nine ten eleven twelve'.split(' ');
@@ -66,8 +67,9 @@ export function planPlace(s,line,allowHere=true,previous=null,id=null,who='playe
  if(address?.unmapped)return address;
  if(address?.key)return {place:address.key,room:mentionedRoom(s,address.key,line)||'main'};
  const normalized=fold(line),words=' '+normalized+' ';
- const names=Object.entries(cfg.locations).filter(([k])=>placeKind(cfg,k)!=='veil'||cfg.magic).sort((a,b)=>b[1].length-a[1].length);
- const exact=names.find(([,name])=>fold(name)&&words.includes(' '+fold(name)+' '));
+ const addresses=Object.entries(cfg.locations).filter(([k])=>placeKind(cfg,k)!=='veil'||cfg.magic).sort((a,b)=>b[1].length-a[1].length);
+ const names=addresses.filter(([key])=>townAt(cfg,key)===currentTown(s));
+ const exact=addresses.find(([,name])=>fold(name)&&words.includes(' '+fold(name)+' '));
  let place=exact?.[0];
  const here=allowHere&&cfg.atlas&&mentionedRoom(s,s.place,line);
  const titled=destination(cfg,String(line).replace(/\b(?:at|by|around|for|about)?\s*\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?\b/gi,' '));

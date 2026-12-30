@@ -1,4 +1,6 @@
-import {placeKind,isAddress} from './map.js';
+import {namedDestination,nearbyDestination} from './towns.js';
+import {currentTown,townAt,townOf} from './locality.js';
+import {isAddress} from './map.js';
 // The simulation owns consent, time, costs and arrival. A model may suggest
 // a place in a line, but it can never accept a trip or move the party.
 import {homeReference,homeOf} from './residences.js';
@@ -6,8 +8,9 @@ import {prepareForTrip} from './clothing.js';
 import {activate,canonical} from './settings.js';
 import {add,advance,arrival,cast,clue,memory,note,present,spots} from './world.js';
 import {travelTime} from './geography.js';
-import {destination,registerSite,offerSite} from './discovery.js';
+import {registerSite,offerSite} from './discovery.js';
 import {modernWorld} from './regions.js';
+import {learnNature} from './knowledge.js';
 import {selfAware,visibleToPlayer,natureName,personCard} from './identity.js';
 import {spellCost,mayCast} from './magic.js';
 import {targetOf,talk,dialoguePrompt,answer} from './dialogue.js';
@@ -88,12 +91,12 @@ function inside(s,id,line){
 function findSite(s,line,id,who='player'){
  const ref=homeReference(s.config,line,id,who);
  if(ref?.unmapped)return null;
- const exact=ref||destination(s.config,line);
+ const exact=ref||namedDestination(s,line);
  const room=s.config.atlas&&mentionedRoom(s,s.place,line);
  if(room&&(!exact||exact.key===s.place||!exact.key&&mentionedRoom(s,s.place,exact.name)===room))return {key:s.place,room,name:roomTitle(s,s.place,room)};
  if(exact)return exact;
  const a=canonical(line);
- const key=Object.keys(spots).find(k=>!isAddress(s.config,k)&&placeKind(s.config,k)===k&&new RegExp('\\b'+k+'\\b').test(a))||Object.keys(spots).find(k=>spots[k].aliases.test(a));
+ const key=nearbyDestination(s,spots,a);
  return key?{name:spots[key].name,key}:null;
 }
 export function propose(s,id,site,source='player',line=''){
@@ -113,9 +116,12 @@ export function notePlace(s,row,reply=true,request=null){
  const own=row.who==='you';
  const ref=homeReference(s.config,speech,own?row.peer||row.target:row.who,own?'player':'npc');
  if(ref?.unmapped)return;
- let site=ref||destination(s.config,speech);
+ let site=ref||namedDestination(s,speech);
  if(site&&!site.key&&s.config.atlas&&mentionedRoom(s,s.place,site.name)&&!row.channel)site=null;
- if(site&&!site.key)row.placeOffer=site;
+ if(site&&!site.key){
+   const town=row.channel&&!own&&cast[row.who]?townOf(s.config,cast[row.who]):currentTown(s);
+   row.placeOffer={...site,town};
+ }
  if(!reply||!cast[row.who]||s.trip||s.pendingCheck)return;
  if(s.invite||!speech||declinedTrip(speech)||laterPlan(speech))return;
  const door=inside(s,row.who,speech);
@@ -143,9 +149,9 @@ export function inviteTurn(s,row,target,requests){
  if(!asked&&!suggestion)return false;
  let site=door||findSite(s,text,id);
  if(!site&&suggestion){
-   site=offerSite(s.config,(s.roadCount||0)+s.turn);
+   site=offerSite(s.config,(s.roadCount||0)+s.turn,currentTown(s));
    if(!site){
-     const key=Object.keys(spots).find(k=>k!==s.place&&!isAddress(s.config,k));
+     const key=Object.keys(spots).find(k=>k!==s.place&&townAt(s.config,k)===currentTown(s)&&!isAddress(s.config,k));
      if(key)site={key,name:spots[key].name};
    }
  }
@@ -172,15 +178,15 @@ export function inviteTurn(s,row,target,requests){
  }else return false;
  answer(s,id,text,reply,requests,{action:row.action,fixed:true});
  const r=requests.at(-1);r.row.literal=true;
- if(source==='npc'&&!site.key)r.row.placeOffer=site;
+ if(source==='npc'&&!site.key)r.row.placeOffer={...site,town:currentTown(s)};
  r.prompt=dialoguePrompt(s,r);
  return true;
 }
-const resolveSite=(cfg,site)=>site.key&&spots[site.key]?{cfg,key:site.key}:registerSite(cfg,site);
+const resolveSite=(cfg,site,town)=>site.key&&spots[site.key]?{cfg,key:site.key}:registerSite(cfg,site,site.town||town);
 export function estimate(s,mode,preferred){
  const q=s.invite;
  if(!q)return;
- const route=resolveSite(s.config,q.site);
+ const route=resolveSite(s.config,q.site,currentTown(s));
  const duration=travelTime(route.cfg,q.from,route.key,mode);
  const details=mode===flight?flightDetails(s,q.id,preferred):null;
  return {duration,details};
@@ -194,7 +200,7 @@ function applyFlight(s,id,f){
  if(f.cost==='coin'){if(mine)s.coins--;else p.life.money--;}
  if(f.shift&&f.cost!=='free')add(s,'event',f.name+' · '+f.costText+' to take flight',{literal:true});
  if(mine){
-   p.knowsForm=p.sawForm=true;
+   learnNature(s,id,'witnessed',true);
    memory(s,id,'I traveled with the player in their true dragon form.','private');
    if(f.warning)note(s,'You showed '+cast[id].name+' your dragon form in private.');
  }
@@ -218,7 +224,7 @@ export function decide(s,yes,mode=s.invite?.mode,preferred){
  if(!mode||mode.length>80||/[<>]|sk-or-/i.test(mode))throw Error('Describe your transportation in 80 characters or fewer.');
  if(isFlight(mode))mode=flight;
  if(mode==='Through gates'&&!s.config.magic)throw Error('Magic is off here.');
- const {cfg,key}=resolveSite(s.config,site);
+ const {cfg,key}=resolveSite(s.config,site,currentTown(s));
  if(key===s.place)throw Error('You are already here.');
  const f=mode===flight?flightDetails(s,id,preferred):null;
  if(mode===flight)applyFlight(s,id,f);

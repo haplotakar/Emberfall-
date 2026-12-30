@@ -1,10 +1,27 @@
+import {weeks} from './weekly.js';
+import {checkPastime} from './pastimes.js';
+import {checkPeerLinks} from './peer-bonds.js';
+import {validateTowns} from './towns.js';
+import {pruneStrangers} from './stranger-memory.js';
+import {validateConnections,restoreNumbers} from './connections.js';
+import {checkPopulation} from './population.js';
 import {placeKind} from './map.js';
+import {splitFrame,joinFrame,indexed,nextFrames} from './frames.js';
+import {readStack} from './rewind.js';
+import {meetingSlots} from './social.js';
+import {projectOptions} from './activities.js';
 // One transaction per save. Keep personal recollections in a separate object
 // store keyed by both timeline and individual. No credentials ever go here.
 import {validWallet,legalBalance} from './finance.js';
 import {validateExtras,stripCard,reattachArt} from './save-extras.js';
-const idbName='fableweave-worlds';
+let idbName='fableweave-worlds';
 let dbPromise;
+export const testStoreName='emberfall-device-test';
+export function useTestStore(){
+  if(typeof DedicatedWorkerGlobalScope==='undefined'||!(globalThis instanceof DedicatedWorkerGlobalScope)||dbPromise)
+    throw Error('A device test requires an isolated worker.');
+  idbName=testStoreName;
+}
 const request=q=>new Promise((res,rej)=>{q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});
 const done=t=>new Promise((res,rej)=>{t.oncomplete=res;t.onabort=t.onerror=()=>rej(t.error||new Error('Save interrupted'));});
 const openDB=()=>dbPromise||=new Promise((res,rej)=>{
@@ -13,7 +30,7 @@ const openDB=()=>dbPromise||=new Promise((res,rej)=>{
   q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);
 });
 export const uid=()=>crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
-export const getPref=async key=>request((await openDB()).transaction('prefs').objectStore('prefs').get(key));
+export const getPref=async key=>key.startsWith('auto:')?readFrames(key.slice(5),true):request((await openDB()).transaction('prefs').objectStore('prefs').get(key));
 export async function setPref(key,value){
   const db=await openDB(),tx=db.transaction('prefs','readwrite'),prefs=tx.objectStore('prefs');
   if(value===null)prefs.delete(key);else prefs.put(value,key);
@@ -23,55 +40,136 @@ export async function list(){
   const entries=await request((await openDB()).transaction('library').objectStore('library').getAll());
   return entries.sort((a,b)=>b.updated-a.updated);
 }
+// Keep only the last active timeline in memory. All durable references
+// live in IndexedDB. Changing worlds or closing a tab loses no records.
+let lastFrame;
+const recordRange=id=>IDBKeyRange.bound([id,''],[id,'\uffff']);
+function rewindPoint(prior,s,change){
+  const withoutArt={...prior,config:{...prior.config,placeImages:undefined,player:stripCard(prior.config.player),cast:Object.fromEntries(Object.entries(prior.config.cast).map(([k,c])=>[k,stripCard(c)]))}};
+  if(change?.key){
+    const key=change.key;
+    const original=prior.config.locations?.[key]||(!prior.config.atlas&&presets[prior.config.preset].names[placeKeys(prior.config).indexOf(key)]);
+    const name=original||s.config.locations[key];
+    const verb=change.removed?'deleting':original?'editing':'adding';
+    if(original&&!change.removed&&original!==s.config.locations[key])withoutArt.renamedPlace=key;
+    withoutArt.beforeMapChange='Before '+verb+' '+name;
+    if(change.removed&&prior.config.placeImages?.[key])withoutArt.config.placeImages={[key]:prior.config.placeImages[key]};
+  }
+  return withoutArt;
+}
 export async function save(s,prior=null,change=null){
   s.id||=uid();s.world||=uid();
+  const id=s.id,live=splitFrame(s),before=prior?.id===id?splitFrame(rewindPoint(prior,s,change)):null;
+  const entry={id,world:s.world,title:s.config.title,scene:s.scene.title,time:s.time,place:s.place,preset:s.config.preset,player:s.name,location:s.config.locations?.[s.place]||'',art:defaultSceneFile(s.config,s.place),pending:s.pending||'',pendingCheck:!!s.pendingCheck,updated:Date.now()};
   const db=await openDB(),tr=db.transaction(['scenes','library','memories','prefs'],'readwrite');
-  const people={};
-  for(const [id,{memories,important,older,...rest}] of Object.entries(s.people)){
-    people[id]=rest;
-    tr.objectStore('memories').put({memories,important:important||[],older:older||[]},[s.id,id]);
+  const scenes=tr.objectStore('scenes'),records=tr.objectStore('memories'),prefs=tr.objectStore('prefs');
+  const query=scenes.get(id);
+  let next,failure;
+  function write(header,legacy){
+    try{
+      const change=nextFrames(header,lastFrame?.id===id?lastFrame:null,uid(),live,before,legacy?readStack(legacy):[]);
+      // The old head, individual memory records and rewinds are replaced
+      // together only after all new parts have been prepared.
+      if(!indexed(header)&&header){
+         records.delete(recordRange(id));
+         prefs.delete('auto:'+id);
+      }
+      for(const [key,version] of change.deletes)records.delete([id,key,version]);
+      for(const row of change.writes)records.put(row,[id,row.key,row.version]);
+      scenes.put(change.header,id);
+      tr.objectStore('library').put(entry,id);
+      prefs.put(id,'active');
+      next={id,...change.cache};
+    }catch(e){failure=e;tr.abort();}
   }
-  tr.objectStore('scenes').put({...s,people},s.id);
-  if(prior&&prior.id===s.id){
-    const withoutArt={...prior,config:{...prior.config,placeImages:undefined,player:stripCard(prior.config.player),cast:Object.fromEntries(Object.entries(prior.config.cast).map(([k,c])=>[k,stripCard(c)]))}};
-    if(change?.key){
-      const key=change.key;
-      const original=prior.config.locations?.[key]||(!prior.config.atlas&&presets[prior.config.preset].names[placeKeys(prior.config).indexOf(key)]);
-      const name=original||s.config.locations[key];
-      const verb=change.removed?'deleting':original?'editing':'adding';
-      if(original&&!change.removed&&original!==s.config.locations[key])withoutArt.renamedPlace=key;
-      withoutArt.beforeMapChange='Before '+verb+' '+name;
-      // Keep the removed picture once, with the pre-deletion checkpoint.
-      if(change.removed&&prior.config.placeImages?.[key])withoutArt.config.placeImages={[key]:prior.config.placeImages[key]};
+  query.onsuccess=()=>{
+    const header=query.result;
+    if(!header||indexed(header))return write(header);
+    const legacy=prefs.get('auto:'+id);
+    legacy.onsuccess=()=>write(header,legacy.result);
+  };
+  try{await done(tr);}catch(e){throw failure||e;}
+  lastFrame=next;
+}
+async function readFrames(id,history=false){
+  const db=await openDB(),tx=db.transaction(['scenes','memories','prefs']);
+  const records=tx.objectStore('memories'),head=tx.objectStore('scenes').get(id);
+  let value,parts,cache;
+  head.onsuccess=()=>{
+    const header=head.result;
+    if(!indexed(header)){
+       if(history){
+         const legacy=tx.objectStore('prefs').get('auto:'+id);
+         legacy.onsuccess=()=>{value=legacy.result||[];};
+       }else if(header){
+         value=header;
+         for(const key of Object.keys(header.people)){
+           const q=records.get([id,key]);
+           q.onsuccess=()=>Object.assign(header.people[key],q.result||{memories:[],important:[]});
+         }
+       }
+       return;
     }
-    const pref=tr.objectStore('prefs'),key='auto:'+s.id,q=pref.get(key);
-    q.onsuccess=()=>pref.put([withoutArt,...(q.result||[])].slice(0,12),key);
+    if(history){
+       const items=records.getAll(recordRange(id));
+       items.onsuccess=()=>{parts={frames:header.earlier,items:items.result};};
+    }else{
+       cache={id,token:header.token,parts:{}};
+       for(const [key,version] of Object.entries(header.head)){
+          const q=records.get([id,key,version]);
+          q.onsuccess=()=>{cache.parts[key]=q.result?.data;};
+       }
+       parts={index:header.head};
+    }
+  };
+  await done(tx);
+  if(!parts)return value;
+  if(history){
+     const items=new Map(parts.items.map(row=>[row.key+'|'+row.version,row.data]));
+     return parts.frames.map(index=>joinFrame(index,(key,version)=>items.get(key+'|'+version)));
   }
-  tr.objectStore('library').put({id:s.id,world:s.world,title:s.config.title,scene:s.scene.title,time:s.time,place:s.place,preset:s.config.preset,player:s.name,location:s.config.locations?.[s.place]||'',art:defaultSceneFile(s.config,s.place),pending:s.pending||'',pendingCheck:!!s.pendingCheck,updated:Date.now()},s.id);
-  tr.objectStore('prefs').put(s.id,'active');await done(tr);
+  const result=joinFrame(parts.index,key=>cache.parts[key]);
+  lastFrame=cache;
+  return result;
 }
-export async function loadStory(id){
-  const db=await openDB(),s=await request(db.transaction('scenes').objectStore('scenes').get(id));
-  if(!s)return;
-  const tr=db.transaction('memories');
-  await Promise.all(Object.keys(s.people).map(async key=>{
-    const values=await request(tr.objectStore('memories').get([id,key]));
-    Object.assign(s.people[key],values||{memories:[],important:[]});
-  }));
-  return s;
-}
+export async function loadStory(id){return readFrames(id);}
 export async function erase(id){
   const db=await openDB(),tr=db.transaction(['scenes','library','memories','prefs'],'readwrite');
   const prefs=tr.objectStore('prefs'),active=prefs.get('active');
   active.onsuccess=()=>{if(active.result===id)prefs.delete('active');};
   prefs.delete('auto:'+id);
   tr.objectStore('library').delete(id);tr.objectStore('scenes').delete(id);
-  tr.objectStore('memories').delete(IDBKeyRange.bound([id,''],[id,'\uffff']));await done(tr);
+  tr.objectStore('memories').delete(recordRange(id));await done(tr);
+  if(lastFrame?.id===id)lastFrame=null;
 }
-export function exportSave(s){
+export const saveLimit=96*1024*1024;
+const piece=128*1024;
+export function exportSave(s,bridge,compact=false){
+  const data=JSON.stringify(s,compact?(key,v)=>key==='placeImages'?undefined:
+    (key==='portrait'||key==='illustration')&&typeof v==='string'&&v.startsWith('data:image/')?'':v:undefined);
+  if(data.length>saveLimit)throw Error('Save exceeds 96 MiB.');
+  if(bridge?.beginSave){
+    if(!bridge.beginSave(data.length))throw Error('Cannot start a backup. Check your free space.');
+    try{
+       for(let offset=0;offset<data.length;){
+          let end=Math.min(offset+piece,data.length);
+          // Java encodes each chunk separately. Never split a character
+          // that needs two UTF-16 code units across calls to the bridge.
+          const ch=data.charCodeAt(end-1);
+          if(ch>=0xd800&&ch<=0xdbff)end--;
+          if(!bridge.savePart(data.slice(offset,end)))throw Error('Could not prepare this backup. Check the 96 MiB limit and storage space.');
+          offset=end;
+       }
+       if(!bridge.finishSave())throw Error('Could not finish preparing this backup.');
+    }catch(err){bridge.cancelSave();throw err;}
+    return;
+  }
+  const blob=new Blob([data],{type:'application/json'});
+  if(blob.size>saveLimit)throw Error('Save exceeds 96 MiB.');
+  if(bridge?.exportSave)return bridge.exportSave(data);
   const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
-  link.download='Emberfall-Day-'+(1+Math.floor(s.time/1440))+'.json';link.click();
+  link.href=URL.createObjectURL(blob);
+  link.download='Emberfall-Day-'+(1+Math.floor(s.time/1440))+(compact?'-story':'')+'.json';link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 }
 
@@ -82,7 +180,7 @@ import {dere,routes,dynamics} from './romance.js';
 import {openers} from './scenes.js';
 import {placeKeys,encounterModes} from './geography.js';
 export async function checkpoints(id){
-  const points=await getPref('auto:'+id)||[];
+  const points=readStack(await getPref('auto:'+id)||[]);
   if(points.length){
     const {config}=await loadStory(id);
     // Follow the map one checkpoint at a time. A deletion is a boundary
@@ -136,8 +234,9 @@ export function readSave(raw){
     const {meeting:e,loan,encounters}=p.life;
     if(e){
       const other=people[e.other]?.life?.meeting;
-      valid(keys.includes(e.other)&&e.other!==k&&other?.other===k&&other.place===e.place&&other.time===e.time&&other.status===e.status);
-      valid(['park','tavern'].includes(placeKind(c,e.place))&&okPlace(e.place)&&Number.isSafeInteger(e.time)&&e.time%1440===1125&&['planned','kept','missed'].includes(e.status));
+      valid(keys.includes(e.other)&&e.other!==k&&other?.other===k&&other.place===e.place&&other.time===e.time&&other.status===e.status&&other.subject===e.subject);
+      if(e.subject!=null)valid(Number.isSafeInteger(e.subject)&&projectOptions.has(e.subject*10)&&projectOptions.get(e.subject*10).world!=='magic');
+      valid(['park','tavern'].includes(placeKind(c,e.place))&&okPlace(e.place)&&Number.isSafeInteger(e.time)&&e.time>=0&&meetingSlots.includes(e.time%1440)&&['planned','kept','missed'].includes(e.status));
     }
     if(loan)valid(keys.includes(loan.other)&&loan.other!==k&&loan.amount===2&&Number.isSafeInteger(loan.time)&&loan.time<=s.time);
     valid(Array.isArray(encounters)&&encounters.every(e=>keys.includes(e.other)&&(!e.place||okPlace(e.place))&&typeof e.outcome==='string'&&(!e.ownLine||typeof e.ownLine==='string')));
@@ -151,5 +250,11 @@ export function readSave(raw){
   }
   if(!core.every(k=>keys.includes(k)))valid(s.quest.free&&s.quest.resolved&&sc.kind!=='letter');
   validateExtras(s,valid);
+  validateTowns(s,valid);
+  checkPopulation(s,valid);
+  checkPastime(s,valid);
+  checkPeerLinks(s,valid);
+  for(const person of Object.values(c.cast))if(person.week!==undefined)valid(typeof person.week==='string'&&Object.hasOwn(weeks,person.week));
+  validateConnections(s,valid);restoreNumbers(s);pruneStrangers(s);
   delete s.pending;delete s.lastReply;activate(c);present(s);return s;
 }

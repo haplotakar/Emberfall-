@@ -1,3 +1,6 @@
+import {snapshot} from './snapshot.js';
+import {introduceByName,labelFor} from './connections.js';
+import {activePopulation} from './population.js';
 import {startKey,placeKeys,storyKey} from './map.js';
 import {cast,ids,present,add,useModel,observe,memory,note,adjust,clamp,spots,advance,day,clock} from './world.js';
 import {socialCues} from './social-cues.js';
@@ -62,14 +65,14 @@ export function buildScene(cfg,options,prev=null,viaModel=false){
   else {delete sc.contactMode;delete sc.contactId;delete sc.contactLine;delete sc.contactFirst;}
   const config={...cfg,story:letter,romance:sc.romance};
   activate(config);
-  const s=linked?{...structuredClone({...prev,config:null}),config}:newStory(config);
+  const s=linked?snapshot(prev,config):newStory(config);
   useModel(s,viaModel);
-  delete s.lastReply;delete s.pending;delete s.invite;delete s.trip;
+  delete s.lastReply;delete s.pending;delete s.invite;delete s.trip;delete s.pastime;
   if(s.phone?.active){
     if(s.phone.active.mode==='call')endCall(s);
     delete s.phone.active;
   }
-  if(!sc.title.trim()&&sc.contactFirst)sc.title=(sc.contactMode==='text'?'Text from ':'Call from ')+cfg.cast[sc.contactId].name;
+  if(!sc.title.trim()&&sc.contactFirst)sc.title=(sc.contactMode==='text'?'Text from ':'Call from ')+labelFor(s,sc.contactId);
   if(!sc.title.trim())sc.title=sc.kind==='local'&&cfg.atlas?cfg.atlas.lead.title:openers[sc.kind][0];
   if(letter){sc.time='19:42';sc.place=storyKey(cfg,'tavern');sc.guests=['elara','marcus'];sc.closed=false;}
   else if(sc.time!=='same'){
@@ -78,7 +81,8 @@ export function buildScene(cfg,options,prev=null,viaModel=false){
     else s.time=time;
   }
   sc.since=s.time;sc.until=s.time+(letter?0:90);
-  s.scene=sc;s.place=sc.place;delete s.room;delete s.awaitAddress;
+  s.scene=sc;s.place=sc.place;s.hereSince=s.time;delete s.outreach;delete s.room;delete s.awaitAddress;
+  if(config.atlas)activePopulation(s);
   if(!linked)planDay(s,cast);
   for(const key of ids){delete s.people[key].visit;if(sc.guests.includes(key))delete s.people[key].dismissed;}
   delete s.discovery;
@@ -114,6 +118,7 @@ export function buildScene(cfg,options,prev=null,viaModel=false){
       }[sc.kind]||relationGreeting(s,s.last));
       const text='“'+intro+'”';
       const row=add(s,s.last,text,{literal:true});s.people[s.last].met=true;
+      introduceByName(s,s.last,row.text);
       proposeFromOpening(s,s.last,row);
       for(const id of present(s))memory(s,id,c.name+': '+text).partner=s.last;
       if(eligible(s,s.last)&&arc.name!=='Open-ended')s.people[s.last].arcHeard=sc.title;
@@ -125,15 +130,20 @@ export function buildScene(cfg,options,prev=null,viaModel=false){
 export function relationGreeting(s,id){
   const p=s.people[id],c=cast[id];
   if(p.anger>=15)return 'Are we ready to talk about what happened?';
+  if(discreet(s,id)&&present(s).length>1)return 'Good to see you. How’s your day going?';
   if(p.dating&&eligible(s,id))return 'I missed you. Can we steal a moment together?';
   return {rival:'Ready for a rematch?',friend:'There you are, '+s.name+'! Saved you a seat.',ally:'Good. I needed someone I could count on.',family:'There’s my family! How have you been?',ex:'It’s been a while. Can we talk?',crush:'I was hoping I’d see you again.',stranger:p.met?'Good to see you again.':'I’m '+c.name+'. What should I call you?'}[p.relation]||'We have a moment to ourselves. What’s on your mind?';
 }
 // NPC feelings belong to that NPC. A confession never assigns a choice to the player.
+import {relationshipChanged,discreet} from './bonds.js';
 export function romanticReply(s,id,input){
   const a=input.toLowerCase().replaceAll('’',"'"),p=s.people[id],c=cast[id],sc=s.scene,arc=arcOf(s,id);
-  const {feelings,reject,decline,accept,kind}=socialCues(a);
-  if(reject||p.confessed&&decline){
+  const {feelings,reject,decline,accept,kind,endRelationship}=socialCues(a.replace(/\*[^*]*\*/g,' '));
+  if(reject||p.confessed&&decline||p.dating&&endRelationship){
+    const together=p.dating,changed=together||!p.rejected;
     p.rejected=true;p.dating=false;p.affection=0;p.confessed=false;
+    if(changed)relationshipChanged(s,id,together?'part':'respect');
+    if(together)note(s,'Your relationship with '+c.name+' ended.');
     return '“I understand. Thank you for telling me. I’ll respect that.”';
   }
   if(!eligible(s,id)){
@@ -141,7 +151,7 @@ export function romanticReply(s,id,input){
     return;
   }
   if(!p.dating&&p.confessed&&accept){
-    p.dating=true;p.confessed=false;p.rejected=false;note(s,'You and '+c.name+' decided to start dating.');
+    p.dating=true;p.confessed=false;p.rejected=false;relationshipChanged(s,id,'together');note(s,'You and '+c.name+' decided to start dating.');
     return '“Then let’s do this properly.” A nervous smile gives way to a laugh. “Just us, tomorrow?”';
   }
   if(!s.usingModel&&!p.dating&&sc&&arc.name!=='Open-ended'&&p.arcHeard!==sc.title&&p.anger<15){
@@ -167,7 +177,7 @@ export function romanticReply(s,id,input){
     adjust(s,id,3,6);
   }
   if(!p.dating&&!p.confessed&&p.affection>=(first==='They deny their feelings'?38:24)&&p.trust>=46&&(feelings||kind&&first==='They fall first')){
-    p.confessed=true;note(s,c.name+' confessed feelings for you.');
+    p.confessed=true;relationshipChanged(s,id,'askOut');note(s,c.name+' confessed feelings for you.');
     const prefix={Tsundere:'Fine, I’ll say it.',Kuudere:'I’ve thought about this carefully.',Dandere:'I… I wrote this down, but my hands are shaking.',Deredere:'I can’t keep this to myself any longer!',Yandere:'I think about you far too often.'}[c.dere]||'I need to tell you something.';
     return '“'+prefix+' I’ve fallen for you. Would you like to go on a date with me?”';
   }
@@ -182,8 +192,8 @@ export function romanticReply(s,id,input){
 export function groupReaction(s,speaker,text){
   const sc=s.scene;if(!sc||sc.romance==='off'||!['ensemble','harem','reverse','triangle','poly'].includes(sc.dynamic))return;
   if(/whisper|privately|quietly|aside/i.test(text))return;
-  const others=present(s).filter(id=>id!==speaker&&eligible(s,id)&&s.people[id].anger<15);
-  if(!others.length||!eligible(s,speaker))return;
+  const others=present(s).filter(id=>id!==speaker&&eligible(s,id)&&!discreet(s,id)&&s.people[id].anger<15);
+  if(!others.length||!eligible(s,speaker)||discreet(s,speaker))return;
   const other=others[(sc.reactions||0)%others.length];
   if(sc.dynamic==='ensemble'&&s.turn%3===0&&others.length>=2){
     const b=others.find(x=>x!==other);

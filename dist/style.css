@@ -606,3 +606,98 @@ body.intro #studioBadge{left:14px;right:auto}
 .placeEffects small{display:block;margin-top:4px}
 .placeEffects strong{font-weight:600;color:#fbd39a}
 @media(max-width:370px){.managePlace button{font-size:.9rem}.managePlace button svg{width:17px;height:17px}.managePlace{gap:6px}}
+/* A passing opportunity stays in the story and never covers the composer. */
+.outreach{margin:8px auto 18px;padding:15px 16px 12px;width:min(100%,420px);border:1px solid #63513e;border-radius:18px;background:linear-gradient(120deg,#272738,#191f2c 85%);display:grid;gap:10px;font-family:var(--ui)}
+.outreach>div:first-child{display:flex;gap:12px;align-items:center}
+.outreach .face{width:46px;height:46px;flex:none}
+.outreach b{font:560 1.19rem/1.45 var(--text);overflow-wrap:anywhere}
+.outreach small{color:var(--gold);display:flex;align-items:center;gap:6px;font-size:.86rem}
+.outreach .pairs button{padding:8px;min-height:44px}
+.outreach>small{color:var(--dim);justify-content:center;font-size:.8rem}
+.bondSummary small{color:var(--gold)}
+#activityNow:empty{display:none}
+#activityNow{min-width:0}
+.activityBar{width:100%;position:relative;min-height:42px;background:var(--plate);border-radius:10px;overflow:hidden;justify-content:flex-start;padding:5px 12px;gap:8px;color:var(--gold);font-size:.9rem}
+.activityBar b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.activityBar span{margin-left:auto;white-space:nowrap;color:var(--ink);font-size:.85rem}
+.activityBar i{position:absolute;bottom:0;height:2px;background:var(--gold);left:0}
+@media(max-height:500px){.activityBar{min-height:32px}}
+.affect{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:5px;overflow-wrap:anywhere}
+.affect small:first-letter{text-transform:uppercase}
+.promiseList{display:grid;gap:12px}
+.promiseCard{position:relative;grid-template-columns:minmax(0,1fr);align-items:start;text-align:left;line-height:1.4;width:100%;padding-right:32px;overflow-wrap:anywhere}
+.promiseCard[hidden]{display:none}
+.promiseCard>svg{position:absolute;top:calc(50% - 8px);right:10px;color:var(--dim)}
+.promiseCard .agendaStatus{font-weight:550}
+.promiseCard .agendaStatus span{font-size:.82rem}
+.promiseCard b{font-size:1.05rem}
+.promiseCard:hover{border-color:var(--gold2)}
+
+/* The decision history is paged, including on narrow phone screens. */
+#decisionRows{display:grid;gap:10px;min-width:0}
+.decisionFactors,.decisionEntry{min-width:0;overflow-wrap:anywhere}
+.decisionEntry{border:1px solid var(--line);border-radius:15px;background:#1e2430;padding:12px 14px}
+.decisionEntry summary{display:block;position:relative;padding-right:24px;line-height:1.42}
+.decisionEntry summary::after,.decisionFactors summary::after{content:"";position:absolute;right:3px;top:8px;width:7px;height:7px;border:solid var(--gold);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.decisionFactors summary{position:relative;padding-right:22px}
+.decisionFactors summary::after{top:17px}
+.decisionEntry[open] summary::after,.decisionFactors[open] summary::after{transform:rotate(225deg)}
+.decisionChange{color:var(--gold)}
+.decisionEntry summary b,.decisionItem b,.decisionEntry small{display:block}
+.decisionEntry summary small{line-height:1.38}
+.decisionEntry summary b{margin-block:4px}
+.decisionEntry[open] summary{border-bottom:1px solid var(--line);padding-bottom:11px}
+.decisionEntry p{margin:10px 0 4px;line-height:1.5}
+.decisionEntry[open]>small,.decisionChange{margin-top:6px}
+.decisionChange{font-size:.88rem;font-variant-numeric:tabular-nums}
+.decisionFactors li{line-height:1.5;margin-block:6px}
+.decisionFactors ul{padding-left:20px}
+.decisionItem{border-top:1px solid var(--line);padding-top:8px}
+.decisionItem b{font-size:.95rem;text-transform:none}
+#decisionGroups button{padding:7px 11px;font-size:.85rem;min-height:42px}
+#questionRows{display:grid;gap:10px;min-width:0}
+.talkReplies{padding:8px 0;justify-content:flex-end}
+.talkReplies button,#topicTabs button{padding:6px 10px;font-size:.86rem;min-height:42px}
+button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
+
+/* World register and individual connections. Keep the list paged, with
+   figures aligned and controls reachable on narrow phone screens. */
+.connectionInfo,.censusSummary{
+ display:grid;gap:7px;padding:16px;border-radius:16px;border:1px solid var(--line);
+ background:linear-gradient(125deg,#242c39,#1b2230);
+}
+.connectionInfo>b,.censusSummary>b{font:550 1.34rem/1.2 var(--text);color:var(--gold)}
+.connectionInfo>div,.censusSummary>div{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
+.connectionInfo>div{justify-content:space-between}
+.interestMeter{display:inline-flex;align-items:center;gap:4px}
+.interestMeter i,.ageTrack{background:#424a5b;height:7px;border-radius:8px}
+.interestMeter i{width:15px}
+.interestMeter i.lit{background:#f0a49b}
+.censusSummary>b{font-size:2.1rem;letter-spacing:-.05em}
+.censusSummary progress{width:100%;height:7px;accent-color:var(--gold);margin:5px 0}
+.censusSummary>div{margin-top:7px}
+.censusSummary>div>span{font-size:.86rem;padding:4px 10px;border-radius:8px;background:#353d4c;color:var(--ink)}
+.ageBars{padding:0 4px;display:grid;gap:7px;font-variant-numeric:tabular-nums}
+.ageBars>div{display:grid;grid-template-columns:3.6em 1fr 3.5em;align-items:center;gap:10px;font-size:.89rem;color:var(--dim)}
+.ageBars b{text-align:right;color:var(--ink)}
+.ageTrack i{display:block;background:var(--blue);min-width:0;height:100%;border-radius:inherit}
+.ageBars>div:first-child .ageTrack i{background:var(--gold)}
+.residentPages{flex:1;display:flex;justify-content:space-between;align-items:center;gap:6px;max-width:100%}
+.residentPages>span{font-size:.87rem;color:var(--dim);text-align:center}
+.residentPages>button{padding-inline:12px;flex:1 1 0;max-width:160px}
+.residentFilter{display:grid;grid-template-columns:minmax(0,1fr) minmax(6.8rem,.6fr);gap:9px}
+.residentFilter select,.residentFilter label{min-width:0;width:100%;text-overflow:ellipsis}
+@media(max-width:360px){.residentPages>button{padding-inline:7px;font-size:.89rem}.residentFilter{grid-template-columns:1fr}}
+
+.face svg.localFace{display:block;width:100%;height:100%;min-width:0;max-width:100%}
+.row.localCitizen .face{width:42px;height:42px;align-self:center}
+.residentIntro{display:flex;align-items:center;gap:13px;overflow-wrap:anywhere}
+.residentIntro .face{align-self:center;width:76px;height:76px}
+.residentIntro h3{margin:0 0 5px}
+@media(max-width:360px){.residentIntro .face{width:56px;height:56px}.localCitizen{padding-inline:9px}}
+#deviceChoice,#testResults,#testRunning{display:grid;gap:14px}
+#deviceChoice p,#deviceChoice h3,#testRunning p,#testRunning h3,.testStats{margin:0}
+#testRunning progress{width:100%;accent-color:var(--gold)}
+.testStats>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.testStats dt{min-width:0;color:var(--dim);font-size:.94rem}
+.testStats dd{margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}

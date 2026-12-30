@@ -5,7 +5,7 @@ export const planLimit=40;
 export const openPlan=a=>!a.formerPlace&&(a.status==='confirmed'||a.status==='kept');
 export const meetingAt=(person,t)=>person?.arrangements?.find(a=>openPlan(a)&&t>=a.depart&&t<a.until);
 export const conflicts=(person,start,end,skip=null)=>person?.arrangements?.find(a=>a!==skip&&openPlan(a)&&a.depart<end&&a.until>start);
-export const planTimes=p=>(p.arrangements||[]).filter(openPlan).flatMap(a=>[a.depart,a.time,a.arrival,a.until]).map(t=>t%1440);
+export const planTimes=p=>(p.arrangements||[]).filter(openPlan).flatMap(a=>[a.depart,a.time,a.arrival,a.arrival+10,a.until]).map(t=>t%1440);
 export const dayOf=t=>1+Math.floor(t/1440);
 export const clockAt=t=>(Math.floor(t/60)%12||12)+':'+String(t%60).padStart(2,'0')+(t%1440>=720?' PM':' AM');
 export const dayTime=t=>'Day '+dayOf(t)+' · '+clockAt(t);

@@ -1,5 +1,8 @@
 import {localDialogue} from './local-dialogue.js';
 import {perform} from './performance.js';
+import {heardReply} from './inner-life.js';
+import {followThrough} from './commitments.js';
+import {deliveredContact} from './initiative.js';
 import {replyIntent} from './plans.js';
 import {notePlace} from './journey.js';
 import {phoneOpening,refreshText,phoneLine,markPhone} from './phone.js';
@@ -7,11 +10,12 @@ import {openingNarration} from './scenes.js';
 import {cardPortrait,kreaPayload,directionText,defaultStyle} from './portrait-card.js';
 import {pictureLook} from './appearance.js';
 import {presets,avatarFile,portraitKeys} from './settings.js';
-import {cast,memory} from './world.js';
+import {cast,exchangeMemory} from './world.js';
 import {receipt,checkReply,chatMessages} from './conversation.js';
 import {askMemory,finishMemory,recallRequest,isLookupOutput,noRecall,localIndex,memoryContext,searchBank} from './recall.js';
 import {keepImportant,speakerMemory} from './memory.js';
 import {eligible} from './romance.js';
+import {splitPhoneReply,applyPhoneReaction} from './phone-reactions.js';
 
 export const native=()=>globalThis.EmberNative;
 export function providerError(status){
@@ -138,11 +142,14 @@ export async function respond(session,s,r,signal,key,resuming=false){
   }
   if(isLookupOutput(raw)&&r.backend)throw Error('The model asked for another lookup without answering.');
   const row=r.row||s.log[r.index];
-  const {text,beats}=perform(isLookupOutput(raw)?noRecall:raw,s,r.id,row?.channel||false);
+  const mode=r.beside?.channel||row?.channel||false;
+  const content=isLookupOutput(raw)?noRecall:raw;
+  const delivery=r.beside?splitPhoneReply(s,r,content):null;
+  const {text,beats}=delivery?.only?{text:'',beats:[]}:
+      perform(delivery?.body??content,s,r.id,mode);
   if(matches!==null&&!signal.aborted)s.people[r.id].lastRecall={time:s.time,matches};
   if(signal.aborted)return;
-  const spoken=row?.channel?phoneLine(text,row.channel):text;
-  checkReply(spoken,original);
+  if(!delivery?.only)checkReply(mode?phoneLine(text,mode):text,original);
   const source=receipt(r.backend||session?.type,r.model||session?.model,metadata);
   if(matches!==null)source.matches=matches;
   // These are counts of material sent, not a claim the model used it.
@@ -152,28 +159,37 @@ export async function respond(session,s,r,signal,key,resuming=false){
     source.agreements=original.plansWithPlayer?.agreements?.length||0;
     if(original.olderMemories?.length)source.older=original.olderMemories.length;
   }
-  replaceLine(s,r,text,source,beats);
+  replaceLine(s,r,text,source,beats,delivery);
 }
-export function replaceLine(s,r,text,source={backend:'builtin'},beats=null){
+export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,delivery=null){
   const row=r.row||s.log[r.index];
   if(!row||row.who!==r.id)return;
   const before=speakerMemory(cast[r.id].name,row);
-  if(row.channel)text=phoneLine(text,row.channel);
+  const mode=r.beside?.channel||row.channel;
+  if(r.beside){
+     if(!delivery){delivery=splitPhoneReply(s,r,text,source.backend==='builtin');text=delivery.body;}
+     delivery.body=text;
+  }
+  if(mode&&!delivery?.only)text=phoneLine(text,mode);
   const first=!row.text;
   if(beats&&!row.channel)row.beats=beats;
   else delete row.beats;
   row.text=text;row.literal=true;row.source=source;delete row.delivery;delete row.problem;
+  if(delivery)applyPhoneReaction(s,r,row,delivery);
   if(row.channel==='text'){
     if(!row.phoneKey)markPhone(s,row,r.id,'text');
   }
   if(!r.fixed||r.beforeDecision)replyIntent(s,r,row,!first);
+  if(first&&r.initiative&&row.channel==='text')followThrough(s,r.id,'text','npc',r.contactPromise);
+  if(first&&r.initiative)deliveredContact(s,r.id,r.outreachReason);
+  heardReply(s,r,row);
   if(row.channel)refreshText(s,row);
   notePlace(s,row,!r.departed&&!r.enRoute&&!row.channel&&!row.shownKey,r.travelRequest);
   for(const id of r.witnesses){
     const p=s.people[id];
     if(first){
-      const m=memory(s,id,speakerMemory(cast[r.id].name,row),r.quiet?'private':'witnessed',row.channel?null:r.place||s.place);
-      m.partner=r.id;m.literal=true;m.time=row.time;
+      const m=exchangeMemory(s,id,speakerMemory(cast[r.id].name,row),r);
+      m.literal=true;m.time=row.time;
       continue;
     }
     const rec=p.memories.slice().reverse().find(item=>item.text===before&&item.time===row.time);

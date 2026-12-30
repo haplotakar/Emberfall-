@@ -17,14 +17,20 @@ async function seedLegacy(page,fixture='demo'){
  await page.reload();
  await selectLatest(page);
 }
-async function webview(init,seed=true){
+async function webview(init,seed=true,androidPolicy=false){
+ const headers={};
+ if(androidPolicy){
+   const java=require('node:fs').readFileSync(path.join(__dirname,'../android/Main.java'),'utf8');
+   headers['Content-Security-Policy']=java.match(/headers\.put\("Content-Security-Policy","([^"]+)"\)/)[1];
+   headers['Cache-Control']='no-store';
+ }
  const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
  const page=await browser.newPage({viewport:{width:412,height:900},isMobile:true,hasTouch:true,deviceScaleFactor:1});
- page.on('pageerror',e=>errors.push(String(e)));
+ page.on('pageerror',e=>errors.push(e.stack||String(e)));
  await page.route('**/*',route=>{
    const u=route.request().url();if(!u.startsWith(origin))return route.abort();
    const name=decodeURIComponent(u.slice(origin.length));
-   return route.fulfill({path:path.join(root,name||'index.html')});
+   return route.fulfill({headers,path:path.join(root,name||'index.html')});
  });
  if(init)await page.addInitScript(init);
  await page.goto(origin);

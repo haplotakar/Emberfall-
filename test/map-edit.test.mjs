@@ -25,7 +25,7 @@ const id='guest0',other='guest1',site='site1',photo='data:image/png;base64,dGVzd
 const setting=(preset='modern')=>{
  let cfg=generateWorld(blankConfig(preset),fillWorld(preset,{country:'Japan',city:'Tokyo',district:'Shinjuku',job:'University studies as an adult',home:'My apartment',household:'I live alone',people:'Nobody yet'}));
  cfg.player.name='Ren';cfg.dice='story';cfg.encounters='natural';
- for(const [i,name] of ['Kaede Ito','Mio Kato'].entries())cfg.cast['guest'+i]={...extraPerson(i),name,age:25,base:i?'market':'work',role:'Artist',goal:'social',relation:'friend',resides:false,routine:'day'};
+ for(const [i,name] of ['Kaede Ito','Mio Kato'].entries())cfg.cast['guest'+i]={...extraPerson(i),sharedNumber:['modern','arcane'].includes(cfg.preset),name,age:25,base:i?'market':'work',role:'Artist',goal:'social',relation:'friend',resides:false,routine:'day'};
  const a=registerSite(cfg,makeSite(cfg,'Rosewood 402','landmark'));
  return {...a.cfg,placeImages:{[site]:photo,market:photo}};
 };

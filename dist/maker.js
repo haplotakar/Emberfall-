@@ -1,3 +1,9 @@
+import {titleAndStage} from './relationship-titles.js';
+import {weeks} from './weekly.js';
+import {snapshot} from './snapshot.js';
+import {startingCommitments} from './connections.js';
+import {currentTown,local} from './locality.js';
+import {populationTarget,populationLimit,validTarget} from './population.js';
 import {kindLabel,playerHome,roleKey,workKey,storyKey,startKey,isAddress} from './map.js';
 import {$,esc,ib,btn,icon,panel,close,toggle,area,field,sel,arr,choice,readFields,pickFile,toast} from './ui.js';
 import {closet} from './closet-ui.js';
@@ -104,7 +110,9 @@ function rules(){
     area('lore','What is true about this world?',cfg.lore,'Places, factions, technology, taboos…',1700)+
     sections('town',cfg.atlas?'Your places · '+placeKeys(cfg).length:'Name the places in town',placeKeys(cfg).map((id,i)=>field(id,cfg.atlas?kindLabel(cfg,id)+(cfg.atlas.known===id?' · Real landmark':''):['Meeting place','Shopping district','Waterfront'][i],titleBy(id),'maxlength="56"')).join('')+(cfg.atlas?desc('Selected landmarks use real names. Other venues, prices and travel times are fictional.') :''))+
     choice('mk:places','Places & scenery','Add, edit or delete places, rooms and scenery.','map',icon('chev',18))+
-    (cfg.atlas?sel('encounters','When to introduce new people',encounterModes,cfg.encounters)+desc('Your starting cast is up to you. New people get their own schedules, memories and relationships.'):'')+
+    (cfg.atlas?num('populationTarget','Local population target',populationTarget(cfg),1000,populationLimit)+
+      desc('Choose 1,000 to 50,000 residents. About 90% live here when the story starts. New neighbors arrive over two weeks. Only the people you meet join the cast.')+
+      sel('encounters','When to introduce new people',encounterModes,cfg.encounters)+desc('Your starting cast is up to you. New people get their own schedules, memories and relationships.'):'')+
     toggle('magic','Magic exists',cfg.magic,'Enable spells, transformations and magical quests.')+
     (cfg.magic?go('askMagic','Answer magic questions','light','spark')+sel('source','Where does power come from?',sources,l.source)+desc(sources[l.source][1])+columns(sel('cost','Casting cost',costs,l.cost),num('regen','MP per hour (%)',l.regen,0,100))+
     sel('visibility','How do people react?',visibility,l.visibility)+area('rules','Custom magic lore',l.rules,'Example: Only dragons can speak to the dead.','900')+desc('Custom lore guides AI writing. The controls above determine the mechanical rules.'):'')+
@@ -116,6 +124,7 @@ function rules(){
 }
 function captureRules(){
   const o={};read(o);
+  if(validTarget(o.populationTarget))cfg.populationTarget=o.populationTarget;
   for(const key of ['title','lore','magic','intimacy','dice','encounters'])if(key in o)cfg[key]=o[key];
   for(const key of Object.keys(cfg.laws))if(key in o)cfg.laws[key]=o[key];
   if(placeKeys(cfg).some(k=>k in o))cfg.locations=Object.fromEntries(placeKeys(cfg).map((k,i)=>[k,o[k]||cfg.atlas?.names[k]||presets[cfg.preset].names[i]]));
@@ -130,7 +139,7 @@ function saveCharacter(){
   if(c.hidden&&(!c.form||speciesOf(c).toLowerCase()===String(c.form).toLowerCase()))c.form=c.species==='Human'?'Disguised traveler':'Human';
   if(!c.hidden)c.form=speciesOf(c);
   if(c.hidden&&c.roots?.belief&&lineageQuestions()[3].options.includes(c.roots.belief))c.roots.belief=c.awareness==='aware'?'They know exactly what they are':c.awareness==='suspects'?'They have doubts':c.form==='Human'?'They believe they are human':'They believe their everyday form is real';
-  if(editing!=='player'){c.custom=true;if(c.relation!=='family')delete c.guardian;}
+  if(editing!=='player'){c.custom=true;if(c.relation!=='family')delete c.guardian;if(c.relation!=='partner')delete c.commitment;}
 }
 function validChar(){
   const c=who();
@@ -161,7 +170,9 @@ function character(){
     sel('livingAt','Home address',{'':'Off the map',...Object.fromEntries(placeKeys(cfg).filter(k=>isAddress(cfg,k)).map(k=>[k,(k===playerHome(cfg)?'Shares your home · ':'')+titleBy(k)]))},homeOf(cfg,editing)||'')+
     desc('Add a home or apartment in Places & scenery. This is where they go between commitments.')+
     sel('base','Usual destination',{'':'Off the map',...Object.fromEntries(placeKeys(cfg).filter(k=>!isAddress(cfg,k)).map(k=>[k,titleBy(k)]))},workKey(cfg,c.base)||'')+
-    sel('routine','Routine',{day:'Day shift',late:'Night shift',traveler:'Traveling',home:'At home'},c.routine||'day'):'';
+    sel('routine','Routine',{day:'Day shift',late:'Night shift',traveler:'Traveling',home:'At home'},c.routine||'day')+
+    sel('week','Regular days off',weeks,c.week||'daily')+
+    desc('Day 1 is Monday. Appointments take priority over ordinary routines.'):'';
   let body=(player&&!lock?stage(3,4):'')+profile+go('cardFiles','Import or save a character card','light','journal')+'<div class="gender" role="group" aria-label="Gender">'+genders.map(g=>go('gender:'+g,g,sexOf(c)===g?'selected':'')).join('')+'</div>'+
     field('name',player?'What should people call you?':'Name',c.name,'maxlength=42')+go('names','Generate names','secondary','dice')+
     columns(num('age','Age',c.age,18,99999),sel('species','Race',arr(origins),c.species))+(c.species==='Custom'?field('customSpecies','Custom race',c.customSpecies,'maxlength=48'):'');
@@ -178,9 +189,11 @@ function character(){
       field('goal','What do you want?',c.goal,'maxlength=180');
   }else{
     body+=field('role','Role',c.role,'maxlength=48')+cashLine+
+      (hasPhone(cfg)?toggle('sharedNumber','Already exchanged numbers',!!c.sharedNumber,'Add this person to your phone from the start. Otherwise you can exchange numbers in the story.'):'')+
       toggle('mainCharacter','Main character',!!c.mainCharacter,'Remember 500 recent and 2,000 important moments, plus 20 pins and a longer searchable history.')+go('askCast','Explore their background','secondary','journal')+lineage+formFields+appearance+
       (c.species!=='Human'||c.hidden?area('trueLook','True form',c.trueLook,'Their natural features…',3000):'')+
       sel('relation','How do you know each other?',getChoices(relations),c.relation)+desc(relations[c.relation][3])+
+      (c.relation==='partner'?sel('commitment','Starting relationship',Object.fromEntries(Object.entries(startingCommitments).map(([key,stage])=>[key,sexOf(c)?titleAndStage(stage,c):stage])),c.commitment||'dating'):'')+
       (pc.roots&&c.relation==='family'?toggle('guardian','Helped raise you',!!c.guardian,'Uses your childhood answers about what your caregivers knew.'):'')+
       go('askHistory','Answer relationship questions','light')+area('history','Your shared history',c.history,'A memory you both have, a favor or an old grudge…')+
       choice('mk:types','Personality · '+c.dere,dere[c.dere][0],'heart',icon('chev',18))+
@@ -252,7 +265,7 @@ function saveCardFile(){
 }
 function addPerson(){
   const n=nextId(cfg);editing=n;portraitDraft=null;formArt=false;
-  cfg.cast[n]={...extraPerson(0),name:'',role:'',appearance:'',personality:'',portrait:'',dere:'Natural',base:roleKey(cfg,'work')||'',routine:'day',resides:false};
+  cfg.cast[n]={...extraPerson(0),name:'',role:'',appearance:'',personality:'',portrait:'',dere:'Natural',week:'auto',...(context==='author'?{town:currentTown(original)}:{}),base:roleKey(cfg,'work',context==='author'?currentTown(original):local)||'',routine:'day',resides:false};
   setGender(cfg.cast[n],'');
   character();
 }
@@ -261,7 +274,7 @@ function castPage(){
   const people=Object.entries(cfg.cast);
   main('Your cast',stage(4,4)+'<h3>Who’s in your world?</h3>'+desc(pc.name+' · '+formatMoney(cfg,startingMoney(cfg,pc,true)))+
     (people.length?desc('Tap a character to edit their appearance, voice, schedule or history.'):noteText('You can begin on your own. Add anyone you already know, or meet new people as you play.'))+
-    people.map(([key,c])=>'<div class="linepair"><button type="button" data-act="mk:edit:'+key+'" class="row">'+portrait(c)+'<span><b>'+esc(c.name)+'</b> · '+esc(c.role)+'<small>'+esc(relations[c.relation][0])+' · '+esc(c.dere)+' · '+esc(formatMoney(cfg,startingMoney(cfg,c,false)))+'</small></span>'+icon('edit',17)+'</button>'+(!core.includes(key)?topbutton('remove:'+key,'close','Remove character'):'')+'</div>').join('')+
+    people.map(([key,c])=>'<div class="linepair"><button type="button" data-act="mk:edit:'+key+'" class="row">'+portrait(c)+'<span><b>'+esc(c.name)+'</b> · '+esc(c.role)+'<small>'+esc(c.relation==='partner'?titleAndStage(startingCommitments[c.commitment||'dating'],c):relations[c.relation][0])+' · '+esc(c.dere)+' · '+esc(formatMoney(cfg,startingMoney(cfg,c,false)))+'</small></span>'+icon('edit',17)+'</button>'+(!core.includes(key)?topbutton('remove:'+key,'close','Remove character'):'')+'</div>').join('')+
     (people.length<64?go('add','Add a character','secondary','plus'):'')+
     (cfg.atlas?desc('New people · '+encounterModes[cfg.encounters]):desc('These characters belong to the optional example.')),'sceneSetup',people.length?'Choose a scene':'Continue solo','heroBack');
 }
@@ -373,12 +386,13 @@ function makeContact(){
   addPerson();
 }
 function sceneWithContacts(viaModel){
+  if(cfg.atlas&&cfg.populationSeed==null)cfg.populationSeed=original?.population?.seed??Math.floor(Math.random()*4294967296);
   if(!sc.follow)return buildScene(cfg,sc,null,viaModel);
   const added=Object.keys(cfg.cast).filter(id=>!Object.hasOwn(original.config.cast,id));
   if(!added.length)return buildScene(cfg,sc,original,viaModel);
   // Register a remote contact on the new branch only. No greeting, visit,
   // elapsed turn or "met here" memory belongs to the previous scene.
-  const base={...structuredClone({...original,config:null}),config:original.config};
+  const base=snapshot(original);
   for(const id of added){
     if(introduce(base,cfg.cast[id],{source:'contact'})!==id)throw Error('Unable to add this contact.');
   }
@@ -553,7 +567,7 @@ async function executeAction(key,session,forgetKey){
           scenes();$('.openingPhone')?.scrollIntoView({block:'start'});break;
         }
         if(context==='author'){
-          const story={...structuredClone({...original,config:null}),config:original.config};
+          const story=snapshot(original);
           delete story.lastReply;
           introduce(story,who(),{source:'authored',duration:90});
           await callback(story);

@@ -57,3 +57,13 @@ export function nameIdeas(cfg,c,style='world',form='given',random=Math.random,n=
  }
  return [...suggestions];
 }
+
+// A regional name lookup for the resident register. Existing cast names
+// cannot change who somebody was when a different person joined the cast.
+export function regionalNames(cfg){
+ const bank=pools[styleFor(cfg)],given=[bank[1].split(' '),bank[2].split(' ')],families=bank[3].split(' ');
+ return (female,bits)=>{
+   const names=given[+female];
+   return names[bits%names.length]+' '+families[(bits>>>12)%families.length];
+ };
+}

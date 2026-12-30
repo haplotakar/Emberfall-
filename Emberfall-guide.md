@@ -2,9 +2,17 @@
 
 ## Updating on Android
 
-If you already play on this phone, open the new APK and choose **Update**. Keep your existing installation. Uninstalling or clearing storage erases local worlds and keys. If Android refuses the update, check that you have the build signed by the same developer before going further.
+To keep a separate copy, open a scene and use **Settings → Export current save** before updating. Repeat for any other scenes you want to back up. If you already play on this phone, open the new APK and choose **Update**. Keep your existing installation. Uninstalling or clearing storage erases local worlds and keys. If Android refuses the update, check that you have the build signed by the same developer before going further.
 
-Open your existing scene and check **Journal → Plans** for agreements recovered from recent texts. To check the voice behind a new reply, tap its source label. **Built-in** means the game supplied that line. **Local AI** uses your installed model. **OpenRouter** opens details you can compare with [OpenRouter Activity](https://openrouter.ai/activity). No one needs your API key to help check a generation ID.
+Open your existing scene and check **Journal → Plans** for agreements recovered from recent texts. **Journal → Promises** also checks the last day of delivered texts once for clear, unfinished promises and ideas. You can edit or remove a mistaken entry. To check the voice behind a new reply, tap its source label. **Built-in** means the game supplied that line. **Local AI** uses your installed model. **OpenRouter** opens details you can compare with [OpenRouter Activity](https://openrouter.ai/activity). No one needs your API key to help check a generation ID.
+
+## Test a world on your phone
+
+Open **Settings → Device test** from the welcome screen. Start with **12,000 local residents** and **16 detailed characters**. Tap **Run on this device** and leave Emberfall in the foreground. When it says **Reload verified**, note **Typical turn with saving** and **Slower turn**. Try **50,000** and **64** to check the upper settings. Repeat on a cool phone with the same world type for a closer comparison.
+
+The test builds a temporary town, simulates fourteen days, times twenty one-minute turns, skips another day and reads the saved world back. It uses the same engine and database code as play, in a separate temporary database. It does not read your characters, request model replies, upload any results or change your game settings. You can stop it at any time.
+
+**Simulation** covers the game turn. **Local save** covers writing the turn and rewind records. They are measured separately, so their medians can differ slightly from the combined time. **Sample save** is one serialized scene without custom art. Rendering, keyboard delays, AI and the full space used by the database are outside the measurement. Real worlds with long histories can be slower.
 
 ## Your first scene
 
@@ -14,6 +22,33 @@ Open your existing scene and check **Journal → Plans** for agreements recovere
 4. Pick a scene, location, time, tone and guests. Use a quest if you want a clear objective. Decide whether romance belongs in this scene.
 5. Send a message like **\*I fold the letter.\* (I recognize that seal.) Did anyone else see this?** Text inside asterisks describes visible action. Parentheses hold private thoughts. The rest is speech. Address someone by tapping their portrait. Use Whisper when only that listener should hear.
 6. The narrator describes the consequences. When the game calls for a check, roll the on-screen die or enter your own result. Watch health and mana on your character sheet. You can also change the roll mode in Settings.
+
+## A living town
+
+- In **World rules**, choose a **Local population target** from 1,000 to 50,000. About 90% are there when the timeline opens. The rest arrive over two game weeks, or one week for a wave of newcomers.
+- Open **Journal → Town life**. Tap your current room to see who is passing through, or a neighborhood to see its residents. A university attracts more students, a harbor more transport workers. Residents are aged 18–55. Their ages stay the same if you see them elsewhere.
+- Open a **Stranger** card and tap **Say hello** if the person is nearby. You can also just let people pass. Opening a card on its own never adds a character or starts a conversation. Director details are for the player.
+- Find **People you know** and **Strangers** in **Characters**. Until you learn someone’s name, look for a role. Try **Ask their name**. Meeting, learning a name, becoming friends and sharing phone numbers are separate events.
+- Each town has its own residents. **Travel → Towns & cities → New town or city** creates six places. Choose a district, population and travel time. You need six free place slots. A town catches up on elapsed game time when you come back. Companions who came with you need time to get home.
+- A scene can have up to **64 detailed characters** across all its towns. Authored characters and strangers you approach share those slots. Other residents use smaller records with jobs, resources, recent actions and a social connection. People you meet keep their identity and carry forward experience and earnings. A main character has more room for memories.
+
+## Relationship titles
+
+Open a partner’s card to see what each of you is to the other. A dating couple can use **Boyfriend** or **Girlfriend**. After an engagement, the titles become **Fiancé** or **Fiancée**. Exchanging vows and recording the wedding changes them to **Husband** or **Wife**. Each title follows that person’s own character details.
+
+You can also see titles on the in-game phone and under **Character memory → Daily life and relationships**. Try asking “Who am I to you?” in private. Characters receive the current relationship in their dialogue context. If you rewind, the title follows the restored relationship. The original memory entries keep their “Traveler said” wording.
+
+## Time and activities
+
+Tap the time → **Start an activity**. Pick an activity, duration and anyone already joining you. Try a 98-minute movie. A usual exchange covers four minutes of the film and a brief aside can take one. Tap the activity to pause, resume, stop or finish just the remaining time. Try an action such as **\*We start a 98-minute movie.\*** in chat. Discussing a movie does not start it. A companion can still have somewhere else to be.
+
+**Settings → Clock while playing** starts on turn-based time. You can match real time or advance five or twenty game minutes per minute. Typing, menus, calls and pending choices pause the running clock. **Time while away** is a separate setting. Catch-up is limited to seven game days each time. The clock advances the world offline, without spending credits. Day 1 is Monday. Set **Regular days off** in a character’s editor.
+
+## Why someone made a choice
+
+Open their profile → **Character memory → Decisions**. Check a recent choice, its reason and outcome, personal goals, and the project they are working on. The full catalog has 2,000 project actions across 25 fields. A character considers a smaller set that fits their world, skills, energy, schedule, interests and obligations. They can learn, have setbacks, work with another person or change their plans. Ordinary residents follow simpler routines.
+
+Open **Decisions → Relationship questions** to see which topics can come up. Some need an earlier agreement or a private moment. **Yes**, **No**, **Not now** and **Another idea** prepare a reply you can edit before sending. There are 139 topics, including friendship, dating, boundaries, family and reconciliation. See the [complete list of questions](docs/characters/relationship-questions.md).
 
 ## Giving each character a voice
 
@@ -38,6 +73,10 @@ Tap the source next to a reply to open **Reply details**. For OpenRouter, look f
 
 In **Modern** and **Modern magic**, go to **New scene**. Tap the current story and choose **Text message** or **Incoming call**. Pick the sender, or create one if your world is empty. Write the first line or tap **Suggest a line**. To keep an existing story hook, choose your story first and use the **Text** or **Call** button under **How does it start?** A caller or sender starts away from the room.
 
+In person, tap their profile → **Ask for number** or **Give my number**. They can decline. In the character editor, **Already exchanged numbers** establishes a prior exchange. A scene opening with a text or call also establishes contact. Existing phone histories carry forward. The phone uses fictional contacts and never reads the phone’s real contacts.
+
+Text someone who is in the same room. Their response may include a visible reaction, like a smile, or they can answer aloud. Bystanders can see what happens without reading a private text. Use **Show** when you want someone else to read it.
+
 ## Talking to two people in one turn
 
 1. Tap the phone at the top of the scene. Pick a name in **Messages**. Write **Meet me under the clock at eight.** Everything in this box is part of your text, including stars and parentheses.
@@ -58,6 +97,39 @@ This is a fictional phone. Real contacts, your microphone and your device’s me
 4. If you miss each other, try a call asking **“Which entrance are you at?”** The speaker gets the agreed time, who proposed it, their own position and whether you have already met.
 
 The calendar recognizes common English phrases. For unusual wording, a place you just added, or a date further ahead, record the agreement yourself in **Journal → Plans**. You can add, edit or cancel meetings there. When you first load an earlier version’s save, the game checks the last day of in-world texts once for agreements it can recover. Check anything marked **Recovered from saved texts**.
+
+## When someone reaches out first
+
+Kaede asked to meet you at the garden at three. It’s 3:10 and she’s waiting at the main gate. If you haven’t spotted each other, she can send a check-in. Someone who promised to call or heard you were worried can also get in touch during a break. In a world without phones, a person has to be nearby to start a conversation.
+
+An invitation appears in the story. Choose **Listen**, **Open text** or **Answer** for one reply in your selected dialogue mode. Tap **Not now** to pass without a relationship penalty. Time keeps moving. A missed appointment still counts if you never meet.
+
+Choose **Settings → Characters reaching out** in a scene. **Natural** allows friends to catch up as well as follow up. **Important moments only** keeps meetings, promises and personal concerns. **Off** silences these invitations. You can still call, text or give a character a turn yourself.
+
+The clock runs the simulation on your device. It makes no AI requests. Opening an invitation can use OpenRouter credits if that’s your dialogue mode. An optional memory search can add another request. There are no real texts, calls or push notifications for simulated invitations.
+
+## Promises and ideas
+
+- **“I’ll introduce you to my sister sometime.”** The speaker owns the promise. Try asking about it in a later conversation or on a call.
+- **“We should go shopping this weekend.”** An idea can come up again. Nobody is expected at a shop until you make a plan.
+- **“I’ll tell you when I’m ready.”** This stays open without an automatic reminder or deadline.
+- **“Don’t tell anyone what happened.”** A request for discretion belongs to the two of you.
+
+Go to **Journal → Promises**. Tap an entry to correct it, remove a mistake or record what happened. **View original text** jumps to the exact message while it remains in your phone history. **Add a promise** lets you record anything the English wording rules missed. An edit changes the journal entry and leaves the original conversation intact.
+
+A specific time works for calls and texts too. Try **“I’ll call you at 12:17 PM.”** A callback doesn’t reserve a physical meeting place. If someone is unavailable, they may have to try later.
+
+A later call or text can count automatically when the person who promised makes contact in the right way. For other outcomes, choose **Mark kept**, **Mark broken** or **Release the promise** yourself. Releasing a promise carries no penalty. Promises are never broken just because time passes.
+
+## Feelings, secrets and hearsay
+
+A person’s card shows your relationship and a private **Romantic interest** indicator after you interact. Friendship can deepen on its own. Interest alone never establishes an agreement to date. A serious breach or repeated unresolved hurt over time may lead partners to discuss a separation. A single ordinary argument, silence or a bad shift cannot trigger that decision.
+
+Under **Character memory**, expand **Daily life and relationships** to see how a person feels and what affected them. Relationship calculations stay private. An apology can help right away while some hurt lingers. Meeting as agreed, following through and letting someone down all matter. A character can also bring a feeling from their own day into a conversation.
+
+Expand **What they know** for the evidence behind a belief. Seeing unusual magic can leave someone curious without revealing your species. A private confession informs its listener. Transforming in front of other people gives the witnesses firsthand knowledge.
+
+For privacy, choose **Whisper**, use your in-world phone or keep a thought in parentheses in the scene composer. An actual text goes through as typed. To let a friend pass on a particular piece of news, try **“You can tell everyone that the club opens Friday.”** In a later conversation, they can tell one trusted person. That person hears a rumor and cannot spread it further through the simulation. Ordinary private messages are never mined for gossip.
 
 ## Edit or delete a place you already made
 
@@ -89,7 +161,7 @@ Say goodbye to end the exchange. A character you left has their own schedule and
 
 Open the globe for **Select scene** or **Exit world**. At the welcome screen, select a world, then a saved scene. The most recent one is marked. To branch, choose **New scene**. Continue from an existing scene to keep its clock, relationships, belongings and memories. A fresh timeline starts with the world and character definitions and new game state. Each branch saves separately.
 
-**Regenerate** requests another version of the character’s response. A different answer to a proposal can change that character’s decision. The game keeps the original clock, your actions and dice results. If regeneration fails, the original reply stays in place. **Rewind** opens a saved turn in another scene. Review an individual character’s memories in their profile if you don’t mind learning secrets. Back up important scenes with Export before clearing app storage or changing devices. Exported files contain your story and may include private thoughts.
+**Regenerate** requests another version of the character’s response. A different answer to a proposal can change that character’s decision. The game keeps the original clock, your actions and dice results. If regeneration fails, the original reply stays in place. **Rewind** opens a saved turn in another scene. Review an individual character’s memories in their profile if you don’t mind learning secrets. Back up important scenes with Export before clearing app storage or changing devices. The app keeps up to twelve rewind points for the scene. **Export current save** writes a single scene to a JSON file, including private thoughts and personal memories. Keep it private. It excludes API keys and the rewind stack. The backup limit is 96 MiB. If exporting a large illustrated save fails, you can try the smaller version without custom pictures. **Import a save** makes a separate copy.
 
 ## Hidden identities and backgrounds
 
@@ -170,6 +242,10 @@ In **Edit character**, turn on **Main character** for a companion you want to re
 | --- | ---: | ---: | ---: | ---: |
 | Supporting | 90 | 500 | 600 | 5 |
 | Main | 500 | 2,000 | 4,000 | 20 |
+
+Strangers keep at most the last seven game days of ordinary recollections. The passing days do not erase lasting changes like learned skills, balances, important identity discoveries, promises or established relationships. Player pins, your transcript and your phone are separate. For known characters the table gives capacity limits. Decision history holds up to 4,096 records for a supporting character or 8,192 for a main character.
+
+A supporting character can also keep 28 promises and 36 pieces of personal knowledge. A main character can keep 100 promises and 120 pieces of personal knowledge. Resolved promises make room for new ones first.
 
 These lists can overlap. Older memories from before the update can only be searched if the previous version kept them. Important moments include private conversations, promises and confessions. Only the speaker’s own records are searched. A new timeline has its own history.
 

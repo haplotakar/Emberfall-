@@ -1,3 +1,4 @@
+import {local,townAt} from './locality.js';
 // A map key identifies one place. Its job in the world can change independently.
 // Keep old saves (generated keys and site1…site64) readable without migrating them.
 import {siteKeys,siteTypes} from './discovery.js';
@@ -16,15 +17,15 @@ export function playerHome(cfg){
  return isAddress(cfg,key)?key:null;
 }
 export const isPublic=(cfg,key)=>!!(cfg?.locations?.[key]&&!isAddress(cfg,key));
-export function roleKey(cfg,role){
+export function roleKey(cfg,role,town=local){
  if(!cfg?.atlas)return role;
- if(cfg.locations[role]&&placeKind(cfg,role)===role)return role;
- return placeKeys(cfg).find(k=>placeKind(cfg,k)===role)||null;
+ if(town===local&&cfg.locations[role]&&placeKind(cfg,role)===role)return role;
+ return placeKeys(cfg).find(k=>townAt(cfg,k)===town&&placeKind(cfg,k)===role)||null;
 }
-export function workKey(cfg,base){
+export function workKey(cfg,base,town=townAt(cfg,base)){
  if(!cfg?.atlas)return base||'work';
  if(base==='')return null;
- return isPublic(cfg,base)?base:roleKey(cfg,'work');
+ return isPublic(cfg,base)?base:roleKey(cfg,'work',town);
 }
 // An ordinary activity can happen off the map. A story goal or scene needs a
 // playable destination, even in a world with only a single room left.

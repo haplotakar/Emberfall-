@@ -58,7 +58,7 @@ static string reply(const string& path,const string& sys,const string& msg){
     unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(chainParams),llama_sampler_free);
     auto chain=sampler.get();
     llama_sampler_chain_add(chain,llama_sampler_init_penalties(64,1.10f,0.0f,0.0f));
-    // Phone calls have only an audible channel. Keep local roleplay models
+    // Phone calls and texts have a single channel. Keep local roleplay models
     // from filling the entire turn with a silent prologue. If recall is
     // enabled, the first pass can still choose a private lookup instead.
     const auto rules=emberfall::contactGrammar(history.back());

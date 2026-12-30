@@ -1,3 +1,4 @@
+import {currentTown} from './locality.js';
 import {playerHome,placeKind,roleKey} from './map.js';
 // Rules for visible clothing actions. A shop offer is an uncommitted preview.
 import {cast,spots,add,memory,present,advance,note} from './world.js';
@@ -51,7 +52,7 @@ function storeSuggestion(s,row){
  if(!match||!clothingWords.test(match[1]))return false;
  const name=match[1].replace(/\*+/g,'').trim().slice(0,60);
  if(!atShop(s)){
-   const market=spots[roleKey(s.config,'market')];
+   const market=spots[roleKey(s.config,'market',currentTown(s))];
    add(s,'narrator',market?'You can shop for outfits at '+market.name+'.':'Add a shop or market in Places & scenery to buy outfits.',{literal:true});
    return true;
  }

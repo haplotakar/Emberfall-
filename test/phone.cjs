@@ -24,7 +24,7 @@ const assert=require('node:assert/strict');
     generateWorld(cfg,fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',home:'Studio apartment',household:'I live alone',job:'University studies as an adult'}));
     cfg.title='Tokyo after hours';cfg.encounters='off';cfg.player.name='Ren';cfg.player.portrait='anowmarcus';
     const people=[['Mio','Childhood friend','anowelara'],['Kai','Older brother','anowdarius'],['Rin','Art student','anownia']];
-    people.forEach(([name,role,portrait],i)=>{cfg.cast['guest'+i]={...extraPerson(i),name,role,portrait,relation:i===1?'family':'friend',base:'market',gender:i===1?'Male':'Female',pronouns:i===1?'He / him':'She / her'};});
+    people.forEach(([name,role,portrait],i)=>{cfg.cast['guest'+i]={...extraPerson(i),sharedNumber:true,name,role,portrait,relation:i===1?'family':'friend',base:'market',gender:i===1?'Male':'Female',pronouns:i===1?'He / him':'She / her'};});
     const s=buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',title:'Morning coffee',place:'tavern',time:'16:00'});
     s.id='start';s.world='tokyo';s.savedAt=Date.now();await db.save(s);
  });

@@ -1,3 +1,6 @@
+import {calendar} from './weekly.js';
+import {setStartingCommitment} from './connections.js';
+import {townOf} from './locality.js';
 import {workKey,roleKey,storyKey,startKey,isAddress} from './map.js';
 import {homeOf} from './residences.js';
 import {cast,ids,spots,begin,present,memory,observe} from './world.js';
@@ -105,9 +108,10 @@ export function editableMap(cfg){
   return {...cfg,atlas,locations:{...names},encounters:cfg.encounters||'off'};
 }
 export function dailyRoute(c,id='',cfg=null){
-  const home=cfg?.atlas?homeOf(cfg,id):c.resides?'home':null,base=workKey(cfg,c.base);
-  const market=roleKey(cfg,'market'),park=roleKey(cfg,'park'),tavern=roleKey(cfg,'tavern');
-  const docks=roleKey(cfg,'docks'),landmark=roleKey(cfg,'landmark');
+  const town=townOf(cfg,c);
+  const home=cfg?.atlas?homeOf(cfg,id):c.resides?'home':null,base=workKey(cfg,c.base,town);
+  const market=roleKey(cfg,'market',town),park=roleKey(cfg,'park',town),tavern=roleKey(cfg,'tavern',town);
+  const docks=roleKey(cfg,'docks',town),landmark=roleKey(cfg,'landmark',town);
   const route=[[0,home,'Resting at home'],[390,home,'Getting ready for the day'],[480,docks,'On the way to work'],
     [510,base,'Working as '+c.role.toLowerCase()],[720,base===tavern?park:tavern,'Taking a lunch break'],
     [785,base,'Finishing up work'],[1020,c.resides?market:park,'Out for a walk'],
@@ -154,7 +158,7 @@ export function activate(cfg){
         return [m,isAddress(cfg,key)?null:key,task];
       });
     }
-    cast[id]={...c,voice:c.personality,schedule:cfg.atlas||core.includes(id)?schedule:schedule.map(([m,k])=>[m,k,'Taking a break'])};
+    cast[id]={...c,calendar:classic?undefined:calendar(cfg,id,c,schedule),voice:c.personality,schedule:cfg.atlas||core.includes(id)?schedule:schedule.map(([m,k])=>[m,k,'Taking a break'])};
   }
   for(const key of Object.keys(spots))delete spots[key];
   if(cfg.atlas){
@@ -218,6 +222,7 @@ export function newStory(cfg=defaultConfig()){
   for(const id of ids){
     const c=cfg.cast[id],r=relations[c.relation],p=s.people[id];
     p.knowsForm=knowsNature(cfg.player,c.relation,c);p.mana=c.mana;p.trust=r[1];p.dating=c.relation==='partner';p.affection=r[2];p.relation=c.relation;
+    setStartingCommitment(p,c,0);
     p.noRomance=cfg.romance==='off'||c.relation==='family';
     if(p.noRomance)p.affection=0;
     if(c.relation!=='stranger'){p.met=true;p.knownName=s.name;}

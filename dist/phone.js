@@ -1,3 +1,9 @@
+import {exchangeMinutes} from './pastimes.js';
+import {hasNumber,exchangeNumber,labelFor} from './connections.js';
+import {contactMade} from './initiative.js';
+import {seeMessage} from './knowledge.js';
+import {heardReply} from './inner-life.js';
+import {followThrough} from './commitments.js';
 import {playerHome,roleKey} from './map.js';
 // An in-world conversation has one remote participant. Physical visits,
 // bystanders and the in-person conversation target remain independent.
@@ -58,12 +64,13 @@ function firstLine(s,id,line,channel){
  const text=channel==='call'?asSpeech(line):line.trim();
  const row=markPhone(s,add(s,id,text),id,channel);
  s.people[id].met=true;
- proposeFromOpening(s,id,row);refreshText(s,row);
+ contactMade(s,id);proposeFromOpening(s,id,row);refreshText(s,row);
+ heardReply(s,{id,quiet:true},row);
  memory(s,id,speakerMemory(cast[id].name,row),'private',null).partner=id;
 }
 function callStatus(s,id,text){
  record(s,id,'event',text,'call');
- event(s,cast[id].name+' · '+text);
+ event(s,labelFor(s,id)+' · '+text);
 }
 // The opener is chosen locally. A paid service is never called by starting a scene.
 export function openingIdea(cfg,sc,n=0){
@@ -97,6 +104,7 @@ export function openingIdea(cfg,sc,n=0){
 export function startByPhone(s){
  const sc=s.scene;if(!phoneOpening(s.config,sc))return false;
  const id=sc.contactId,mode=sc.contactMode;
+ exchangeNumber(s,id,'opening');
  const line=sc.contactLine?.trim().slice(0,900)||openingIdea(s.config,sc);
  const phone=start(s);
  if(mode==='text'){
@@ -109,7 +117,7 @@ export function startByPhone(s){
 export const unreadCount=(s,id)=>(s.phone?.book||[]).filter(row=>(!id||row.id===id)&&row.unread).length;
 export const messageByKey=(s,key)=>s.phone?.book.find(row=>row.key===key&&row.tag==='text');
 export function readThread(s,id){
- if(!phoneContact(s.config,id))return false;
+ if(!hasNumber(s,id))return false;
  let changed=false;
  for(const row of thread(s,id))if(row.unread){delete row.unread;changed=true;}
  return changed;
@@ -126,7 +134,7 @@ export function showText(s,key,id,requests,answer,dialoguePrompt){
  if(!canShow(s,key,id))return false;
  const row=messageByKey(s,key),mine=row.who==='you',other=cast[row.id].name;
  const from=mine?s.name:other,to=mine?other:s.name;
- row.shown||=[];row.shown.push(id);
+ row.shown||=[];row.shown.push(id);seeMessage(s,id,row);
  s.turn++;
  event(s,'You show '+cast[id].name+' one text '+(mine?'to ':'from ')+other+'.');
  const input='A single message from '+from+' to '+to+': “'+row.text+'”';
@@ -141,15 +149,23 @@ export function showText(s,key,id,requests,answer,dialoguePrompt){
  advance(s,1);
  return true;
 }
-export function dial(s,id,viaModel=false){
- if(!canUsePhone(s)||!phoneContact(s.config,id))return false;
+export function acceptIncoming(s,id,promise){
+ if(!canUsePhone(s)||!hasNumber(s,id))return false;
  start(s).active={mode:'call',id,since:s.time};
+ event(s,'You answer '+cast[id].name+'’s call.');
+ followThrough(s,id,'call','npc',promise);
+ return true;
+}
+export function dial(s,id,viaModel=false){
+ if(!canUsePhone(s)||!hasNumber(s,id))return false;
+ start(s).active={mode:'call',id,since:s.time};
+ contactMade(s,id);followThrough(s,id,'call','player');
  const c=cast[id],p=s.people[id],task=activity(id,s.time,s)[2];
  if(viaModel){
-   event(s,'Connected with '+c.name+' · Speak when you’re ready.');
+   event(s,'Connected with '+labelFor(s,id)+' · Speak when you’re ready.');
    p.met=true;return true;
  }
- event(s,'Calling '+c.name+'…');
+ event(s,'Calling '+labelFor(s,id)+'…');
  const latest=thread(s,id).at(-1);
  const justSpoke=latest?.tag==='call'&&s.time-latest.time<20;
  const hello=justSpoke?(c.style==='Formal'?'I’m still here. Go ahead.':c.style==='Wry'?'That was quick. What did we miss?':'Hey, did we get cut off?'):
@@ -165,6 +181,7 @@ export function answerCall(s){
  const {id,line}=ring;
  s.phone.active={mode:'call',id,since:s.time};
  event(s,'You answer '+cast[id].name+'’s call.');
+ followThrough(s,id,'call','npc');
  firstLine(s,id,line,'call');return true;
 }
 export function endCall(s,decline=false){
@@ -256,7 +273,7 @@ export function phoneTake(s,r,n){
 }
 // The same apology or boundary matters across all three channels. Keep
 // simulations authoritative without supplying a script to the actor.
-function contactAnswer(s,id,text,mode,requests,answer){
+function contactAnswer(s,id,text,mode,requests,answer,visibleAction){
  const p=s.people[id],cues=socialCues(text);
  let line='',fixed=false;
  if(cues.insult){
@@ -265,7 +282,7 @@ function contactAnswer(s,id,text,mode,requests,answer){
  }else if(cues.apology&&p.anger>0){
     adjust(s,id,3,0,-15);
     line='I appreciate the apology.';
- }else if(cues.reject||cues.feelings||p.confessed&&(cues.accept||cues.decline)){
+ }else if(cues.reject||cues.feelings||p.dating&&cues.endRelationship||p.confessed&&(cues.accept||cues.decline)){
     const wasDating=p.dating,special=romanticReply(s,id,text);
     if(special){
        fixed=!!(p.confessed||p.rejected||p.dating!==wasDating||!eligible(s,id));
@@ -281,7 +298,7 @@ function contactAnswer(s,id,text,mode,requests,answer){
     p.topics[mode]=(p.topics[mode]||0)+1;
  }
  const reply=line?phoneLine(line,mode):requests.viaModel?'':phoneReply(s,id,text,mode);
- answer(s,id,text,reply,requests,{quiet:true,channel:mode,fixed});
+ answer(s,id,text,reply,requests,{quiet:true,channel:mode,fixed,visibleAction});
 }
 export function finishContactTurn(s,parsed,requests,answer,dialoguePrompt){
  const active=connected(s);
@@ -292,7 +309,17 @@ export function finishContactTurn(s,parsed,requests,answer,dialoguePrompt){
    s.turn++;return endCall(s);
  }
  // The player can think or act in the same entry. Only plain words make it
- // through the phone. No nearby listener receives any part of this exchange.
+ // through the phone. Someone actually in the room can see a gesture.
+ if(!spoken&&parsed.actions.length&&!s.trip&&present(s).includes(id)){
+   s.turn++;
+   const visibleAction=parsed.actions.join(' ');
+   add(s,'you',visibleAction,{action:true,segments:parsed.segments,literal:true});
+   const gesture=/\bwav(?:e|es|ing)\b/i.test(visibleAction)?'[wave]':'[glance]';
+   answer(s,id,'',requests.viaModel?'':gesture,requests,{action:true,quiet:true,channel:mode,visibleAction});
+   for(const request of requests)request.prompt=dialoguePrompt(s,request);
+   advance(s,exchangeMinutes(s,visibleAction));
+   return true;
+ }
  if(!spoken){
    if(parsed.thoughts.length||parsed.actions.length){
      add(s,parsed.actions.length?'you':'thought',parsed.segments.map(t=>t.text).join(' '),{literal:true,segments:parsed.segments,unsent:true});
@@ -302,19 +329,19 @@ export function finishContactTurn(s,parsed,requests,answer,dialoguePrompt){
  s.turn++;
  const row=add(s,'you',spoken,{segments:parsed.segments});
  markPhone(s,row,id,mode);
- contactAnswer(s,id,spoken,mode,requests,answer);
+ contactAnswer(s,id,spoken,mode,requests,answer,parsed.actions.join(' '));
  for(const request of requests)request.prompt=dialoguePrompt(s,request);
- advance(s,1);
+ advance(s,exchangeMinutes(s,spoken));
  return true;
 }
 
 // A text is a separately composed, literal message. It never enters the
 // scene parser or the list of witnesses to speech or actions in the room.
-export function sendText(s,sms,requests,answer,dialoguePrompt){
- if(!validText(s.config,sms))throw Error('Choose someone from this world and write a message.');
+export function sendText(s,sms,requests,answer,dialoguePrompt,visibleAction){
+ if(!validText(s.config,sms)||!hasNumber(s,sms.id))throw Error('Exchange numbers before sending a text.');
  const id=sms.id,input=sms.text.trim();
  markPhone(s,add(s,'you',input),id,'text');
- contactAnswer(s,id,input,'text',requests,answer);
+ contactAnswer(s,id,input,'text',requests,answer,visibleAction);
  const remote=requests.at(-1);
  remote.prompt=dialoguePrompt(s,remote);
 }

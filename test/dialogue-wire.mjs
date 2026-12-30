@@ -44,6 +44,14 @@ try{
        memoryLookup:{result:'found',memories:[{text:'Earlier: Saturday at the kiln.'}]}
     })});
  }
+ for(const kind of ['call','text','speech']){
+    tests.push({system:'Use only your evidence.',event:JSON.stringify({
+       characterCard:{name:'Kaede'},kind,event:'',initiative:true,reasonToSpeak:'Follow up about the festival.',
+       feelings:{towardPlayer:['at ease with them'],feelingNow:['touched']},
+       unfinishedBusiness:[{saidBy:'you',status:'open',words:'I’ll introduce you to my sister sometime.'}],
+       personalKnowledge:[{evidence:'Unverified, heard from Jin',detail:'A festival starts tomorrow.'}]
+    })});
+ }
  tests.push({system:'Draft a scene.',event:'A few words, no JSON.'});
  writeFileSync(input,JSON.stringify(tests));
  execFileSync('java',['-cp',cp,'app.fableweave.DialogueWire',input,output],{stdio:'inherit'});

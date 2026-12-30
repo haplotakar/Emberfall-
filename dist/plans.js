@@ -1,3 +1,6 @@
+import {townOf,townDistance} from './locality.js';
+import {townCenter} from './towns.js';
+import {returning} from './return-travel.js';
 import {activePlans,clockAt,conflicts,currentProposal,dayOf,dayTime,meetingAt,openPlan,planStatus,savePlan,waitingTime} from './agenda.js';
 import {actorRoom,areaKey,areas,locationLabel,roomTitle} from './rooms.js';
 import {audible} from './performance.js';
@@ -20,11 +23,24 @@ function estimateArrival(s,id,details,now,prior){
  const start=details.time;
  // Use the speaker's own routine, never the player's current travel speed
  // or position. Allow enough time to walk from another room.
- const from=activity(id,Math.max(now,start-1),s)[1]||activity(id,now,s)[1]||'home';
- const cost=from===details.place?(actorRoom(s,id,start,from)!==(details.room||'main')?2:0):travelTime(s.config,from,details.place);
- const depart=Math.max(now,start-cost),arrival=Math.max(start,depart+cost);
+ const cfg=s.config;
+ const home=townOf(cfg,cfg.cast[id]),nowAt=activity(id,now,s)[1];
+ const current=!nowAt&&returning(s,id,now);
+ const free=current?current.until:now;
+ const at=activity(id,Math.max(now,start-1),s)[1];
+ const from=at||(!current&&nowAt)||(cfg.atlas?.towns?townCenter(cfg,home):'home');
+ const cost=from===details.place?(actorRoom(s,id,start,from)!==(details.room||'main')?2:0):travelTime(cfg,from,details.place);
+ // Even when the predicted shift will be back in their home town,
+ // someone still visiting another city cannot appear there immediately.
+ const least=nowAt?townDistance(cfg,nowAt,details.place):0;
+ const required=Math.max(cost,now+least>start?least:0);
+ const depart=Math.max(now,start-required),arrival=Math.max(start,Math.max(depart,free)+required);
  const until=Math.max(start+waitingTime,arrival+15);
  return {depart,arrival,until};
+}
+function peerConflict(p,depart,until){
+ const meeting=p.life?.meeting;
+ if(meeting&&meeting.status!=='missed'&&meeting.time<until&&meeting.time+30>depart)return meeting;
 }
 export function book(s,id,q,now=s.time,prior=null){
  const p=s.people[id];
@@ -32,6 +48,8 @@ export function book(s,id,q,now=s.time,prior=null){
  const schedule=estimateArrival(s,id,q,now,prior);
  const other=conflicts(p,schedule.depart,schedule.until,prior);
  if(other)return {error:'There’s already a plan with '+s.config.cast[id].name+' around '+clockAt(other.time)+'. Edit that plan or pick another time.'};
+ const busy=peerConflict(p,schedule.depart,schedule.until);
+ if(busy)return {error:s.config.cast[id].name+' already has a commitment at '+clockAt(busy.time)+'. Choose a different time.'};
  const record={created:now,time:q.time,place:q.place,room:q.room||'main',title:(q.title||'Meet up').slice(0,70),status:'confirmed',...schedule,channel:q.channel||'manual',from:q.from||'player'};
  // Keep the person who first asked, even after a counter or journal edit.
  // Only the latest agreement is binding.
@@ -142,6 +160,12 @@ export function playerTag(result){
 export function planContext(s,id){
  const p=s.people[id],q=currentProposal(p,s.time);
  const future=activePlans(p,s.time).slice(0,8);
+ let conflict;
+ if(q?.time!=null){
+   const skip=future.find(a=>a.time===q.replace);
+   const {depart,until}=full(q)?estimateArrival(s,id,q,s.time,skip):{depart:q.time,until:q.time+waitingTime};
+   if(peerConflict(p,depart,until)||conflicts(p,depart,until,skip))conflict='Already committed then. Do not accept. Ask for a different time.';
+ }
  const past=(p.arrangements||[]).filter(a=>!ongoing(s,a)).slice(-4).reverse();
  const records=[...future,...past].map(a=>({
     purpose:a.title,agreedFor:dayTime(a.time),location:wherePlan(s,a),status:planStatus(a,s.time),
@@ -151,7 +175,7 @@ export function planContext(s,id){
     ...(a.metAt!=null?{metAt:dayTime(a.metAt)}:{}),
     ...(ongoing(s,a)?{reservedUntil:dayTime(a.until)}:{})
  }));
- return !records.length&&!q?undefined:{agreements:records,...(q?{tentative:{proposedBy:q.from==='npc'?'you':'player',purpose:q.title,when:q.time!=null?dayTime(q.time):q.nextDay?'tomorrow, time not set':'time not set',where:wherePlan(s,q),via:channelName(q.channel)}}:{})};
+ return !records.length&&!q?undefined:{agreements:records,...(q?{tentative:{...(conflict?{conflict}:{}),proposedBy:q.from==='npc'?'you':'player',purpose:q.title,when:q.time!=null?dayTime(q.time):q.nextDay?'tomorrow, time not set':'time not set',where:wherePlan(s,q),via:channelName(q.channel)}}:{})};
 }
 export function planNotes(s,id){
  const p=s.people[id];
@@ -178,6 +202,7 @@ export function planAnswer(s,id,input,outcome,channel){
  if(decision?.kind==='proposal'&&q){
    if(p.anger>=15)return say('No, I’m still upset. I need some time.');
    if(!q.time)return say(q.place?'What time should I be at '+where(q)+'?':'What time did you have in mind?');
+   if(peerConflict(p,q.time,q.time+waitingTime))return say('I already promised to meet someone then. Could we pick a different time?');
    if(!q.place){
      const hour=input.match(/\bat (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i)?.[1];
      const when=hour?hour[0].toUpperCase()+hour.slice(1)+(q.time%1440>=720?' this evening':' in the morning'):clockAt(q.time);
@@ -185,6 +210,7 @@ export function planAnswer(s,id,input,outcome,channel){
    }
    const skip=active.find(a=>a.time===q.replace);
    const {depart,until}=estimateArrival(s,id,q,s.time,skip);
+   if(peerConflict(p,depart,until))return say('I already promised to meet someone then. Could we pick a different time?');
    if(conflicts(p,depart,until,skip))return say('I can’t do that time. Can we find another one?');
    const details=where(q)+' '+at(q);
    return say(card.style==='Formal'?'Confirmed. I’ll meet you at '+details+'.':

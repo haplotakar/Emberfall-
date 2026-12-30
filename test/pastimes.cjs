@@ -1,0 +1,62 @@
+const {webview,shot,errors,selectLatest}=require('./mobile.cjs');
+const assert=require('node:assert/strict');
+(async()=>{
+ const {page:p,browser}=await webview(null,false);
+ const {city,a}=await import('./decision-scene.mjs');
+ p.setDefaultTimeout(75000);
+ const act=k=>p.locator('[data-act="'+k+'"]:visible').last();
+ const hit=k=>act(k).click(),field=k=>p.locator('[data-field="'+k+'"]');
+ const read=()=>p.evaluate(async()=>{const db=await import('./store.js');return db.loadStory(await db.getPref('active'));});
+ const fit=async(name)=>{
+   const bad=await p.evaluate(()=>[document.documentElement,...document.querySelectorAll('.pbody,#story,#activityNow,.activityBar,#composer')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.id,el.className,el.scrollWidth,el.clientWidth]));
+   assert.deepEqual(bad,[]);assert.deepEqual(errors,[]);
+   if(name)await shot(p,name);
+ };
+ const send=async text=>{await p.locator('#input').fill(text);await p.locator('#send').click();};
+ const progress=async value=>p.waitForFunction(v=>document.querySelector('#activityNow .activityBar span')?.textContent.startsWith(v),value);
+ const control=async key=>{await hit('pastime');await hit('pastimeAction:'+key);};
+ try{
+   const scene=city({target:4000,seed:220,guests:[a],numbers:false});
+   await p.evaluate(async s=>{s.savedAt=Date.now();await(await import('./store.js')).save(s);},scene);
+   await p.reload();await selectLatest(p);
+   await hit('wait');await hit('pastime');
+   assert.equal(await field('pastimeKind').inputValue(),'movie');
+   await field('pastimeKind').selectOption('meal');assert.equal(await field('pastimeLength').inputValue(),'35');
+   await field('pastimeKind').selectOption('movie');assert.equal(await field('pastimeLength').inputValue(),'120');
+   await field('pastimeLength').fill('98');await field('pastimeTitle').fill('The Clockmaker’s Garden');
+   const join=field('join_guest0');await join.locator('..').click();assert.equal(await join.isChecked(),true);
+   await fit('ChooseActivity');
+   await p.setViewportSize({width:320,height:650});await fit();
+   await hit('pastimeAction:begin');await progress('0 / 98 min');
+   assert.equal((await read()).time,scene.time);
+   await send('How are you liking the movie?');await progress('4 / 98 min');
+   assert.match(await p.locator('#story').innerText(),/phone away/);
+   await fit();
+   await p.setViewportSize({width:412,height:900});
+   await send('*I whisper* That’s the same key, isn’t it?');await progress('5 / 98 min');
+   assert.match(await p.locator('#story').innerText(),/turn up again/);
+   await fit('Watching');
+   await control('skip');await progress('15 / 98 min');
+   await control('pause');await progress('Paused');
+   await send('Should we get more popcorn?');
+   await p.waitForFunction(()=>document.querySelector('#input').value===''&&!document.querySelector('#app.busy'));
+   await progress('Paused · 15 / 98 min');
+   await p.reload();await selectLatest(p);await progress('Paused · 15 / 98 min');
+   const paused=await read();assert.equal(paused.time,scene.time+16);assert.ok(paused.pastime.companions[a]);
+   await control('resume');await progress('15 / 98 min');
+   await hit('pastime');await fit('ActivityProgress');
+   assert.match(await p.locator('.pbody').innerText(),/With Kaede/);
+   await hit('pastimeAction:finish');
+   await p.locator('#story').getByText('The Clockmaker’s Garden finished',{exact:false}).last().waitFor();
+   const end=await read();
+   assert.equal(end.time,scene.time+99);assert.equal(end.pastime,undefined);
+   assert.equal((await p.locator('#activityNow').innerText()).trim(),'');
+   assert.equal(end.people[a].memories.some(m=>m.text.includes('We finished The Clockmaker’s Garden')),true);
+   await send('*I start reading a book alone*');await progress('0 / 45 min');
+   await control('stop');
+   await p.locator('#story').getByText(/Stopped Reading/).last().waitFor();
+   assert.equal((await read()).time,end.time);
+   await fit();console.log('Activity panel, duration, company, variable pacing, pause, skip, reload, finish, private activity and stop passed.');
+ }catch(e){await shot(p,'ActivityFailure');throw e;}
+ finally{await browser.close();}
+})().catch(e=>{console.error(e,errors);process.exit(1);});

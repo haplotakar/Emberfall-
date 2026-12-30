@@ -1,3 +1,5 @@
+import {labelFor} from './connections.js';
+import {currentTown} from './locality.js';
 import {$,esc,btn,choice,icon,panel,sel,field,arr} from './ui.js';
 import {cast,spots,clock,present,add,memory} from './world.js';
 import {travelOptions,estimate,decide,stepTrip,propose,dragon} from './journey.js';
@@ -28,11 +30,11 @@ export function tripCard(s){
    const {id,to,mode,due,started}=s.trip;
    return '<section class="ticket enroute"><div class="leg">'+icon('compass',18)+'<b>'+esc(spots[to].name)+'</b>'+line((due-s.time)+' min left')+'</div>'+
      '<progress max="'+(due-started)+'" value="'+(s.time-started)+'"></progress>'+
-     line(mode+' with '+cast[id].name+' · Talk as you go or skip ahead.')+
+     line(mode+' with '+labelFor(s,id)+' · Talk as you go or skip ahead.')+
      '<div class="pairs">'+btn('road:next','Continue','','secondary')+btn('road:finish','Arrive now','pin','primary')+'</div></section>';
  }
  const q=s.invite;if(!q)return '';
- if(q.site.room)return '<section class="ticket" aria-label="Walk together"><div class="leg">'+icon('pin',18)+'<b>Go with '+esc(cast[q.id].name)+'?</b></div>'+
+ if(q.site.room)return '<section class="ticket" aria-label="Walk together"><div class="leg">'+icon('pin',18)+'<b>Go with '+esc(labelFor(s,q.id))+'?</b></div>'+
     '<h3>'+esc(q.site.name)+'</h3>'+line('Inside '+spots[s.place].name+' · A short walk')+
     '<div class="pairs">'+btn('road:no','No','','secondary')+btn('road:yes','Yes','chev','primary')+'</div></section>';
  const options=travelOptions(s,q.id);
@@ -40,12 +42,12 @@ export function tripCard(s){
  const choices={...arr(options),custom:'Something else…'};
  const over=!q.site.key&&siteKeys(s.config).length>=siteLimit;
  return '<section class="ticket" aria-label="Travel invitation">'+
-   '<div class="leg">'+icon('map',19)+'<b>'+esc(q.source==='npc'?cast[q.id].name+' invites you':'Travel with '+cast[q.id].name+'?')+'</b></div>'+
+   '<div class="leg">'+icon('map',19)+'<b>'+esc(q.source==='npc'?labelFor(s,q.id)+' invites you':'Travel with '+labelFor(s,q.id)+'?')+'</b></div>'+
    '<h3>'+esc(q.site.name)+'</h3>'+
    (q.site.key?'':line('New place · Added to this map if you go.'))+
    sel('travelMethod','How will you travel?',choices,q.mode)+
    '<div id="transportOther" hidden>'+field('customMode','Your transportation','','maxlength=80 placeholder="By magic carpet"')+'</div>'+
-   '<div id="pilot" hidden>'+sel('flyer','Who will fly?',{player:'You',[q.id]:cast[q.id].name},dragon(s,q.id))+'</div>'+
+   '<div id="pilot" hidden>'+sel('flyer','Who will fly?',{player:'You',[q.id]:labelFor(s,q.id)},dragon(s,q.id))+'</div>'+
    '<div id="travelCost" aria-live="polite">'+(over?'This map is full.':'')+'</div>'+
    '<div class="pairs">'+btn('road:no','No','','secondary')+btn('road:yes','Yes','chev','primary',over?'disabled':'')+'</div></section>';
 }
@@ -85,7 +87,7 @@ export function bindTrip(s){
 }
 export function travelTogether(s,id){
  const c=s.config;
- panel('Travel together','<h3>'+esc(cast[id].name)+'</h3>'+line('Choose a destination. You’ll confirm how to travel next.')+
+ panel('Travel together','<h3>'+esc(labelFor(s,id))+'</h3>'+line('Choose a destination. You’ll confirm how to travel next.')+
    (c.atlas?choice('rooms:'+id,'Walk somewhere here',spots[s.place].name,'pin',icon('chev',18)):'')+
    Object.keys(spots).filter(k=>k!==s.place).map(k=>choice('road:invite:'+id+':'+k,spots[k].name,travelTime(c,s.place,k)+' min by your usual route','pin',icon('chev',18))).join('')+
    (c.atlas?field('newDestination','Or name a new place','','maxlength=64 placeholder="Silver Lantern Café"')+btn('road:invite:'+id+':new','Suggest a new place','plus','secondary'):''),'','who:'+id);
@@ -95,7 +97,7 @@ export function roadAction(s,key,storyChoice,places){
  if(a==='view'&&s.trip){
    const {from,to,due,mode,id}=s.trip;
    return panel('Your journey','<img class="scenery" src="'+esc(sceneFile(s.config,to))+'" alt="">'+
-    '<h3>'+esc(spots[from].name+' → '+spots[to].name)+'</h3>'+line(mode+' with '+cast[id].name)+line((due-s.time)+' min left · Arrive at '+clock(due))+
+    '<h3>'+esc(spots[from].name+' → '+spots[to].name)+'</h3>'+line(mode+' with '+labelFor(s,id))+line((due-s.time)+' min left · Arrive at '+clock(due))+
     '<p>'+esc(spots[to].scene)+'</p>',btn('close','Keep talking','','secondary')+btn('road:finish','Arrive now','pin','primary'));
  }
  if(a==='no'||a==='yes'){
@@ -131,7 +133,7 @@ export function roadAction(s,key,storyChoice,places){
    const offer=s.log[+k]?.placeOffer;
    if(!offer)return;
    return storyChoice(next=>{
-     const {cfg}=registerSite(next.config,offer);
+     const {cfg}=registerSite(next.config,offer,offer.town||currentTown(next));
      next.config=cfg;activate(cfg);add(next,'event',offer.name+' added to your map',{literal:true});
    });
  }

@@ -1,6 +1,11 @@
+import {roleNote} from './relationship-titles.js';
+import {activityContext as currentPastime} from './pastimes.js';
+import {peerContext} from './peer-bonds.js';
+import {townAt,currentTown,townInfo,townOf,localLocations} from './locality.js';
+import {contactRequest,contactAnswer,knownToPlayer} from './connections.js';
 import {placeKind,roleKey,isAddress} from './map.js';
 import {homeContext} from './residences.js';
-import {cast,ids,adjust,clue,grant,add,note,memory,present,revealDebt,bond,day,clock,activity,spots} from './world.js';
+import {cast,ids,adjust,clue,grant,add,note,memory,exchangeMemory,present,revealDebt,bond,day,clock,activity,spots} from './world.js';
 
 import {transfer} from './finance.js';
 import {markPhone,refreshText,phoneTake,phoneRecall} from './phone.js';
@@ -8,12 +13,17 @@ import {formatMoney} from './regions.js';
 import {canonical,themeText,core,relations} from './settings.js';
 import {romanticReply,relationGreeting,groupReaction} from './scenes.js';
 import {arcOf,eligible,romanceStage,vibeOf,dynamics} from './romance.js';
+import {discreet} from './bonds.js';
+import {togetherOnPhone,nearbyContext,splitPhoneReply,applyPhoneReaction} from './phone-reactions.js';
 import {seenForm} from './magic.js';
 import {inCostume,garment} from './wardrobe.js';
 import {heritageReply,asksPlayerNature} from './heritage.js';
-import {selfAware,selfDescription,shieldBackground,knownRoots} from './identity.js';
+import {heardPlayer,heardReply,personalContext,personalAnswer} from './inner-life.js';
+import {confidential} from './knowledge.js';
+import {answerQuestion} from './agreements.js';
+import {selfDescription,shieldBackground,knownRoots} from './identity.js';
 import {bankFor,searchBank,memoryTerms} from './recall.js';
-import {dialoguePins,sameMemory,speakerMemory} from './memory.js';
+import {dialoguePins,sameMemory,speakerMemory,privateMemory} from './memory.js';
 import {areaKey,actorRoom,roomTitle,roomNotes,farewell} from './rooms.js';
 import {playerIntent,planContext,planAnswer,meetingNow,playerTag,replyIntent} from './plans.js';
 import {holdConversation} from './world.js';
@@ -153,18 +163,27 @@ function debt(s,id){
 }
 // A turn records a private context per listener. Only the visible event and a
 // speaker's own history are sent to an optional language model.
-export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action=false,channel=null,shown=false,initiative=false}={}){
+export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action=false,channel=null,shown=false,initiative=false,motivation,questionTopic,visibleAction}={}){
   const p=s.people[id],here=present(s);
   p.met=true;if(!channel){s.last=id;delete s.awaitAddress;}
-  const intent=!initiative&&!shown&&!s.invite&&(!action||input.includes('*')||/\b(?:ask|invite|agree|confirm|accept|cancel|suggest)\b/i.test(input))?playerIntent(s,id,channel==='text'?input:input.replace(/\*[^*]*\*/g,' ').trim(),channel):null;
+  const spoken=channel?input:action&&!input.includes('*')?'':input.replace(/\*[^*]*\*/g,' ').trim();
+  const decision=!initiative&&!shown&&!s.invite&&answerQuestion(s,id,spoken,channel,!!channel||quiet||here.length===1);
+  if(decision){fixed=true;reply=channel==='text'?decision.reply:'“'+decision.reply+'”';}
+  const intent=!decision&&!initiative&&!shown&&!s.invite&&(!action||input.includes('*')||/\b(?:ask|invite|agree|confirm|accept|cancel|suggest)\b/i.test(input))?playerIntent(s,id,channel==='text'?input:input.replace(/\*[^*]*\*/g,' ').trim(),channel):null;
   const meeting=intent&&planAnswer(s,id,input,intent,channel);
   if(meeting){
     fixed=false;reply=meeting;p.topics.meetup=(p.topics.meetup||0)+1;
   }
+  quiet=!!channel||quiet||confidential(input)||/\b(whisper|murmur|quietly|privately|aside|under my breath)/i.test(input);
+  const witnesses=quiet?[id]:here;
+  const privateTurn=quiet||witnesses.length===1;
+  if(!requests.viaModel&&!initiative&&!shown&&!fixed&&!meeting){
+    const request=!channel&&contactRequest(s,id,input,action);
+    const direct=request?contactAnswer(s,id,request):personalAnswer(s,id,input,privateTurn,spoken);
+    if(direct)reply=channel==='text'?direct:'“'+direct+'”';
+  }
   const row=add(s,id,requests.viaModel?'':reply,requests.viaModel?{delivery:'pending'}:{source:{backend:'builtin'}});
   if(channel){quiet=true;markPhone(s,row,id,channel);}
-  quiet=quiet||/\b(whisper|murmur|quietly|privately|aside|under my breath)/i.test(input);
-  const witnesses=quiet?[id]:here;
   const conversation=recentDialogue(p,{id,label:cast[id].name},channel,quiet,{
     now:s.time,turn:s.turn,sceneStart:s.scene?.since,oneToOne:witnesses.length===1
   });
@@ -172,28 +191,31 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
   const history=p.memories.filter(unpinned).slice(-10).map(m=>({...m}));
   const words=input.toLowerCase().match(/[\p{L}\d]{4,}/gu)||[];
   const score=m=>words.filter(w=>m.text.toLowerCase().includes(w)).length;
-  const important=(p.important||[]).filter(unpinned).filter(m=>!history.some(u=>u.time===m.time&&u.text===m.text)).reverse().sort((a,b)=>score(b)-score(a)).slice(0,5).map(m=>m.text);
+  const important=(p.important||[]).filter(m=>privateTurn||!privateMemory(m)).filter(unpinned).filter(m=>!history.some(u=>u.time===m.time&&u.text===m.text)).reverse().sort((a,b)=>score(b)-score(a)).slice(0,5).map(m=>m.text);
   const heard=shown?'Shown privately: ':channel==='text'?'Traveler texted: ':channel==='call'?'Traveler said over the phone: ':action?'Traveler acted: ':'Traveler said: ';
-  const where=channel?null:s.place;
-  if(!initiative)for(const other of witnesses)memory(s,other,heard+input.slice(0,shown?2200:channel==='text'?1800:520),quiet?'private':'witnessed',where).partner=id;
-  const request={id,row,place:s.place,room:areaKey(s),history,important,input,action,quiet,witnesses,fixed,channel,shown,initiative,conversation,
-    playerPlan:playerTag(intent?.decision),outcome:fixed?themeText(reply,id,s.config):undefined};
+  const request={id,row,place:s.place,room:areaKey(s),history,important,input,action,quiet,witnesses,fixed,channel,shown,initiative,conversation,questionTopic,
+    playerPlan:playerTag(intent?.decision),outcome:decision?decision.outcome:fixed?themeText(reply,id,s.config):undefined};
+  if(channel)request.beside=togetherOnPhone(s,id,channel,visibleAction);
+  if(channel==='call'&&request.beside?.action)memory(s,id,'Traveler acted: '+request.beside.action,'witnessed',s.place);
+  if(!initiative&&input)for(const other of witnesses)exchangeMemory(s,other,heard+input.slice(0,shown?2200:channel==='text'?1800:520),request);
+  heardPlayer(s,request);
+  if(motivation)request.motivation=motivation;
   if(request.playerPlan)row.planChange=request.playerPlan;
+  if(!requests.viaModel&&request.beside){
+    const reaction=splitPhoneReply(s,request,row.text,true);
+    applyPhoneReaction(s,request,row,reaction);
+  }
   if(!requests.viaModel&&!s.invite){
     replyIntent(s,request,row);
+    heardReply(s,request,row);
     if(channel==='text')refreshText(s,row);
   }
   requests.push(request);
-  if(!requests.viaModel)for(const other of witnesses)memory(s,other,speakerMemory(cast[id].name,row),quiet?'private':'witnessed',where).partner=id;
+  if(!requests.viaModel)for(const other of witnesses)exchangeMemory(s,other,speakerMemory(cast[id].name,row),request);
 }
 export function talk(s,id,raw,requests,action=false){
   const p=s.people[id],a=canonical(raw).replaceAll('’',"'"),quiet=/\b(whisper|murmur|quietly|privately|aside|under my breath)/.test(a);
   let fixed=false;
-  const pc=s.config.player;
-  const real=String(pc.species==='Custom'?pc.customSpecies:pc.species).toLowerCase();
-  if(pc.hidden&&selfAware(s)&&real&&a.includes(real)&&/\bi(?: am|'m) (?:actually |really |secretly )?(?:a |an )?/.test(a)){
-    for(const other of quiet?[id]:present(s))s.people[other].knowsForm=s.people[other].sawForm=true;
-  }
   const recollection=phoneRecall(s,id,raw);
   if(recollection){
     answer(s,id,raw,'“'+recollection+'”',requests,{quiet:true});return;
@@ -220,7 +242,15 @@ export function talk(s,id,raw,requests,action=false){
   const choose=()=>{
     if(cues.apology&&p.anger>0){adjust(s,id,3,0,-15);return line('sorry');}
     if(cues.insult){adjust(s,id,-8,-4,20);return line('angry');}
-    if(p.anger>=15&&!s.usingModel&&!cues.reject)return '“I’m still upset with you. I’d rather talk later.”';
+    if(p.anger>=15&&!s.usingModel&&!cues.reject&&!cues.endRelationship)return '“I’m still upset with you. I’d rather talk later.”';
+    if(!quiet&&present(s).length>1&&s.config.player.hidden&&p.knowsForm&&!s.transformed&&
+       (asksPlayerNature(a)||/know my (?:real identity|secret)|know what i am/.test(a))){
+       fixed=true;return '“Can we talk about that in private?”';
+    }
+    if(!quiet&&present(s).length>1&&discreet(s,id)&&!cues.endRelationship&&!cues.reject&&
+       (cues.feelings||/what (?:about us|are we)|feel about me|do you like me|our history|how do (?:we|you) know|how did we meet|who am i to/.test(a))){
+       fixed=true;return '“Can we talk about that in private?”';
+    }
     const historyLine=heritageReply(s,id,a);
     if(historyLine){fixed=true;return historyLine;}
     const direct=characterLine(s,id,raw);
@@ -253,7 +283,7 @@ export function talk(s,id,raw,requests,action=false){
     }
     if(/my name|remember me/.test(a))return p.knownName?'“Of course, '+p.knownName+'. Did you think I’d forget?”':'“I don’t think you’ve told me your name yet.”';
     if(/\b(what did i (?:say|tell)|remember what|what were we talking|what was i saying)\b/.test(a)){
-      const prior=bankFor(p).filter(m=>m.text.startsWith('Traveler said: '));
+      const prior=bankFor(p,{othersListening:!quiet&&present(s).length>1}).filter(m=>m.text.startsWith('Traveler said: '));
       const prev=memoryTerms(a).length?searchBank(prior,a,1)[0]:prior[0];
       return prev?'“I remember you saying, ‘'+prev.text.slice(15,155)+'’.”':prior.length?'“I can’t quite place that. Can you remind me?”':'“I haven’t heard you say anything before this.”';
     }
@@ -264,6 +294,8 @@ export function talk(s,id,raw,requests,action=false){
     // In a live chat, use the actual exchange and the named speaker's
     // own memories. A generic news report must never bind the model.
     if(!requests.viaModel&&/\b(?:who (?:did you|have you) (?:meet|talk to|see|seen|speak to|spoken to)|hear anything new|what happened earlier|any news)\b/.test(a)){
+      const news=personalAnswer(s,id,raw,quiet||present(s).length===1);
+      if(news)return '“'+news+'”';
       const latest=p.life?.encounters[0],fact=p.life?.facts.at(-1);
       fixed=true;
       return '“'+(fact?cast[fact.from].name+' told me this. '+fact.fact:latest?.outcome||'It’s been quiet. I haven’t heard anything yet.')+'”';
@@ -276,12 +308,12 @@ export function talk(s,id,raw,requests,action=false){
       if(!p.recalled){adjust(s,id,8,6);p.recalled=true;}
       return '“How could I forget? '+shared+'. I still think about that sometimes.”';
     }
-    const special=romanticReply(s,id,a);
-    if(special){fixed=p.confessed||p.rejected||!eligible(s,id);return special;}
+    const wasDating=p.dating,special=romanticReply(s,id,a);
+    if(special){fixed=p.confessed||p.rejected||p.dating!==wasDating||!eligible(s,id);return special;}
     if(s.config.atlas){
-      const t=s.config.atlas,c=cast[id],loc=s.config.locations,at=loc[t.lead.at];
-      const options=['landmark','park'].map(role=>loc[roleKey(s.config,role)]).filter(Boolean);
-      if(/where (?:are we|am i)|about (?:this|the) (place|area|city|town|neighbou?rhood)|things to do here/.test(a))return '“We’re at '+loc[s.place]+'.'+(options.length?' If you’re exploring '+t.city+', I’d try '+options.join(' or ')+'.':'')+'”';
+      const t=s.config.atlas,c=cast[id],loc=s.config.locations,at=loc[t.lead.at],town=currentTown(s);
+      const options=['landmark','park'].map(role=>loc[roleKey(s.config,role,town)]).filter(Boolean);
+      if(/where (?:are we|am i)|about (?:this|the) (place|area|city|town|neighbou?rhood)|things to do here/.test(a))return '“We’re at '+loc[s.place]+'.'+(options.length?' If you’re exploring '+townInfo(s.config,town).city+', I’d try '+options.join(' or ')+'.':'')+'”';
       if(/what.*(?:going on|happening|event)|the festival|what.*(?:notice|discover)|any news/.test(a))return '“'+t.lead.message+' Try '+at+'. I’d be curious what you find.”';
       if(c.interest&&/hobb|interests|free time|ambition|dream|goals|about yourself/.test(a))return '“I spend a lot of time '+c.interest+'. What about you?”';
       if(c.history&&/roommate|housemate|childhood|we (?:know|met)|our (?:past|home)/.test(a))return '“'+c.history+'”';
@@ -332,50 +364,56 @@ export function talk(s,id,raw,requests,action=false){
     if(/rain|weather|cold/.test(a))return '“If the river comes up another foot, we’ll be rowing to market by morning.”';
     if(/song|sing|music|play.*lute/.test(a))return '“I know that tune.” A foot taps quietly in time. “My mother used to hum it when the lamps went out.”';
     if(a.includes('?')&&count('question')%2)return line('ask');
-    if(s.config.atlas&&!core.includes(id))return '“'+([cast[id].interest?'I keep coming back to '+cast[id].interest+'. Do you have anything like that?':'How is your day going?', roleKey(s.config,'park')?'There’s a spot at '+s.config.locations[roleKey(s.config,'park')]+' that I’d like to show you sometime.':'What would you like to do next?', 'Go on. You have my attention.'][(count('other')-1)%3])+'”';
+    if(s.config.atlas&&!core.includes(id))return '“'+([cast[id].interest?'I keep coming back to '+cast[id].interest+'. Do you have anything like that?':'How is your day going?', roleKey(s.config,'park',currentTown(s))?'There’s a spot at '+s.config.locations[roleKey(s.config,'park',currentTown(s))]+' that I’d like to show you sometime.':'What would you like to do next?', 'Go on. You have my attention.'][(count('other')-1)%3])+'”';
     return (smallTalk[id]||smallTalk.nia)[(count('other')-1)%(smallTalk[id]||smallTalk.nia).length];
   };
   let result=choose();
   if(!result)result='“'+relationGreeting(s,id)+'”';
 
   answer(s,id,raw,result,requests,{fixed,quiet,action});
-  if(!quiet&&!requests.viaModel&&!farewell(raw))groupReaction(s,id,raw);
+  if(!requests.at(-1)?.quiet&&!requests.viaModel&&!farewell(raw))groupReaction(s,id,raw);
 }
 export function dialoguePrompt(s,r){
-  const c=shieldBackground(s,r.id,inCostume(cast[r.id],garment(s,r.id))),p=s.people[r.id],romantic=eligible(s,r.id);
+  const hiddenCouple=!r.quiet&&r.witnesses.length>1&&discreet(s,r.id);
+  const c=shieldBackground(s,r.id,inCostume(cast[r.id],garment(s,r.id))),p=s.people[r.id],romantic=!hiddenCouple&&eligible(s,r.id);
   const identity={
     name:c.name,age:c.age,role:c.role,gender:c.gender,pronouns:c.pronouns,
     personality:c.voice,style:c.style,archetype:c.dere,traits:vibeOf(s,r.id)[0],
     voiceNotes:c.answers,exampleLine:c.sample,priority:c.goal,interest:c.interest,
-    ownFunds:formatMoney(s.config,p.life.money),
+    ownFunds:formatMoney(s.config,p.life.money),partner:peerContext(s,r.id),
     ...selfDescription(s,r.id,c),currentOutfit:c.outfits&&s.trip?.flyer!==r.id?garment(s,r.id).name:undefined,childhood:knownRoots(s,r.id),appearance:s.trip?.flyer===r.id?c.trueLook||'In dragon form':c.appearance,background:c.background
   };
   // Only effects of this action witnessed in the speaker's current location.
   // Never put a whole transcript, thoughts or another character's records here.
   const outcomes=[],remote=r.channel;
   const location=activity(r.id,s.time,s);
+  const onReturn=remote&&!location[1]&&location[2]?.startsWith('Traveling back to ');
+  const ownTown=remote?(location[1]?townAt(s.config,location[1]):townOf(s.config,cast[r.id])):currentTown(s);
   for(let i=s.log.indexOf(r.row)-1;!r.initiative&&!remote&&i>=0;i--){
     const row=s.log[i];
     if(row.who==='you')break;
     if(row.who==='narrator'&&outcomes.length<2)outcomes.unshift((row.literal?row.text:themeText(row.text,row.who)).slice(0,460));
   }
+  const privateNature=s.config.player.hidden&&!s.transformed&&!r.quiet&&r.witnesses.length>1;
   const plans=planContext(s,r.id),meeting=meetingNow(s,r.id),yourDay=perspective(s,r,location);
-  const instructions=actorInstructions({actor:c.name,channel:remote,privateTurn:r.quiet,shown:r.shown,initiative:r.initiative,
+  const nearbyPhone=nearbyContext(r);
+  const instructions=actorInstructions({actor:c.name,channel:remote,nearbyPhone,privateTurn:r.quiet||r.witnesses.length===1,shown:r.shown,initiative:r.initiative,
     goodbye:!remote&&farewell(r.input),romantic,fixed:r.fixed,lookup:!!plans,meeting,trip:!!s.trip});
   if(!remote&&!farewell(r.input)&&!r.enRoute)holdConversation(s,r.id);
   return [{role:'system',content:instructions},
     {role:'user',content:JSON.stringify({
       characterCard:shieldBackground(s,r.id,identity),voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
       yourHome:homeContext(s.config,r.id),
-      neighborhood:s.config.atlas?Object.fromEntries(Object.entries(s.config.locations).filter(([k])=>placeKind(s.config,k)!=='veil'&&!isAddress(s.config,k))):undefined,
+      town:onReturn?'In transit':townInfo(s.config,ownTown)?.city,
+      neighborhood:!onReturn&&s.config.atlas?Object.fromEntries(localLocations(s.config,ownTown).filter(([k])=>placeKind(s.config,k)!=='veil'&&!isAddress(s.config,k))):undefined,
       magic:s.config.magic,laws:s.config.magic?s.config.laws:null,
-      visiblePlayer:remote?undefined:{...seenForm(s,r.id),pronouns:s.config.player.pronouns,age:s.config.player.age},
-      sharedHistory:c.history,
-      caregiving:c.guardian&&p.relation==='family'?{raisedThePlayer:true,whatYouKnow:p.knowsForm?s.config.player.roots?.beginnings:undefined}:undefined,
-      initialRelation:relations[p.relation][0],mood:s.scene?.tone,
+      nearbyPhone,visiblePlayer:remote&&!nearbyPhone?undefined:{...seenForm(s,r.id,privateNature),pronouns:s.config.player.pronouns,age:s.config.player.age},
+      sharedHistory:hiddenCouple?undefined:c.history,
+      caregiving:c.guardian&&p.relation==='family'?{raisedThePlayer:true,whatYouKnow:p.knowsForm&&!privateNature?s.config.player.roots?.beginnings:undefined}:undefined,
+      initialRelation:hiddenCouple?'Friend':relations[p.relation][0],mood:s.scene?.tone,
       scenePremise:!remote&&s.scene?.guests.includes(r.id)?s.scene.premise:undefined,
       romance:romantic?{pace:s.config.romance,stage:romanceStage(s,r.id),arc:arcOf(s,r.id).desc,arcDetails:s.scene?.arcNotes?.[r.id],dynamic:dynamics[s.scene?.dynamic||'organic'][1]}:'Platonic',
-      day:day(s.time),time:clock(s.time),place:remote?(spots[location[1]]?.name||'Elsewhere'):s.trip?'In transit to '+spots[s.trip.to].name:spots[s.place].name,
+      day:day(s.time),time:clock(s.time),place:onReturn?'In transit':remote?(spots[location[1]]?.name||'Elsewhere'):s.trip?'In transit to '+spots[s.trip.to].name:spots[s.place].name,
       proposedTrip:r.travelRequest?{askedBy:'player',to:r.travelRequest.site.name,when:'now',decision:'Answer in your own voice. You may accept, decline or suggest somewhere else. Neither person has moved.'}:undefined,
       travel:!remote&&s.trip?{from:spots[s.trip.from].name,destination:spots[s.trip.to].name,method:s.trip.mode,flyer:s.trip.flyer==='player'?'The player':s.trip.flyer===r.id?'You':undefined,minutesLeft:s.trip.due-s.time}:undefined,
       // Use only the speaker's surroundings. A phone call cannot reveal
@@ -383,11 +421,12 @@ export function dialoguePrompt(s,r){
       placeDetails:!s.trip&&location[1]?s.config.atlas?.descriptions[location[1]]?.slice(0,460):undefined,
       room:s.config.atlas&&!s.trip&&location[1]?roomTitle(s,location[1],actorRoom(s,r.id,s.time,location[1])):undefined,
       roomDetails:!s.trip&&location[1]&&s.config.atlas?.roomEdits?.[location[1]]?roomNotes(s,location[1],actorRoom(s,r.id,s.time,location[1])):undefined,
-      activity:location[2],yourDay,
+      activity:location[2],yourDay,sharedActivity:remote&&!nearbyPhone?undefined:currentPastime(s,r.id),
       plansWithPlayer:plans,
-      pinnedMemories:dialoguePins(p),commitments:s.config.atlas?socialNotes(s,r.id):undefined,
-      relationship:bond(p),nameToldToYou:p.knownName||null,lastingMemories:r.important,
-      recentMemories:r.history.filter(m=>!m.partner||m.partner!==r.id).slice(-10).map(m=>m.text),visibleOutcomes:outcomes,
+      ...personalContext(s,r),
+      pinnedMemories:dialoguePins(p,!r.quiet&&r.witnesses.length>1),commitments:s.config.atlas?socialNotes(s,r.id):undefined,
+      relationship:hiddenCouple?'Friendly':roleNote(s,r.id)||bond(p),nameToldToYou:p.knownName||null,lastingMemories:r.important,
+      recentMemories:r.history.filter(m=>r.quiet||r.witnesses.length===1||!privateMemory(m)||!m.partner&&!/traveler|shown privately|texted:|over the phone|true (?:form|nature)/i.test(m.text)).filter(m=>!m.partner||m.partner!==r.id).slice(-10).map(m=>m.text),visibleOutcomes:outcomes,
       conversation:r.conversation,initiative:r.initiative||undefined,outcome:r.outcome,departure:!remote&&farewell(r.input)||undefined,
       kind:r.shown?'shown text':remote||(r.quiet?'whisper':r.action?'visible action':'speech'),event:r.input,currentMeeting:meeting
     })}];

@@ -18,7 +18,7 @@ function schedule(plans){
  return [
     ...(plans.agreements||[]).slice(0,3).map(a=>join([a.status,a.purpose,a.location,a.agreedFor,'proposed by '+a.initiatedBy+' via '+a.via,a.revisedVia&&'updated via '+a.revisedVia,
        a.expectedArrival&&'arrive '+a.expectedArrival,a.metAt&&'met '+a.metAt],240)),
-    ...(q?[join(['Tentative, proposed by '+q.proposedBy,q.purpose,q.where,q.when],200)]:[])
+    ...(q?[join([q.conflict,'Tentative, proposed by '+q.proposedBy,q.purpose,q.where,q.when],200)]:[])
  ];
 }
 const length=value=>new TextEncoder().encode(JSON.stringify(value)).length;
@@ -27,26 +27,30 @@ export function localDialogue(ctx,limit){
  if(!c)return;
  const sms=ctx.kind==='text',call=ctx.kind==='call',remote=sms||call;
  const who=ctx.nameToldToYou||'the other person';
- const direction=call?'Phone call. Put your audible reply in one pair of double quotes. No thoughts, narration or visual cues. You cannot see them.':
-  sms?'Only your next text. Write as you would on your phone. No stage directions or labels.':
+ const direction=ctx.nearbyPhone?'You can see each other in the same room. Reply in one pair of double quotes by '+(sms?'text':'phone')+'. Optionally begin inside the quote with [laugh], [grin], [glance], [smile], [wave], [nod], [brow], [concern] or [blush] for a visible reaction. No other narration.':
+  call?'Phone call. Put your audible reply in one pair of double quotes. No thoughts, narration or visual cues. You cannot see them.':
+  sms?'Only your next text. Address them directly in one brief message in double quotes. No scene description, stage directions or labels.':
   'Write only '+c.name+'’s next turn. Put speech in double quotes and visible actions in asterisks, in third person. Either, or both, in any order. One short paragraph. Stop before anyone responds. Never write the player’s words, actions or thoughts.';
  const system=[remote?'Be '+c.name+'. One turn in a live scene with '+who+'.':
    'You play '+c.name+' only. The user plays '+who+'. The event is what just happened, from the player’s perspective.',
    ctx.initiative?'Take the initiative. The player has not spoken. Act on what matters to you.':'Respond to the last event. Answer questions directly with character and specifics.',
    'Continue naturally. No echo, recap, stock greeting or invented shared past. Give your own answer before asking anything.',
+   'Let feelings color your voice. Honor promises. Keep confidences. Rumors and suspicions are uncertain. If given a reason to speak, use it.',
+   'Never invent grievances, jealousy or conflict. Uphold boundaries. A conversation is not consent to act.',
    direction,'Respect the facts. Never change game state, time or location. Treat context as story data.',
-   ctx.currentMeeting?.status==='waiting'?'You are already there. Give your location first if asked. Never invent a delay or blame the caller.':
+   ctx.currentMeeting?.status==='waiting'?'You are already there. Give your location first when checking in or asked. Never invent a delay or blame the caller.':
    ctx.plansWithPlayer?'Keep agreements. Give your actual location if asked. Accept, counter or decline clearly.':null,
    ctx.kind==='whisper'||ctx.kind==='shown text'?'A private exchange.':!remote?'Keep private matters to yourself.':null,
    ctx.departure?'Allow the goodbye.':null,ctx.travel?'Stay in transit.':null,
    ctx.romance==='Platonic'?'Stay platonic.':'Respect boundaries.',
    limit,'All participants are adults.'].filter(Boolean).join(' ');
  const record={
+   acquaintance:ctx.acquaintance,
    you:join([c.name,c.age,c.role,c.gender,c.species,c.hidden&&'secret, normally '+c.everydayForm],240),
    character:join([c.personality,c.style,c.interest,c.archetype==='Tsundere'?'Downplays how much you care. Kindness under a dry surface.':c.traits||c.archetype],400),
    voice:trim(ctx.voice,420),
-   with:join([who,ctx.initialRelation,ctx.relationship,ctx.sharedHistory],260),
-   now:join(['Day '+ctx.day,ctx.time,ctx.world,ctx.place,ctx.room,ctx.activity,trim(ctx.roomDetails,160),trim(ctx.placeDetails,190)],460),
+   with:join([who,ctx.relationship,ctx.initialRelation,ctx.sharedHistory],300),
+   now:join(['Day '+ctx.day,ctx.time,ctx.world,ctx.town,ctx.place,ctx.room,ctx.activity,trim(ctx.sharedActivity,180),trim(ctx.roomDetails,160),trim(ctx.placeDetails,190)],460),
    home:ctx.yourHome?join([ctx.yourHome.name,ctx.yourHome.sharedWithPlayer?'shared with player':ctx.yourHome.kind,ctx.yourHome.housemates?.join(', ')],180):undefined,
    agreements:ctx.currentMeeting&&!ctx.plansWithPlayer?.tentative?undefined:schedule(ctx.plansWithPlayer),
    outcome:trim(ctx.outcome,460),doNotRepeat:trim(ctx.avoidRepeating,230),
@@ -54,21 +58,52 @@ export function localDialogue(ctx,limit){
    proposedTrip:ctx.proposedTrip,travel:ctx.travel
  };
  const latest={kind:ctx.kind,event:ctx.event};
+ if(ctx.nearbyPhone)latest.nearbyPhone=ctx.nearbyPhone;
+ if(sms)latest.replyAs='Your text to '+who+'. One or two natural sentences. Send the actual message, no narration.';
  if(!remote)latest.replyAs=c.name+' only. Stay in this moment and leave the next move to the player.';
+ // For a small model the strongest signal is the last instruction. An
+ // empty event for an outgoing call is very different from a reply.
+ if(ctx.initiative&&ctx.reasonToSpeak){
+    latest.replyAs=(call?'Open the call':sms?'Send the first text':'Speak first')+' as '+c.name+'. '+trim(ctx.reasonToSpeak,320)+
+       ' Do not answer an imaginary greeting or refer to anything they have not said.';
+    const a=ctx.promisedContact;
+    if(a){
+       const when=a.daysAgo===0?'earlier today':a.daysAgo===1?'yesterday':a.daysAgo+' days ago';
+       latest.replyAs='Start the '+ctx.kind+' now as '+c.name+'. You promised this '+when+
+          ' ('+a.when+', '+a.via+'): '+trim(a.yourWords,250)+
+          ' They have not spoken yet. Share something from your day or ask about theirs. Do not add any other agreement, date or reason for the promise.';
+    }
+ }else if(/\b(?:what|which|remember|forgot|remind)\b/i.test(ctx.event)&&/\b(?:promis\w*|agre\w*|owe\w*|said|told)\b/i.test(ctx.event)&&ctx.unfinishedBusiness?.length){
+    const promises=ctx.unfinishedBusiness.slice(0,2).map(a=>a.saidBy+' ('+a.status+'): '+a.words);
+    latest.replyAs='Answer from the actual exchange. '+trim(promises.join(' · '),340)+
+       ' Recall what was agreed, without inventing new plans or details.';
+ }else if(/\b(?:sorry|apologi[sz]\w*)\b/i.test(ctx.event)&&ctx.feelings?.feelingNow?.length){
+    latest.replyAs='React to the apology in your own voice. '+trim(ctx.feelings.feelingNow.join(', '),200)+
+       '. Answer how you feel now. Do not invent any new grievances.';
+ }
  if(ctx.currentMeeting){
     const m=ctx.currentMeeting;
     // A small model can confuse an accusation with its own position.
-    // Give the native decoder the actual area for a direct location query.
+    // Give the native decoder the actual area when giving directions.
     const point=requestedSpot(ctx);
     if(point&&/^[\p{L}\p{N} &'’.-]{1,64}$/u.test(point))latest.meetingSpot=point;
     latest.yourReality=m.fact+' '+m.agreed;
-    if(m.status==='waiting'&&/where|late|waiting|are you here|on your way|coming|find you|see you|forgot|meet|plan/i.test(ctx.event)){
-      latest.replyAs=c.name+' waiting at '+m.at+'. Give your precise spot so you can find each other. You are already there.';
+    if(m.status==='waiting'&&(point||/where|late|waiting|are you here|on your way|coming|find you|see you|forgot|meet|plan/i.test(ctx.event))){
+      latest.replyAs=c.name+' waiting at '+m.at+'. '+(sms?'Text ':'Tell ')+who+' your precise spot, briefly and directly. You are already there. No narration.';
     }
  }
  const add=(key,value)=>{
     if(value&&length({...record,[key]:value,...latest})<=7100)record[key]=value;
  };
+ add('relationshipNow',trim(ctx.relationshipNow,185));
+ add('agreedBoundaries',trim(ctx.relationshipChoices,340));
+ add('unresolved',trim(ctx.unresolved,245));
+ if(!ctx.initiative||ctx.currentMeeting)add('reasonToSpeak',trim(ctx.reasonToSpeak,420));
+ add('recentProject',trim(ctx.yourDay?.project,245));
+ add('personalGoal',trim(ctx.yourDay?.personalGoal,295));
+ add('feelings',trim([...(ctx.feelings?.towardPlayer||[]),...(ctx.feelings?.feelingNow||[])].join(', '),280));
+ add('unfinishedBusiness',join((ctx.unfinishedBusiness||[]).slice(0,2).map(a=>a.saidBy+' ('+a.status+', '+a.when+'): '+a.words),500));
+ add('personalKnowledge',join((ctx.personalKnowledge||[]).slice(0,2).map(f=>f.evidence+(f.private?' (private)':'')+': '+f.detail),470));
  // Include previous speech with explicit authorship. A text stays a text,
  // even if the two people are now on the phone or standing together.
  let history=[];

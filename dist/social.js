@@ -1,11 +1,49 @@
+import {participating} from './pastimes.js';
+import {peerExchange} from './peer-bonds.js';
+import {peerStages} from './population.js';
+import {townOf} from './locality.js';
 import {roleKey,placeKind} from './map.js';
 // Everyday conversations have consequences even without a dialogue provider.
 // Stored plans use stable character IDs, absolute game minutes and place IDs.
 import {formatMoney} from './regions.js';
 import {actorRoom,areaKey} from './rooms.js';
-import {meetingAt,conflicts} from './agenda.js';
+import {meetingAt,conflicts,clockAt} from './agenda.js';
+import {topicTitle,projectOptions} from './activities.js';
+import {feel} from './feelings.js';
+import {passNews} from './knowledge.js';
+import {recordExchange,chooseExchange} from './shared-choices.js';
+import {recordDecision} from './decision-log.js';
 export const meetTime=18*60+45;
 export const meetEnd=meetTime+30;
+// A working pair chooses a different free window across days. Late shifts
+// leave time at lunch or just before work. The original 18:45 slot remains
+// valid for commitments made in older saves.
+const evenings=[meetTime,1050,1095,1170,1215],beforeShift=[750,1035];
+export const meetingSlots=[...evenings,...beforeShift];
+export const meetingBoundaries=[...new Set(meetingSlots.flatMap(t=>[t,t+30]))];
+export function socialTimeFor(s,a,b){
+ const options=[a,b].some(id=>s.config.cast[id].routine==='late')?beforeShift:evenings;
+ const day=Math.floor(s.time/1440);
+ const pair=[a,b].sort().join('|');
+ const minute=options[(stable(pair,0)+day)%options.length];
+ const at=day*1440+minute+(s.time%1440>minute-60?1440:0);
+ for(const id of [a,b]){
+    const p=s.people[id];
+    if(p.life.meeting||conflicts(p,at-15,at+45)||p.dismissed?.until>at||
+       p.visit&&p.visit.since<at+30&&p.visit.until>at||
+       s.scene?.guests?.includes(id)&&s.scene.until>at||
+       p.promises?.some(r=>r.by==='npc'&&r.status==='open'&&r.scheduledAt>=at-15&&r.scheduledAt<at+45))return;
+ }
+ return at;
+}
+function sharedSubject(s,a,b){
+ for(const [one,two] of [[a,b],[b,a]]){
+   const d=life(s,one).decisions,g=d?.goal;
+   if(!g||s.time-g.last>3*1440||!life(s,two).decisions?.skills[g.field])continue;
+   if(projectOptions.get(g.latest*10)?.world==='magic')continue;
+   return g.latest;
+ }
+}
 const life=(s,id)=>s.people[id].life;
 const trust=(s,a,b)=>life(s,a).contacts[b]??38;
 const both=(s,a,b)=>Math.min(trust(s,a,b),trust(s,b,a));
@@ -49,11 +87,11 @@ function canRepay(s,a,b){
 export function appointment(s,id,t){
  const e=s?.people?.[id]?.life?.meeting;
  if(!e||t<e.time||t>=e.time+30||e.status==='missed')return null;
- return {place:e.place,task:'Meeting '+s.config.cast[e.other].name,reason:placeKind(s.config,e.place)==='park'?'They planned a walk together.':'They agreed to catch up over a drink.'};
+ return {place:e.place,task:'Meeting '+s.config.cast[e.other].name,reason:e.subject?'They arranged to compare notes on '+topicTitle(e.subject)+'.':placeKind(s.config,e.place)==='park'?'They planned a walk together.':'They agreed to catch up over a drink.'};
 }
 export function socialNotes(s,id){
  const l=life(s,id),e=l.meeting,lines=[];
- if(e&&e.time>s.time)lines.push('Meeting '+s.config.cast[e.other].name+' at '+placeName(s,e.place)+' '+when(s,e.time)+'.');
+ if(e&&e.time>s.time)lines.push('Meeting '+s.config.cast[e.other].name+' at '+placeName(s,e.place)+' '+when(s,e.time)+(e.subject?' to compare notes on '+topicTitle(e.subject):'')+'.');
  if(l.loan)lines.push('Owes '+s.config.cast[l.loan.other].name+' '+formatMoney(s.config,l.loan.amount)+'.');
  return lines;
 }
@@ -99,19 +137,21 @@ function exchange(s,cast,a,b,place){
    return act('rest','Would you mind taking over for a minute?','I can manage. Go sit down.',
      B+' took over a task so '+A+' could rest.',B+' gave me a break when I needed it.',A+' looked worn out. I took over for a bit.',4);
  }
- const at=(day+(s.time%1440>meetTime-60?1:0))*1440+meetTime;
- const existing=x.meeting||y.meeting||[a,b].some(id=>conflicts(s.people[id],at,at+30));
+ const at=both(s,a,b)>=42&&socialTimeFor(s,a,b);
  // Late shifts and existing arrangements take priority over a new invitation.
- const destination=roleKey(s.config,seed%2?'park':'tavern')||roleKey(s.config,seed%2?'tavern':'park');
- if(destination&&!existing&&both(s,a,b)>=42&&cast[a].routine!=='late'&&cast[b].routine!=='late'&&
+ const town=townOf(s.config,cast[a]);
+ const destination=town===townOf(s.config,cast[b])&&(roleKey(s.config,seed%2?'park':'tavern',town)||roleKey(s.config,seed%2?'tavern':'park',town));
+ if(destination&&at&&
     !x.encounters.slice(0,2).some(r=>r.topic==='plans'||r.topic==='meeting')&&
     (cast[a].goal==='social'||cast[b].goal==='social'||seed%4===0)){
    const spot=placeName(s,destination);
-   const details={place:destination,time:at,status:'planned'};
+   const subject=sharedSubject(s,a,b);
+   const details={place:destination,time:at,status:'planned',...(subject?{subject}:{})};
    x.meeting={...details,other:b};y.meeting={...details,other:a};
-   return act('plans','Could we catch up after work?','Let’s meet at '+spot+' '+when(s,at)+'.',
-     A+' and '+B+' made plans to meet at '+spot+' on day '+(1+Math.floor(at/1440))+' at 6:45 PM.',
-     'I made plans with '+B+'.','I made plans with '+A+'.',3);
+   const aim=subject?' to compare notes on '+topicTitle(subject):'';
+   return {...act('plans',subject?'Want to compare notes on '+topicTitle(subject)+'?':'Could we catch up when we’re both free?','Let’s meet at '+spot+' '+when(s,at)+'.',
+     A+' and '+B+' made plans to meet at '+spot+' on day '+(1+Math.floor(at/1440))+' at '+clockAt(at)+aim+'.',
+     'I made plans with '+B+aim+'.','I made plans with '+A+aim+'.',3),subject};
  }
  const room=placeName(s,place);
  const options=[
@@ -123,17 +163,31 @@ function exchange(s,cast,a,b,place){
    ['paths','I keep taking the long way around.','Come with me next time. I know a shortcut.','compared routes through the neighborhood','compared routes with']
  ];
  const topic={tavern:0,market:0,work:3,home:4,park:1,docks:5,landmark:2,veil:4}[place]??seed%options.length;
- const recent=[...x.encounters.slice(0,3),...y.encounters.slice(0,2)].map(r=>r.topic);
- const [kind,q,r,together,alone]=rotate(options,topic).find(row=>!recent.includes(row[0]))||options[seed%options.length];
- return act(kind,q,r,A+' and '+B+' '+together+' at '+room+'.','I '+alone+' '+B+' at '+room+'.','I '+alone+' '+A+' at '+room+'.');
+ const picked=chooseExchange(s,a,b,seed,topic,options);
+ if(picked.text)return picked;
+ const [kind,q,r,together,alone]=options.find(row=>row[0]===picked.topic);
+ return {...act(kind,q,r,A+' and '+B+' '+together+' at '+room+'.','I '+alone+' '+B+' at '+room+'.','I '+alone+' '+A+' at '+room+'.'),...picked};
 }
 function rememberExchange(s,e,place,listeners,memory,add,visible){
  const {a,b,q,r,text,topic,one,two,delta}=e;
+ recordExchange(s,e,place);
  const important=['meeting','loan','repayment','plans'].includes(topic);
  for(const [id,other,own] of [[a,b,one],[b,a,two]]){
    adjust(s,id,other,delta);
+   if(topic==='meeting')feel(s,id,'reunion');
+   if(topic==='loan'&&id===a)feel(s,id,'helped');
+   if(topic==='repayment')feel(s,id,'repaid');
    logEvent(s,id,other,place,topic,text,own);
    memory(s,id,text,important?'important':'witnessed',place);
+ }
+ const milestone=peerExchange(s,a,b,delta);
+ if(milestone>=2){
+   for(const [one,other] of [[a,b],[b,a]])memory(s,one,'My connection with '+s.config.cast[other].name+' · '+peerStages[milestone]+'.','important',place);
+ }
+ if(!important&&delta>=0){
+   // Offhand news is relayed only to a trusted conversational partner.
+   // Other listeners do not receive a copy of either person's records.
+   if(!passNews(s,a,b))passNews(s,b,a);
  }
  // Only the most audible conversation at a location reaches bystanders.
  for(const id of listeners)if(id!==a&&id!==b)memory(s,id,text,'overheard',place);
@@ -147,12 +201,15 @@ function rememberExchange(s,e,place,listeners,memory,add,visible){
    if(important)add(s,'narrator',text,{literal:true,ambient:true});
  }
 }
-export function socialStep(s,cast,activity,memory,add,witness){
+export function socialStep(s,cast,activity,memory,add,witness,appointmentsOnly=false){
  const ids=Object.keys(cast),rooms=new Map(),used=new Set(),heard=new Set(),where={},position={};
  for(const id of ids){
    const l=life(s,id);
    if(l.meeting&&s.time>=l.meeting.time+30)delete l.meeting;
    const place=where[id]=activity(id,s.time,s)[1];if(!place)continue;
+   // A person travelling with the player or talking on a private call
+   // cannot simultaneously make plans in another room or hear its news.
+   if(s.trip?.id===id||s.phone?.active?.id===id||participating(s,id))continue;
    const room=position[id]=place+'/'+actorRoom(s,id,s.time,place);
    if(!rooms.has(room))rooms.set(room,[]);
    rooms.get(room).push(id);
@@ -171,21 +228,24 @@ export function socialStep(s,cast,activity,memory,add,witness){
    const arrived=position[a]===e.place+'/main'&&position[b]===position[a]&&![a,b].some(id=>meetingAt(s.people[id],s.time));
    e.status=life(s,b).meeting.status=arrived?'kept':'missed';
    if(arrived){
-     play({a,b,topic:'meeting',q:'I’m glad you came.',r:'I was looking forward to this.',text:A+' and '+B+' kept their appointment at '+spot+'.',
-           one:'I caught up with '+B+' at '+spot+'.',two:'I caught up with '+A+' at '+spot+'.',delta:5},e.place);
+     const subject=e.subject,why=subject?' and compared notes on '+topicTitle(subject):'';
+     play({a,b,topic:'meeting',subject,q:subject?'I brought my notes on '+topicTitle(subject)+'.':'I’m glad you came.',
+           r:subject?'Let’s see how you approached it.':'I was looking forward to this.',text:A+' and '+B+' kept their appointment at '+spot+why+'.',
+           one:'I caught up with '+B+' at '+spot+why+'.',two:'I caught up with '+A+' at '+spot+why+'.',delta:5},e.place);
    }else for(const [id,other] of [[a,b],[b,a]]){
      const waited=position[id]===e.place+'/main'&&!meetingAt(s.people[id],s.time),otherName=cast[other].name;
      const line=waited?'I waited for '+otherName+' at '+spot+', but we missed each other.':'I couldn’t make my meeting with '+otherName+'.';
-     if(waited)adjust(s,id,other,-3);
+     if(waited){adjust(s,id,other,-3);feel(s,id,'stoodUp');}
+     recordDecision(s,id,{option:waited?'waited':'missed',why:waited?'meet':'conflict',place:where[id],peer:other});
      logEvent(s,id,other,where[id],'missed',line,line);
      memory(s,id,line,'important',where[id]||null);
      if(waited&&witness&&s.place===e.place&&areaKey(s)==='main')add(s,'narrator',cast[id].name+' keeps checking the time, then leaves.',{literal:true,ambient:true});
    }
  }
- if(s.time%1440===meetEnd)return;
+ if(appointmentsOnly||s.time%1440===meetEnd)return;
  for(const occupants of rooms.values()){
    const place=where[occupants[0]];
-   const available=occupants.filter(id=>!used.has(id)&&!meetingAt(s.people[id],s.time)&&!(s.people[id].visit?.reason==='Finishing a conversation.'&&s.people[id].visit.until>s.time));
+   const available=occupants.filter(id=>!used.has(id)&&!appointment(s,id,s.time)&&!meetingAt(s.people[id],s.time)&&!(s.people[id].visit?.reason==='Finishing a conversation.'&&s.people[id].visit.until>s.time));
    if(available.length<2)continue;
    for(let [a,b] of pairsFor(s,available)){
      const x=life(s,a),y=life(s,b);

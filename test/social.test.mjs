@@ -13,7 +13,7 @@ function city(n=2,place='work',type='modern'){
   cfg.player.name='Sora';cfg.encounters='off';
   for(let i=0;i<n;i++){
     const name=['June','Faye','Ren','Zoe','Aria','Kai'][i]||'Visitor '+i;
-    cfg.cast['guest'+i]={...extraPerson(i%3),name,role:'Clerk',base:'work',routine:'day',goal:'social',route:'nia',resides:false,relation:'stranger'};
+    cfg.cast['guest'+i]={...extraPerson(i%3),sharedNumber:['modern','arcane'].includes(cfg.preset),name,role:'Clerk',base:'work',routine:'day',goal:'social',route:'nia',resides:false,relation:'stranger'};
   }
   return buildScene(cfg,{...sceneDefaults(cfg),time:'08:25',place});
 }
@@ -189,4 +189,74 @@ test('A 64-person gathering keeps memory and time bounded while including the wh
    assert.ok(p.life.encounters.every(e=>e.other!==id));
    assert.ok(new Set(p.life.encounters.map(e=>e.other)).size>2);
  }
+});
+
+test('Two people find a mutually free time, including before a late shift. A player plan cannot silently displace it',async()=>{
+ const {socialTimeFor,meetingSlots}=await import('../dist/social.js');
+ const {book}=await import('../dist/plans.js');
+ const s=city();
+ const slots=new Set();
+ for(let day=0;day<10;day++){
+   s.time=505+1440*day;
+   const at=socialTimeFor(s,'guest0','guest1');
+   assert.equal(at,socialTimeFor(s,'guest1','guest0'));
+   assert.ok(meetingSlots.includes(at%1440));
+   slots.add(at%1440);
+ }
+ assert.equal(slots.size,5);
+ s.config.cast.guest1.routine='late';
+ for(let day=0;day<2;day++){
+   s.time=505+1440*day;
+   const at=socialTimeFor(s,'guest0','guest1');
+   assert.ok(at%1440+30<1080);
+   slots.add(at%1440);
+ }
+ assert.equal(slots.size,7);
+ const busy=plan();
+ const pair=life(busy).meeting;
+ assert.match(book(busy,'guest0',{time:pair.time,title:'Lunch',place:'park'}).error,/already has a commitment/);
+ assert.ok(!life(busy).arrangements?.length);
+ const requested=play(busy,{sms:{id:'guest0',text:'Meet me at the garden today at 6:45 pm?'}},()=>.94,true);
+ const prompt=JSON.parse(requested.requests[0].prompt[1].content);
+ assert.match(prompt.plansWithPlayer.tentative.conflict,/Do not accept/);
+ assert.ok(book(busy,'guest0',{time:pair.time+120,place:'park'}).a);
+ assert.equal(life(busy).meeting.time,pair.time);
+});
+test('A shared aim gives a meeting a real topic. The skill benefit depends on attendance and survives reload',async()=>{
+ const {logFor,recordDecision,decisionHistory}=await import('../dist/decision-log.js');
+ const {pursue}=await import('../dist/pursuits.js');
+ const {projectOptions}=await import('../dist/activities.js');
+ const s=city(),a='guest0',b='guest1';
+ life(s).contacts[b]=life(s,1).contacts[a]=59;
+ const project=projectOptions.get(242);
+ for(const id of [a,b]){
+   const card=s.config.cast[id],d=logFor(s,id);
+   card.interest='pottery and glazing';d.skills[2]=5;
+   recordDecision(s,id,{option:242,why:'role',place:'work'});
+   pursue(d,card,id,s.time,project,'start');
+ }
+ advance(s,5,false);
+ const before=recover(s),at=life(before).meeting.time;
+ assert.equal(life(before).meeting.subject,24);
+ assert.match(socialNotes(before,a)[0],/glazed teapot/);
+ assert.equal(life(before).decisions.skills[2],5);
+ const arrived=structuredClone(before);
+ advance(arrived,at-arrived.time-1,false);
+ const pre=life(arrived).decisions.skills[2],old=life(arrived).decisions.goal.shared;
+ advance(arrived,1,false);
+ assert.equal(life(arrived).meeting.status,'kept');
+ assert.equal(life(arrived).decisions.skills[2],pre+1);
+ assert.equal(life(arrived).decisions.goal.shared,old+1);
+ assert.match(life(arrived).encounters[0].ownLine,/glazed teapot/);
+ assert.equal([...decisionHistory(recover(arrived),a,1)][0].topic,'a glazed teapot');
+ const missing=structuredClone(before);
+ missing.people[a].visit={since:at-5,until:at+10,place:'home',room:'main'};
+ advance(missing,at-missing.time-1,false);
+ const previous=life(missing).decisions.skills[2];
+ advance(missing,1,false);
+ assert.equal(life(missing).meeting.status,'missed');
+ assert.equal(life(missing).decisions.skills[2],previous);
+ const fake=structuredClone(s);
+ life(fake).meeting.subject=life(fake,1).meeting.subject=259;
+ assert.throws(()=>recover(fake));
 });

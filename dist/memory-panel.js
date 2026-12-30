@@ -1,8 +1,12 @@
+import {titleFor} from './relationship-titles.js';
+import {labelFor,displayFor,playerStage} from './connections.js';
+import {peerStages} from './population.js';
 import {$,esc,panel,icon,toast} from './ui.js';
 import {day,clock,spots,cast,activity} from './world.js';
 import {portrait} from './screen.js';
-import {romanceStage} from './romance.js';
 import {fold,formatMoney} from './regions.js';
+import {decisionLink} from './decisions-ui.js';
+import {heartDetails,knowledgeDetails,promiseLink} from './commitments-ui.js';
 import {planNotes} from './plans.js';
 import {actorRoom,locationLabel} from './rooms.js';
 import {socialNotes} from './social.js';
@@ -13,21 +17,21 @@ export function memoryPanel(s,id,commit){
  const [,now,task,why]=activity(id,s.time,s);
  const commitments=[...planNotes(s,id),...socialNotes(s,id)],limits=memoryLimits(c);
  const location=now?locationLabel(s,now,actorRoom(s,id,s.time,now)):'Away';
- const lines=Object.entries(l.contacts).sort(([,a],[,b])=>b-a);
+ const lines=Object.entries(l.connections||{}).sort(([,a],[,b])=>b.at-a.at);
  const heading='<div class="recollectTitle">'+portrait(c)+'<div><b>'+esc(location)+'</b><small>'+esc(task)+'</small></div></div>';
  const details='<details class="lifeDetail"><summary>Daily life and relationships</summary>'+
-    '<p>'+esc(why||'Invited to this scene.')+'</p><p>'+esc(c.personality)+'</p>'+
-    '<small>'+esc([c.dere,c.style,romanceStage(s,id)].join(' · '))+'</small>'+
-    '<small>Trust '+esc(p.trust)+' · Affection '+esc(p.affection)+' · Anger '+esc(p.anger)+'</small>'+
+    '<p>'+esc(displayFor(s,why)||'Invited to this scene.')+'</p><p>'+esc(c.personality)+'</p>'+
+    '<small>'+esc([c.dere,c.style,playerStage(p,c)].join(' · '))+'</small>'+
+    heartDetails(s,id)+
     '<small>Energy '+esc(l.energy)+' · Savings '+esc(formatMoney(s.config,l.money))+'</small>'+
-    (lines.length?'<h3>Connections</h3>'+lines.map(([k,n])=>'<small>'+esc(cast[k].name)+' · '+esc(n)+' trust</small>').join(''):'')+'</details>';
+    (lines.length?'<h3>Connections</h3>'+lines.map(([k,n])=>'<small>'+esc(labelFor(s,k))+' · '+esc(titleFor(peerStages[n.stage],s.config.cast[k])||peerStages[n.stage])+'</small>').join(''):'')+'</details>';
  const filters={any:'All',pinned:'Pinned',important:'Important',private:'Private',overheard:'Overheard',archived:'Older'};
- panel(c.name+' · Memory',heading+
+ panel(labelFor(s,id)+' · Memory',heading+
     '<small class="memoryCapacity">'+(c.mainCharacter?'Main character':'Supporting character')+' · '+limits.recent+' recent · '+limits.important.toLocaleString('en-US')+' important · '+limits.older.toLocaleString('en-US')+' older</small>'+
     (p.lastRecall?'<small>Last AI memory search · '+(p.lastRecall.matches?p.lastRecall.matches+' possible matches':'no match')+' · Day '+day(p.lastRecall.time)+'</small>':'')+
     '<small>Director view. Your character won’t learn these details by reading them here.</small>'+
     (commitments.length?'<div class="hint"><b>Plans and promises</b>'+commitments.map(line=>'<div>'+esc(line)+'</div>').join('')+'</div>':'')+
-    details+'<div class="recallTools"><h3>Recollections</h3><small>Pins keep a memory in this person’s dialogue, including requests sent to a connected model.</small>'+
+    details+knowledgeDetails(s,id)+decisionLink(s,id)+promiseLink(s,id)+'<div class="recallTools"><h3>Recollections</h3><small>Pins keep a memory in this person’s dialogue, including requests sent to a connected model.</small>'+
     '<input id="findRecall" class="searchbox" type="search" autocomplete="off" placeholder="Search memories and places" aria-label="Search memories and places">'+
     '<div class="pills" id="recallFilters">'+Object.entries(filters).map(([k,label])=>'<button type="button" data-scope="'+k+'">'+label+'</button>').join('')+'</div></div>'+
     '<small id="recallCount" role="status"></small><div id="recallNotes"></div>','','who:'+id);
@@ -60,7 +64,7 @@ export function memoryPanel(s,id,commit){
      render();
      const index=rows.findIndex(r=>r.m.time===m.time&&r.m.text===m.text);
      results.querySelector('[data-remember="'+index+'"]')?.focus({preventScroll:true});
-     toast(added?'Pinned for '+c.name+'.':'Memory unpinned.');
+     toast(added?'Pinned for '+labelFor(s,id)+'.':'Memory unpinned.');
      await commit();
    }catch(error){toast(error.message);}
  };

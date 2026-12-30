@@ -1,3 +1,6 @@
+import {snapshot} from './snapshot.js';
+import {activePopulation} from './population.js';
+import {townOf,townAt,sameTown} from './locality.js';
 // Map mutations are prepared against a copy. A failed save or a cancelled
 // confirmation must leave the scene, residents and images exactly as they were.
 import {placeKeys,placeKind,placeTitles,playerHome,isAddress,roleKey,storyKey,startKey} from './map.js';
@@ -30,7 +33,7 @@ function occupants(before,next,key,members,livesHere){
    const move=selected.has(id)?key:address===key?null:address;
    if(address!==move||!!c.resides!==(!!move&&move===mine))cast[id]=moveIn(c,move,mine);
    if(c.base===key&&(!next.locations[key]||housing)){
-     cast[id]={...cast[id],base:roleKey(next,'work')||''};
+     cast[id]={...cast[id],base:roleKey(next,'work',townOf(before,c))||''};
    }
  }
  next.cast=cast;
@@ -46,7 +49,7 @@ function occupants(before,next,key,members,livesHere){
  }
  return next;
 }
-export function savePlace(cfg,key,{name,kind,description=cfg.atlas?.descriptions[key]||'',members=household(cfg,key),livesHere=key&&key===playerHome(cfg)}){
+export function savePlace(cfg,key,{name,kind,town,description=cfg.atlas?.descriptions[key]||'',members=household(cfg,key),livesHere=key&&key===playerHome(cfg)}){
  if(!cfg.atlas)throw Error('Choose a world with a map.');
  if(!Object.hasOwn(siteTypes,kind)&&!(key==='veil'&&kind==='veil'))throw Error('Choose a kind of place.');
  const text=description.trim();
@@ -54,7 +57,7 @@ export function savePlace(cfg,key,{name,kind,description=cfg.atlas?.descriptions
  if(!key){
    const site=makeSite(cfg,name,kind,text);
    if(site.key)throw Error('A place with this name is already on the map.');
-   const added=registerSite(cfg,site);
+   const added=registerSite(cfg,site,town);
    return {key:added.key,cfg:occupants(cfg,added.cfg,added.key,members,livesHere)};
  }
  checkPlace(cfg,key);
@@ -73,6 +76,7 @@ export function savePlace(cfg,key,{name,kind,description=cfg.atlas?.descriptions
 export function removalPreview(cfg,key,s){
  checkPlace(cfg,key);
  if(placeKeys(cfg).length<=1)throw Error('Add another place first so your story has somewhere to continue.');
+ if(cfg.atlas.towns&&!placeKeys(cfg).some(k=>k!==key&&sameTown(cfg,k,key)))throw Error('Add another place in this town first.');
  if(s?.trip&&(s.trip.to===key||s.trip.from===key))throw Error('Finish this trip before deleting one of its stops.');
  const home=household(cfg,key).map(id=>cfg.cast[id].name);
  if(playerHome(cfg)===key)home.unshift('You');
@@ -84,7 +88,7 @@ export function removalPreview(cfg,key,s){
    if(p.proposal?.place===key)tentative.push(name);
    if(p.visit?.place===key&&p.visit.until>s.time)visits.push(name);
  }
- const workKey=placeKeys(cfg).find(k=>k!==key&&placeKind(cfg,k)==='work');
+ const workKey=placeKeys(cfg).find(k=>k!==key&&sameTown(cfg,k,key)&&placeKind(cfg,k)==='work');
  return {home,work,workTo:cfg.locations[workKey],plans,tentative,visits,here:s?.place===key,
    invite:s?.invite&&(s.invite.from===key||s.invite.site.key===key),lead:cfg.atlas.lead.at===key};
 }
@@ -141,7 +145,7 @@ function cleanLinks(s,before,key,removed){
 export function applyMapChange(before,cfg,{key,removed=false,continueAt}={}){
  if(!before.config.atlas)before={...before,config:editableMap(before.config)};
  if(key&&!removed)cfg=carryRooms(before,cfg,key);
- const s=structuredClone({...before,config:null});s.config=cfg;
+ const s=snapshot(before,cfg);
  const prev=before.config;
  if(removed){
    removalPreview(prev,key,before);
@@ -149,7 +153,7 @@ export function applyMapChange(before,cfg,{key,removed=false,continueAt}={}){
    if(s.place===key){
      const next=continueAt||startKey(cfg);
      if(!placeKeys(cfg).includes(next))throw Error('Choose where to continue.');
-     s.place=next;delete s.room;delete s.awaitAddress;s.last=null;
+     s.place=next;delete s.room;delete s.awaitAddress;s.last=null;s.hereSince=s.time;activePopulation(s);
    }
    if(s.scene.place===key){
      s.scene.place=s.place;s.scene.guests=[];s.scene.closed=false;s.scene.until=s.scene.since;
@@ -165,6 +169,7 @@ export function applyMapChange(before,cfg,{key,removed=false,continueAt}={}){
       (removed||changedRole)&&p.life.plans.some(a=>a.loc===key))planDay(s,cast,id);
  }
  reconcileRooms(s);
+ if(s.pastime&&(s.pastime.place!==s.place||s.pastime.room!==(s.room||'main')))delete s.pastime;
  if(s.last&&!present(s).includes(s.last)&&s.phone?.active?.id!==s.last)s.last=null;
  delete s.lastReply;
  return s;

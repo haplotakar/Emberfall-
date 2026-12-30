@@ -36,7 +36,7 @@ function stub(){
    const {sceneDefaults,buildScene}=await import('./scenes.js'),db=await import('./store.js');
    const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',home:'Studio apartment',household:'I live alone',people:'Nobody yet'}));
    cfg.title='Tokyo';cfg.player.name='Ren';cfg.dice='story';cfg.player.portrait='anowmarcus';
-   cfg.cast.guest0={...extraPerson(0),name:'Kaede Ito',age:23,role:'Ceramics student',relation:'friend',base:'work',routine:'day',gender:'Female',mainCharacter:true,dere:'Tsundere',style:'Wry',portrait:'anownia'};
+   cfg.cast.guest0={...extraPerson(0),sharedNumber:true,name:'Kaede Ito',age:23,role:'Ceramics student',relation:'friend',base:'work',routine:'day',gender:'Female',mainCharacter:true,dere:'Tsundere',style:'Wry',portrait:'anownia'};
    const s=buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',title:'Dinner for two',guests:[],time:'19:50',place:'market',opening:'The last few shoppers are heading home. You have a bag of fresh peaches.'},null,true);
    s.id='visit';s.world='tokyo';s.savedAt=Date.now();await db.save(s);
  });

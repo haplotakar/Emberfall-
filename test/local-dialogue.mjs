@@ -18,7 +18,7 @@ cfg.player.name='Ren';cfg.encounters='off';cfg.dice='story';
 const id='guest0';
 const fixture=(style,dere,personality,sample,request)=>{
  const config=structuredClone(cfg);
- config.cast[id]={...extraPerson(0),gender:'Female',pronouns:'She / her',name:'Kaede Ito',age:22,role:'Ceramics student',relation:'friend',history:'We share a studio on Saturdays. We took our first pottery class together.',base:'work',routine:'day',goal:'social',interest:'making cat-shaped cups',style,dere,personality,sample};
+ config.cast[id]={...extraPerson(0),sharedNumber:['modern','arcane'].includes(config.preset),gender:'Female',pronouns:'She / her',name:'Kaede Ito',age:22,role:'Ceramics student',relation:'friend',history:'We share a studio on Saturdays. We took our first pottery class together.',base:'work',routine:'day',goal:'social',interest:'making cat-shaped cups',style,dere,personality,sample};
  const line='Want to meet by the garden gate at three? I finished firing the cup.';
  let s=buildScene(config,{...sceneDefaults(config),kind:'daily',time:'11:00',place:'work',title:'The second firing',...(request==='call'?{contactMode:'text',contactId:id,contactLine:line}:{guests:[id]})},null,true);
  const send=(input,reply)=>{

@@ -20,7 +20,7 @@ const k='guest0',j='guest1',apt='site1',house='site2';
 const config=(preset='modern')=>{
  let cfg=generateWorld(blankConfig(preset),fillWorld(preset,{country:'Japan',city:'Tokyo',district:'Shinjuku',job:'University studies as an adult',home:'My apartment',household:'I live alone',people:'Nobody yet'}));
  cfg.player.name='Ren Hayashi';cfg.dice='story';cfg.encounters='natural';
- for(const [i,name] of ['Kaede Ito','Jin Mori'].entries())cfg.cast['guest'+i]={...extraPerson(i),name,age:25,base:'work',role:'Artist',goal:'social',relation:'friend',resides:false,routine:'day'};
+ for(const [i,name] of ['Kaede Ito','Jin Mori'].entries())cfg.cast['guest'+i]={...extraPerson(i),sharedNumber:['modern','arcane'].includes(cfg.preset),name,age:25,base:'work',role:'Artist',goal:'social',relation:'friend',resides:false,routine:'day'};
  cfg=registerSite(cfg,makeSite(cfg,'University Heights 402','apartment')).cfg;
  cfg=registerSite(cfg,makeSite(cfg,'Rose Arbor','home')).cfg;
  cfg=setHousehold(cfg,apt,[k]);return setHousehold(cfg,house,[j]);

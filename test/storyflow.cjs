@@ -49,8 +49,8 @@ function android(){
     const {sceneDefaults,buildScene}=await import('./scenes.js'),{memory}=await import('./world.js'),db=await import('./store.js');
     const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',home:'Studio apartment',household:'I live alone',job:'University studies as an adult',people:'Nobody yet'}));
     cfg.title='Tokyo';cfg.player.name='Ren';cfg.encounters='off';cfg.player.portrait='anowmarcus';
-    cfg.cast.guest0={...extraPerson(0),name:'Kaede Ito',age:22,role:'Ceramics student',relation:'friend',base:'work',personality:'Wry and observant. Makes things to show she cares.',mainCharacter:true,gender:'Female',dere:'Tsundere',style:'Wry',portrait:'anownia'};
-    cfg.cast.guest1={...extraPerson(1),name:'Mio Aoki',role:'Illustrator',relation:'friend',base:'market',portrait:'anowelara',generated:true};
+    cfg.cast.guest0={...extraPerson(0),sharedNumber:true,name:'Kaede Ito',age:22,role:'Ceramics student',relation:'friend',base:'work',personality:'Wry and observant. Makes things to show she cares.',mainCharacter:true,gender:'Female',dere:'Tsundere',style:'Wry',portrait:'anownia'};
+    cfg.cast.guest1={...extraPerson(1),sharedNumber:true,name:'Mio Aoki',role:'Illustrator',relation:'friend',base:'market',portrait:'anowelara',generated:true};
     const s=buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',title:'A second firing',guests:['guest0'],time:'11:20',place:'work',opening:'The ceramics club is preparing for its first exhibition. Kaede is waiting by the campus gates, a paper bag tucked under one arm.'},null,true);
     memory(s,'guest0','We painted a blue cup at the studio.','important');
     s.id='continuity';s.world='tokyo';s.savedAt=Date.now();await db.save(s);

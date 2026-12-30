@@ -1,3 +1,14 @@
+import {weeklyAt,freeDay} from './weekly.js';
+import {returnActivity,returnStops} from './return-travel.js';
+import {participantTask,participating,endsAt} from './pastimes.js';
+import {pruneStrangers} from './stranger-memory.js';
+import {activePopulation,advancePopulation} from './population.js';
+import {townOf,currentTown,townAt} from './locality.js';
+import {feel} from './feelings.js';
+import {decisionQueue,discretionaryStep} from './decisions.js';
+import {observedWork} from './observations.js';
+import {learnNature} from './knowledge.js';
+import {considerContact,forgetExpired,contactTimes} from './initiative.js';
 import {roleKey,storyKey} from './map.js';
 import {residence,household} from './residences.js';
 import {meetingAt,planTimes,dayTime,clockAt,dayOf} from './agenda.js';
@@ -47,10 +58,14 @@ export function activity(id,t,s){
     if(t<a.arrival)return [a.depart,null,'On the way to '+spots[a.place].name,reason];
     return [a.arrival,a.place,a.status==='kept'?'Spending time with '+other:'Waiting for '+other,reason];
   }
-  if(p?.dismissed&&t>=p.dismissed.since&&t<p.dismissed.until)return [p.dismissed.since,null,'Away','Said goodbye and left.'];
+  if(p?.dismissed&&t>=p.dismissed.since&&t<p.dismissed.until)return returnActivity(s,id,t)||[p.dismissed.since,null,'Away','Said goodbye and left.'];
+  const sharing=participantTask(s,id,t);
+  if(sharing)return sharing;
   const visit=p?.visit;
   if(visit&&t>=visit.since&&t<visit.until)return [visit.since,visit.place,visit.task||'Visiting',visit.reason||'A recent meeting.'];
-  const usual=cast[id].schedule.filter(([m])=>m<=t%1440).at(-1);
+  const returning=returnActivity(s,id,t);
+  if(returning)return returning;
+  const usual=weeklyAt(cast[id],t).filter(([m])=>m<=t%1440).at(-1);
   const plan=s?.people[id]?.life?.plans.find(p=>p.from<=t&&p.to>t);
   const meeting=appointment(s,id,t);
   if(sc&&t>=sc.since&&t<sc.until){
@@ -62,8 +77,9 @@ export function activity(id,t,s){
   if(meeting)return [0,meeting.place,meeting.task,meeting.reason];
   if(plan)return [0,plan.loc,plan.task,plan.reason];
   if(s?.config?.atlas&&usual[2]==='Having lunch between classes'&&(day(t)+seedOf(id))%2===0)
-    return [usual[0],roleKey(s.config,'tavern'),'Having lunch near campus','Getting out between classes.'];
-  return [...usual,usual[1]?'Following the usual daily routine.':'Off duty at home.'];
+    return [usual[0],roleKey(s.config,'tavern',townOf(s.config,cast[id])),'Having lunch near campus','Getting out between classes.'];
+  return [...usual,freeDay(cast[id],t)&&!/shift/.test(usual[2])?'A day off from the usual schedule.':
+    usual[1]?'Following the usual daily routine.':/work|shift|study|class|lecture|teaching/i.test(usual[2])?'Working away from the mapped places.':'Off duty at home.'];
 }
 const sameArea=(s,id,t)=>activity(id,t,s)[1]===s.place&&actorRoom(s,id,t,s.place)===areaKey(s);
 export const present = s=>s.trip?[s.trip.id]:ids.filter(id=>sameArea(s,id,s.time));
@@ -103,9 +119,18 @@ export function memory(s,id,text,kind='witnessed',place=s.place) {
   }
   return m;
 }
+// An ordinary conversation between two people sounds different from a
+// whisper. Preserve the medium and remember who was there, even if a
+// third person walks in before the next turn.
+export function exchangeMemory(s,listener,text,{id,channel,quiet,witnesses,place}){
+  const m=memory(s,listener,text,quiet?'private':'witnessed',channel?null:place||s.place);
+  m.partner=id;
+  if(!quiet&&witnesses?.length===1)m.oneToOne=true;
+  return m;
+}
 export function makePerson(){return {trust:28,affection:0,anger:0,memories:[],important:[],topics:{},seen:false,met:false};}
 export function begin(includeDemo=!!cast.elara,place='tavern') {
-  let s={version:1,calendarVersion:1,time:1182,place,coins:12,hp:10,bag:{bread:1,tonic:1},name:'Traveler',
+  let s={version:1,calendarVersion:1,personalVersion:1,time:1182,place,coins:12,hp:10,bag:{bread:1,tonic:1},name:'Traveler',
     people:{},last:'elara',quest:{stage:0,visit:false,taken:false,resolved:false,attempts:0},
     log:[],journal:[],turn:0,away:'paused',savedAt:Date.now()};
   for(let id of ids)s.people[id]={...makePerson(),trust:id==='elara'?40:28};
@@ -130,10 +155,11 @@ export function grant(s,id,n=1) {
 }
 export function observe(s) {
   for(let id of present(s)){
-    let p=s.people[id];if(s.transformed)p.knowsForm=p.sawForm=true;p.seen=true;p.lastPlace=s.place;p.lastRoom=areaKey(s);p.lastSeen=s.time;
+    let p=s.people[id];if(s.transformed)learnNature(s,id);p.seen=true;p.lastPlace=s.place;p.lastRoom=areaKey(s);p.lastSeen=s.time;
     const a=meetingAt(p,s.time);
     if(!s.trip&&a&&a.status==='confirmed'&&a.arrival<=s.time&&a.place===s.place&&(a.room||'main')===areaKey(s)){
-      a.status='kept';a.metAt=s.time;p.met=true;
+      a.status='kept';a.metAt=s.time;p.met=true;feel(s,id,'met',a.title);
+      if(s.outreach?.id===id&&s.outreach.reason==='waiting')delete s.outreach;
       const fact='Met '+cast[id].name+' for '+a.title+' at '+locationLabel(s)+'.';
       note(s,fact);memory(s,id,'I met '+(p.knownName||'my contact')+' for '+a.title+' as agreed at '+clock(a.time)+'.','important');
       s.last=id;delete s.awaitAddress;
@@ -179,28 +205,63 @@ function eventAt(s,witness) {
 export function advance(s,minutes,witness=true){
   if(s.pendingCheck)return;
   const end=s.time+Math.round(clamp(minutes,0,10080)),start=s.time;
+  if(end>start)advancePopulation(s,end);
+  const notice=witness&&minutes<=120?(id,pick)=>observedWork(s,id,pick,present(s),memory,add):null;
   let changes=[];
   for(let d=day(start)-1;d<day(end);d++){
-    const ticks=new Set([0,390,465,480,510,785,1120,1280,1380,750,900,950,1020,1125,meetEnd,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...cast[id].schedule.map(a=>a[0]),s.people[id].visit?.until%1440||0,s.people[id].dismissed?.until%1440||0,...planTimes(s.people[id])])]);
+    const ticks=new Set([0,390,465,480,510,785,1120,1280,1380,750,900,950,1020,1125,meetEnd,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...weeklyAt(cast[id],d*1440).map(a=>a[0]),s.people[id].visit?.until%1440||0,s.people[id].dismissed?.until%1440||0,...planTimes(s.people[id]),...contactTimes(s.people[id],d)])]);
     if(s.config?.atlas)for(const minute of [720,...dailyBoundaries])ticks.add(minute);
-    for(const m of [...ticks].sort((a,b)=>a-b)){
+    if(s.config?.atlas?.towns)for(const id of ids)returnStops(s,id,d,ticks);
+    if(s.pastime){
+      const q=s.pastime;
+      for(const at of [q.paused?q.since+15:endsAt(q),...Object.values(q.companions)]){
+         if(Math.floor(at/1440)===d)ticks.add(at%1440);
+      }
+    }
+    const decisions=s.config?.atlas?decisionQueue(cast,ids,d,start,end):new Map();
+    for(const m of [...new Set([...ticks,...decisions.keys()])].sort((a,b)=>a-b)){
       let t=d*1440+m;
       if(t<=start||t>end)continue;
       s.time=t;
+      // At a personal decision boundary, only visit the people who are
+      // due. Shared deadlines, encounters and appointments run first.
+      if(!ticks.has(m)){discretionaryStep(s,decisions.get(m),activity,notice);continue;}
       if(m===0) for(let p of Object.values(s.people))p.anger=Math.max(0,p.anger-5);
       const before=s.trip?[s.trip.id]:ids.filter(id=>sameArea(s,id,t-1));
+      if(s.pastime){
+        const q=s.pastime;
+        for(const id of Object.keys(q.companions)){
+           if(!participating(s,id,t-1))continue;
+           const a=meetingAt(s.people[id],t);
+           if(a&&(a.place!==s.place||(a.room||'main')!==q.room))q.companions[id]=t;
+        }
+        if(t===endsAt(q)){
+          for(const id of Object.keys(q.companions))if(participating(s,id,t-1)){
+             memory(s,id,'We finished '+q.title+' together.','witnessed');
+             const p=s.people[id];
+             if(q.companions[id]>t&&!meetingAt(p,t)&&(!p.visit||p.visit.until<t+10)){
+               p.visit={place:q.place,room:q.room,since:t,until:Math.min(t+10,q.companions[id]),
+                  task:'Taking a short break',reason:'Just finished '+q.title+' together.'};
+             }
+          }
+          delete s.pastime;
+          add(s,'event',q.title+' finished · '+q.duration+' min',{literal:true});
+        }
+      }
       for(const id of ids){
         const p=s.people[id];
         for(const a of p.arrangements||[]){
           if(t===a.until&&a.status==='confirmed'){
-            a.status='missed';
+            a.status='missed';feel(s,id,'missed',a.title);
             const at=locationLabel(s,a.place,a.room||'main');
             memory(s,id,'We missed each other at '+at+' for our '+dayTime(a.time)+' plan.','important',a.place);
             note(s,'Missed '+a.title+' with '+cast[id].name+' at '+at+'.');
           }
         }
       }
+      pruneStrangers(s);
       interaction(s,cast,activity,memory,add,witness);
+      discretionaryStep(s,decisions.get(m),activity,notice);
       const after=present(s);
       dressForDay(s,activity,(id,item,why)=>{
         const visible=witness&&(id==='player'||after.includes(id));
@@ -219,6 +280,7 @@ export function advance(s,minutes,witness=true){
       eventAt(s,witness);
       movement(exit,'leave');
       if(witness)observe(s);
+      considerContact(s,after,activity,witness);
     }
   }
   if(s.config?.magic){
@@ -228,9 +290,10 @@ export function advance(s,minutes,witness=true){
     s.mana=Math.min(s.config.player.maxMana,s.mana+gain(s.config.player.maxMana));
     for(const id of ids)s.people[id].mana=Math.min(cast[id].maxMana,s.people[id].mana+gain(cast[id].maxMana));
   }
-  s.time=end;
+  s.time=end;pruneStrangers(s);
   if(witness&&changes.length)add(s,'event',present(s).length?names(present(s))+' '+(present(s).length>1?'are':'is')+' here now.':'The place is quiet now.');
   if(!present(s).includes(s.last))s.last=null;
+  forgetExpired(s,present(s));
   if(witness)observe(s);
 }
 export function awayMinutes(s,now=Date.now()){
@@ -239,6 +302,7 @@ export function awayMinutes(s,now=Date.now()){
   return s.away==='live'?Math.min(10080,Math.floor(elapsed)):s.away==='slow'?Math.min(10080,Math.floor(elapsed/6)):0;
 }
 export function arrival(s){
+  s.hereSince=s.time;activePopulation(s);
   const idsHere=present(s);
   let line=areaKey(s)!=='main'||s.config?.atlas?.roomEdits?.[s.place]?.main?roomNotes(s)||spots[s.place].scene:spots[s.place].scene;
   if(!s.config?.atlas&&s.place==='docks'&&(s.bag.receipt||s.quest.resolved))line='River water laps at the pilings. The blue skiff rocks against its mooring.';
@@ -254,7 +318,7 @@ export function roadside(s,to){
   if(!s.config?.atlas)return;
   const n=s.roadCount||0;s.roadCount=n+1;
   if(n%3!==0)return;
-  const site=offerSite(s.config,n);
+  const site=offerSite(s.config,n,townAt(s.config,to));
   if(!site||site.name===spots[to].name)return;
   const mode=s.trip?.mode||s.config.atlas.transport;
   const text=/flight|airship|broom|balloon|carpet|griffin|plane|wings/i.test(mode)?
@@ -262,7 +326,7 @@ export function roadside(s,to){
     /train|bus|subway|tram/i.test(mode)?'A route map by the window shows a stop near '+site.name+'.':
     /boat|ship|ferry|raft/i.test(mode)?'A dockside sign points the way to '+site.name+'.':
     discoveryText(s.config,site,n/3);
-  add(s,'narrator',text,{literal:true,placeOffer:site});
+  add(s,'narrator',text,{literal:true,placeOffer:{...site,town:townAt(s.config,to)}});
   if(s.trip)memory(s,s.trip.id,text,'witnessed');
 }
 export function travel(s,to,onArrival){
@@ -296,7 +360,7 @@ export function parseWait(str,t){
 // A real exchange gets a little time to finish across a shift boundary.
 // Personal appointments and agreed journeys take precedence over this hold.
 export function holdConversation(s,id){
- if(!s.config?.atlas||s.trip||!present(s).includes(id))return;
+ if(!s.config?.atlas||s.trip||participating(s,id)||!present(s).includes(id))return;
  const p=s.people[id];
  const appointment=meetingAt(p,s.time);
  if(appointment&&appointment.until>s.time+12||p.visit&&p.visit.until>s.time+12)return;
@@ -313,15 +377,17 @@ export function leaveCompany(s,companion=null){
      p.visit.task='Taking a short break';p.visit.reason='Remaining behind after a conversation.';
    }
  }
+ delete s.pastime;
  s.last=null;
 }
 export function partWays(s,id){
  if(s.trip||!present(s).includes(id))return;
  const p=s.people[id],a=meetingAt(p,s.time);
  if(a?.status==='kept')a.until=s.time;
+ if(s.pastime)delete s.pastime.companions[id];
  delete p.visit;
  const until=s.scene?.guests.includes(id)&&s.scene.place===s.place?s.scene.until:0;
- p.dismissed={since:s.time,until:Math.max(s.time+30,until)};
+ p.dismissed={since:s.time,until:Math.max(s.time+30,until),...(s.config.atlas?.towns?{fromTown:currentTown(s)}:{})};
  memory(s,id,'We said goodbye at '+locationLabel(s)+' and went our separate ways.');
  s.last=null;s.awaitAddress=true;
  add(s,'event',cast[id].name+' heads off.',{literal:true});

@@ -1,5 +1,17 @@
+import {townKeys} from './locality.js';
 import {placeTitles,playerHome,isAddress} from './map.js';
 // Extra fields are optional so earlier Emberfall saves keep working.
+import {validateDecisions} from './decision-log.js';
+import {validateGoals} from './pursuits.js';
+import {gestures} from './phone-reactions.js';
+import {validateTalk} from './agreements.js';
+import {clockRates} from './game-time.js';
+import {majorReasons} from './relationship-health.js';
+import {topics} from './relationship-topics.js';
+import {contactPace,motives} from './initiative.js';
+import {emotionKinds} from './feelings.js';
+import {evidence,factLimit} from './knowledge.js';
+import {promiseKinds,promiseStates,promiseLimit} from './commitments.js';
 import {planLimit} from './agenda.js';
 import {residence} from './residences.js';
 import {areas,extraArea,templateId} from './rooms.js';
@@ -18,6 +30,7 @@ export function validateExtras(s,valid){
  const c=s.config,places=placeKeys(c),stage=k=>places.includes(k);
  const actor=id=>member(c.cast,id)&&member(s.people,id),person=id=>id==='player'||actor(id);
  const sc=s.scene,phone=s.phone;
+ validatePersonal(s,valid,actor);
  if(c.atlas){
    const a=c.atlas;
    if(a.removed!=null){
@@ -76,6 +89,7 @@ export function validateExtras(s,valid){
        (q.nextDay==null||range(q.nextDay,0,2))&&(q.replace==null||range(q.replace,0,1e12)));
    }
    if(p.visit?.room!=null)valid(area(p.visit.place,p.visit.room));
+   if(p.dismissed?.fromTown!==undefined)valid(townKeys(s.config).includes(p.dismissed.fromTown));
    if(p.dismissed)valid(range(p.dismissed.since,0,s.time)&&range(p.dismissed.until,p.dismissed.since,p.dismissed.since+1440));
  }
  if(s.pendingCheck?.turn?.sms)valid(validText(c,s.pendingCheck.turn.sms));
@@ -145,6 +159,7 @@ export function validateExtras(s,valid){
    if(row.beats!=null)valid(actor(row.who)&&!row.channel&&Array.isArray(row.beats)&&row.beats.length>0&&row.beats.length<=12&&
      row.beats.every(b=>map(b)&&['speech','action'].includes(b.kind)&&short(b.text,1250))&&
      row.beats.map(b=>b.kind==='speech'?'“'+b.text+'”':b.text).join(' ')===row.text);
+   if(row.glance!=null)valid(row.channel&&actor(row.who)&&member(gestures,row.glance));
    if(row.delivery!=null)valid(row.delivery==='failed'&&actor(row.who)&&row.text===''&&text(row.problem,600));
    if(row.source!=null)valid(map(row.source)&&actor(row.who)&&['openrouter','local','builtin'].includes(row.source.backend));
    if(row.shownKey!=null)valid(hasPhone(c)&&actor(row.who)&&range(row.shownKey,1,phone?.serial));
@@ -174,6 +189,79 @@ export function reattachArt(then,now,renamedPlace){
    for(const [k,o] of Object.entries(before.outfits||{})){
      const next=current.outfits?.[k];
      if(next&&next.name===o.name){o.portrait=next.portrait||'';o.illustration=next.illustration||'';}
+   }
+ }
+}
+
+// Older timelines have none of these keys. Demoting a main character
+// must never invalidate a previously saved set of promises or evidence.
+function validatePersonal(s,valid,actor){
+ const past=t=>range(t,0,s.time),optional=t=>t==null||past(t);
+ const boolean=x=>x==null||typeof x==='boolean';
+ const maxPromises=promiseLimit({mainCharacter:true}),maxFacts=factLimit({mainCharacter:true});
+ valid(s.personalVersion==null||s.personalVersion===1);
+ valid(s.clockRate==null||member(clockRates,s.clockRate));
+ if(s.exclusiveWith!=null)valid(actor(s.exclusiveWith)&&s.people[s.exclusiveWith].dating&&s.people[s.exclusiveWith].relationshipTalk?.answers?.exclusive?.status==='yes');
+ valid((s.contactPace==null||member(contactPace,s.contactPace))&&optional(s.lastInitiative));
+ if(s.outreach!=null){
+   const q=s.outreach;
+   valid(map(q)&&actor(q.id)&&motives.includes(q.reason)&&past(q.at)&&range(q.until,q.at+1,q.at+240));
+   valid(q.channel===null||hasPhone(s.config)&&['text','call'].includes(q.channel));
+   if(q.reason==='waiting')valid(q.channel==='text'&&range(q.meeting,0,q.at));
+   if(q.reason==='news')valid(past(q.newsAt));
+   if(q.question!=null)valid(['bond','checkIn'].includes(q.reason)&&topics.has(q.question));
+   if(q.reason==='bond'||q.intent!=null)valid(['bond','checkIn'].includes(q.reason)&&range(q.intent,51,68)&&s.people[q.id].life?.decisions?.intent?.code===q.intent);
+   if(q.reason==='followUp')valid(range(q.promise,1,1e9));
+ }
+ for(const [id,p] of Object.entries(s.people)){
+   validateDecisions(s,id,p.life?.decisions,valid);
+   validateGoals(p.life?.decisions,s.time,valid);
+   validateTalk(s,id,valid);
+   for(const e of [p.breach,p.pastBreach])if(e!=null)valid(map(e)&&past(e.at)&&Object.hasOwn(majorReasons,e.kind)&&['admission','director'].includes(e.source)&&optional(e.addressed));
+   valid(optional(p.lastCare));
+   if(p.hurts!=null)valid(Array.isArray(p.hurts)&&p.hurts.length<=24&&p.hurts.every((e,i)=>
+     map(e)&&past(e.at)&&(!i||e.at-p.hurts[i-1].at>=720)&&['slight','broken'].includes(e.kind)&&range(e.units,1,4)));
+   valid(optional(p.togetherSince)&&optional(p.endedAt)&&boolean(p.spaceRequested));
+   valid(optional(p.lastContact)&&optional(p.lastInitiative)&&boolean(p.toldForm)&&
+     (p.avoidUntil==null||range(p.avoidUntil,0,s.time+240)));
+   if(p.heart!=null){
+     const h=p.heart;
+     valid(map(h)&&optional(h.changed)&&Array.isArray(h.moments)&&h.moments.length<=16);
+     valid(Object.entries(h).every(([name,n])=>['moments','changed'].includes(name)||
+       name==='resentment'&&range(n,0,100)||['attachment','comfort','respect','attraction','curiosity'].includes(name)&&range(n,-52,58)));
+     valid(h.moments.every(m=>map(m)&&emotionKinds.includes(m.kind)&&past(m.at)&&boolean(m.softened)&&(m.detail==null||short(m.detail,90))));
+   }
+   if(p.promiseSerial!=null)valid(range(p.promiseSerial,0,1e9));
+   if(p.promises!=null){
+     valid(Array.isArray(p.promises)&&p.promises.length<=maxPromises);
+     const keys=new Set();
+     for(const a of p.promises){
+       valid(map(a)&&range(a.key,1,p.promiseSerial)&&!keys.has(a.key)&&past(a.time)&&short(a.text,280)&&
+         ['npc','player'].includes(a.by)&&promiseKinds.includes(a.kind)&&promiseStates.includes(a.status)&&boolean(a.restored)&&boolean(a.requested)&&
+         ['room','text','call','journal'].includes(a.channel)&&typeof a.privateMatter==='boolean'&&
+         (a.kind!=='confidence'||a.privateMatter)&&optional(a.lastAsked));
+       valid(a.status==='open'?a.closed==null:range(a.closed,a.time,s.time));
+       if(a.messageKey!=null){
+         valid(a.channel==='text'&&range(a.messageKey,1,s.phone?.serial));
+         const source=s.phone.book.find(m=>m.key===a.messageKey);
+         if(source)valid(source.id===id&&source.tag==='text');
+       }
+       if(a.requested)valid(a.kind==='confidence');
+       if(a.scheduledAt!=null)valid(['text','call'].includes(a.kind)&&range(a.scheduledAt,a.time+1,a.time+8*1440)&&a.scheduledAt===a.revisit);
+       if(a.revisit!=null)valid(range(a.revisit,a.time,a.time+8*1440));
+       keys.add(a.key);
+     }
+   }
+   if(p.facts!=null){
+     valid(Array.isArray(p.facts)&&p.facts.length<=maxFacts);
+     for(const f of p.facts){
+       valid(map(f)&&past(f.time)&&evidence.includes(f.how)&&short(f.text,280)&&
+         (f.source==null||f.source==='player'||actor(f.source)&&f.source!==id)&&
+         (f.topic==null||short(f.topic,100))&&typeof f.privateMatter==='boolean'&&boolean(f.shareable)&&boolean(f.relayed));
+       if(f.shareable)valid(!f.privateMatter&&f.source==='player'&&f.how==='told'&&f.topic!=='nature');
+       if(f.relayed)valid(f.shareable===true);
+       if(f.how==='shown')valid(f.privateMatter&&!!f.source);
+     }
    }
  }
 }

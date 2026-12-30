@@ -4,6 +4,7 @@ const supporting=Object.freeze({recent:90,important:500,pins:5,older:600});
 const leading=Object.freeze({recent:500,important:2000,pins:20,older:4000});
 export const memoryLimits=card=>card?.mainCharacter?leading:supporting;
 export const pinLimit=supporting.pins;
+export const privateMemory=m=>m.kind==='private'||!!m.oneToOne;
 export function speakerMemory(name,row){
  const how=row.channel==='text'?' texted':row.channel==='call'?' said over the phone':'';
  return name+how+': '+row.text.slice(0,row.channel==='text'?1800:620);
@@ -43,11 +44,12 @@ export function togglePin(p,m,card){
  if(index>=0){p.pins=notes.filter((_,i)=>i!==index);if(p.carriedPins)p.carriedPins=p.pins.length>pinLimit?p.pins.length:undefined;return false;}
  if(notes.length>=limit)throw Error('Unpin a memory first. Each person can keep up to '+limit+' pinned moments.');
  if(![...p.memories,...(p.important||[]),...(p.older||[])].some(saved=>sameMemory(saved,m)))throw Error('That person doesn’t remember this.');
- p.pins=[...notes,{time:m.time,text:m.text,place:m.place,...(m.formerPlace?{formerPlace:m.formerPlace}:{}),kind:m.kind,literal:m.literal===true}];
+ p.pins=[...notes,{time:m.time,text:m.text,place:m.place,...(m.formerPlace?{formerPlace:m.formerPlace}:{}),kind:m.kind,...(m.moment?{moment:m.moment}:{}),...(m.oneToOne?{oneToOne:true}:{}),literal:m.literal===true}];
  return true;
 }
-export function dialoguePins(p){
- return p.pins?.length?p.pins.map(m=>m.text.slice(0,620)):undefined;
+export function dialoguePins(p,publicOnly=false){
+ const pins=p.pins?.filter(m=>!publicOnly||!privateMemory(m));
+ return pins?.length?pins.map(m=>m.text.slice(0,620)):undefined;
 }
 
 // Character ids never change. Upgrade stored speaker prefixes on an edit,

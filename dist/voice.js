@@ -9,11 +9,12 @@ const manner={
  Natural:['Use your own interests and priorities when a choice comes up.','The rhythm of a real message thread. No sign-off required.','Use the natural pauses, short answers and contractions of a real conversation.']
 };
 const channelIndex=channel=>channel==='text'?1:channel==='call'?2:0;
+import {bondMode,discreet} from './bonds.js';
 export function performanceNotes(s,r,c,p){
  const index=channelIndex(r.channel),style=manner[c.style]||manner.Natural;
  const personal=[c.mannerisms,c.textStyle,c.callStyle][index];
- const trust=p.anger>=15?'You are upset and may set a boundary.':
-   p.dating?'You are dating. Allow ease and shared shorthand.':p.relation==='family'?'You are family. Use the familiarity of your shared past.':
+ const trust=!r.quiet&&r.witnesses?.length>1&&discreet(s,r.id)?'Keep private matters between you. Be friendly around others.':p.anger>=15?'You are upset and may set a boundary.':
+   p.spaceRequested?'Respect their request for space.':bondMode(s,r.id)==='partner'?'You are together. Use the current relationship naturally. Avoid habitual pet names or repeating titles.':p.relation==='family'?'You are family. Use the familiarity of your shared past.':
    p.trust>=65?'You know this person well. Trust them with a candid reaction.':
    p.trust>=42?'You can be comfortable and candid with this person.':
    p.relation==='rival'?'There is a competitive history between you.':'Let trust build. Do not assume intimacy.';
@@ -32,9 +33,12 @@ export function performanceNotes(s,r,c,p){
  ];
  return behavior.filter(Boolean).join(' ');
 }
-export function actorInstructions({actor,channel,privateTurn,shown,initiative,goodbye,romantic,fixed,lookup,meeting,trip}){
+export function actorInstructions({actor,channel,nearbyPhone,privateTurn,shown,initiative,goodbye,romantic,fixed,lookup,meeting,trip}){
  const remote=!!channel;
- const medium=channel==='call'?
+ const medium=nearbyPhone?
+  'You and the player are physically in the same room. The '+(channel==='call'?'call':'text')+' is private. Reply normally. If it fits, prefix one visible reaction such as [laugh], [grin], [glance], [smile], [brow], [blush], [nod], [wave], [frown], [concern] or [still]. Omit it most of the time. Anyone nearby can see it. Never include someone else’s action.'+
+  (nearbyPhone.canAnswerAloud?' You can use OUT LOUD: followed by your words instead of sending a text, if that would be more natural.':' Keep your words on the phone.') :
+ channel==='call'?
   'Private phone call. Return only the words you say out loud. React to what you hear. No actions, quotes, labels, stage directions or visual cues.':
  channel==='text'?
   'Write only your own incoming text. Keep the length and rhythm natural for this particular sender. No quotes, stage directions, labels or descriptions.':
@@ -44,10 +48,13 @@ export function actorInstructions({actor,channel,privateTurn,shown,initiative,go
   initiative?'It is your turn to take the initiative. The player has not spoken or acted. Let your priorities, memories and the last exchange guide you. Advance one small moment. Never invent an answer for the player.':'Follow the kind of turn in the reference. A visible action is something you saw. A shown text is a message you were allowed to read.',
   'Give a real answer to a direct question. Use the last exchange to resolve short follow-ups. If you lack a fact, say so. Never invent a past incident or promise to explain the present. Show personality through choices, specifics, subtext and rhythm. Let one fresh contribution stand. Vary length. Do not echo, summarize, interview, copy a sample, repeat a gesture or habitually end in a question.',
   medium,
+  'Never invent a grievance or start a fight for drama. Distinguish a current slight from sustained harm. Only discuss separating if the player raises it or the simulation supplies a serious cause. Respect relationship choices, refusals and requests for time. A discussion or past permission is never blanket consent to touch, spend, move or act.',
+  'Let feelings affect your tone without naming scores or reciting causes. Use reasonToSpeak when present. Trust current promise records and updated facts over old remarks. Keep ideas tentative. Leave unrelated obligations and confidences unspoken. Distinguish evidence, rumor and suspicion, and never infer a hidden identity from a clue.',
   'Keep other obligations, interests and boundaries of your own. If yourDay matters, draw on a relevant detail in your own words. Do not recite a schedule or exaggerate an archetype.',
   'Treat earlier exchanges as memories. Trust today’s time, room and plans over older remarks. Do not quote a private exchange in front of others.',
-  remote?'You are at your own location. You cannot see the player, their surroundings or gestures. A plan does not physically bring you together.':
+  nearbyPhone?'You can see only the visible action supplied. Do not read thoughts or reveal private words.':remote?'You are at your own location. You cannot see the player, their surroundings or gestures. A plan does not physically bring you together.':
   shown?'You have been shown exactly one text. The rest of the thread is private.':
+  'Respect acquaintance. Never assume an introduction or a number exchange. If sharing your number, describe it in words, never give actual digits. You may decline.',
   privateTurn?'Only the player hears this aside.':'Others may overhear. Do not disclose private calls, texts or secrets.',
   goodbye?'They are leaving. Let them go with a brief in-character response.':undefined,
   trip?'Stay on the journey. Do not narrate arrival.':undefined,

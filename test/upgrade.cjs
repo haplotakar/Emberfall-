@@ -1,10 +1,10 @@
 // Verify previous release assets and new assets share a database and key origin.
-// Supply extracted 0.2, 0.3, 0.3.1 and optionally 0.3.5, 0.3.8, 0.3.9, 0.3.10 and 0.3.11 in that order.
+// Supply extracted 0.2, 0.3, 0.3.1 and optionally 0.3.5, 0.3.8, 0.3.9, 0.3.10, 0.3.11 and 0.3.12 in that order.
 const {webview,errors}=require('./mobile.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 (async()=>{
  const dirs=process.argv.slice(2);
- assert.ok([3,4,5,6,7,8].includes(dirs.length),'Pass three to eight directories of previous release assets.');
+ assert.ok([3,4,5,6,7,8,9].includes(dirs.length),'Pass three to nine directories of previous release assets.');
  const {page:p,browser}=await webview(undefined,false);
  p.setDefaultTimeout(110000);
  const origin='https://appassets.androidplatform.net/';
@@ -133,6 +133,23 @@ const assert=require('node:assert/strict'),path=require('node:path');
      return {id:s.id,time:s.time};
    });
  }
+ let beforeBonds;
+ if(dirs[8]){
+   await old(8);
+   beforeBonds=await p.evaluate(async()=>{
+     const {blankConfig,extraPerson}=await import('./settings.js'),{fillWorld,generateWorld}=await import('./geography.js');
+     const {sceneDefaults,buildScene}=await import('./scenes.js'),db=await import('./store.js');
+     const {play}=await import('./engine.js');
+     const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',people:'Nobody yet'}));
+     cfg.title='Before promises';cfg.player.name='Ren';cfg.encounters='off';
+     cfg.cast.guest0={...extraPerson(0),name:'Kaede Ito',relation:'friend'};
+     cfg.cast.guest1={...extraPerson(1),name:'Jin Ito',relation:'friend'};
+     const prior=buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',title:'Summer break',time:'11:00',place:'home',guests:[]});
+     const s=play(prior,{sms:{id:'guest0',text:'I’ll introduce you to my sister sometime.'}}).s;
+     s.savedAt=Date.now();await db.save(s);
+     return {id:s.id,time:s.time,trust:s.people.guest0.trust};
+   });
+ }
  await p.unroute(origin+'**',serve);await p.reload();
  await p.locator('#welcome .enterWorld').first().waitFor();
  assert.equal(await p.locator('#welcome .enterWorld').filter({hasText:'Archived city'}).count(),1);
@@ -215,6 +232,24 @@ const assert=require('node:assert/strict'),path=require('node:path');
    },beforePlaces.id);
    assert.deepEqual(saved,[['Tea room','Hana House','site1','living'],beforePlaces.time,'market',null,'cancelled','Tea room']);
    console.log('0.3.11 private apartment, room and plan survived editing. Deletion, transfer, plan cancellation and rewind verified.');
+ }
+ if(beforeBonds){
+   for(let i=0;i<2;i++){
+     await p.reload();
+     await p.locator('#welcome .enterWorld').filter({hasText:'Before promises'}).click();
+     await p.locator('#panel .sceneChoice').filter({hasText:'Summer break'}).click();
+     await p.locator('#story .message').first().waitFor();
+     await p.locator('#nav [data-act="journal"]:visible').click();await p.locator('[data-act="promises"]:visible').click();
+     assert.equal(await p.locator('.promiseCard').count(),1);
+     assert.match(await p.locator('.promiseCard').innerText(),/sister/);
+     const result=await p.evaluate(async id=>{
+       const db=await import('./store.js'),raw=await db.loadStory(id),s=db.readSave(JSON.stringify(raw));
+       const {guest0:a,guest1:b}=s.people;
+       return [s.time,a.trust,a.promises[0].by,a.promises[0].restored,b.promises?.length||0];
+     },beforeBonds.id);
+     assert.deepEqual(result,[beforeBonds.time,beforeBonds.trust,'player',true,0]);
+   }
+   console.log('0.3.12 delivered text recovered exactly once. Private ownership, clock, trust and reload verified.');
  }
  if(garden){
    for(let load=1;load<=2;load++){

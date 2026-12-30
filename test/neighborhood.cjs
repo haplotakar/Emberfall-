@@ -45,6 +45,14 @@ const assert=require('node:assert/strict');
  await hit('close');await p.reload();await require('./mobile.cjs').selectLatest(p);await p.locator('#story .message').first().waitFor();s=await read();
  assert.equal(s.config.cast.guest0.name,name);assert.ok(!JSON.stringify(s.people).includes('private42'));
  await hit('nearby');await hit('author');await hit('mk:gender:Male');await inp('name').fill('Jinn');await inp('role').fill('Translator');await hit('mk:doneChar');
- await p.getByText('Jinn · Translator',{exact:false}).first().waitFor({state:'attached'});
+ await p.locator('#story').getByText('Translator · man',{exact:false}).last().waitFor({state:'attached'});
+ await p.waitForFunction(async()=>{const db=await import('./store.js'),s=await db.loadStory(await db.getPref('active'));return s.config.cast[s.last]?.name==='Jinn';});
+ s=await read();assert.equal(s.config.cast[s.last].role,'Translator');
+ assert.ok((await p.locator('#story').innerText()).includes('Translator · man'));
+ if(s.people[s.last].introduced==null){
+   assert.ok(!(await p.locator('#story .byline').allInnerTexts()).some(name=>name.includes('Jinn')));
+   await hit('who:'+s.last);await hit('askName:'+s.last);
+ }
+ await p.locator('#story .byline').getByText('Jinn',{exact:true}).last().waitFor({state:'attached'});
  await check();await browser.close();console.log('Fresh install, country correction, generated Tokyo, 30-question design, protected identity, empty home, encounter, JPY, reload and mid-story authoring pass.');
 })().catch(e=>{console.error(e,errors);process.exit(1)});

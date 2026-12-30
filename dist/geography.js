@@ -1,3 +1,4 @@
+import {townDistance,townAt,townInfo} from './locality.js';
 import {placeTitles,placeKeys,placeKind,playerHome,storyKey,isAddress,workKey} from './map.js';
 import {siteKeys} from './discovery.js';
 import {countryInfo,modernWorld,fold} from './regions.js';
@@ -83,10 +84,12 @@ export function travelTime(cfg,from,to,mode=cfg?.atlas?.transport){
  if(from===to)return 0;
  const rate=own(transport,mode)?.[0]||1;
  if(!cfg?.atlas)return Math.max(1,Math.round((from!=='market'&&to!=='market'?12:6)*rate));
+ const distance=townDistance(cfg,from,to);
+ if(distance)return Math.max(5,Math.round(distance*rate/(own(transport,cfg.atlas.transport)?.[0]||1)));
  const grid={home:[1,2],tavern:[2,1],market:[3,1],work:[6,5],park:[2,4],docks:[4,1],landmark:[6,3],veil:[4,4]};
  for(const key of siteKeys(cfg)){const {x,y}=cfg.atlas.extra[key];grid[key]=[x,y];}
  const [x,y]=grid[from]||grid.home,[tx,ty]=grid[to]||grid.tavern;
- const scale=cfg.atlas.rural?8:5;
+ const scale=townInfo(cfg,townAt(cfg,from)).rural?8:5;
  return Math.max(1,Math.round(Math.hypot(tx-x,ty-y)*scale*rate));
 }
 export function fillWorld(type,answers){
@@ -183,6 +186,7 @@ export function generateWorld(cfg,answers={}){
    atlas.household=previous.household;
  }
  if(previous?.roomEdits)atlas.roomEdits=Object.fromEntries(Object.entries(previous.roomEdits).filter(([key])=>key!=='veil'||cfg.magic||atlas.kinds?.veil));
+ if(previous?.towns)atlas.towns=previous.towns;
  if(previous?.extra){
    atlas.extra={...previous.extra};
    for(const key of siteKeys(cfg)){
@@ -223,12 +227,18 @@ export function localOpening(cfg,scene){
  if(!t)return '';
  const key=scene.place;
  const lead=t.lead;
- return [combine(cfg.locations[key],t.city),t.weather,t.descriptions[key],lead.message,lead.at!==key?'You could start at '+cfg.locations[lead.at]+'.':'There’s something here to investigate.'].filter(Boolean).join('\n\n');
+ const town=townAt(cfg,key),at=townInfo(cfg,town);
+ const clue=lead.at===key?'There’s something here to investigate.':
+    townAt(cfg,lead.at)===town?'You could start at '+cfg.locations[lead.at]+'.':
+    'The trail leads to '+cfg.locations[lead.at]+' in '+townInfo(cfg,townAt(cfg,lead.at)).city+'.';
+ return [combine(cfg.locations[key],at.city),at.weather||t.weather,t.descriptions[key],lead.message,clue].filter(Boolean).join('\n\n');
 }
 export function localNotes(s){
  const {atlas,locations}=s.config;
  if(!atlas||s.scene?.kind!=='local')return '';
- return s.discovery?'Explore freely or begin a new scene.':'Look around at '+locations[atlas.lead.at]+'.';
+ const target=townAt(s.config,atlas.lead.at);
+ const city=target===townAt(s.config,s.place)?'':' in '+townInfo(s.config,target).city;
+ return s.discovery?'Explore freely or begin a new scene.':'Look around at '+locations[atlas.lead.at]+city+'.';
 }
 export function placeScene(cfg,key){const t=cfg.atlas;return (t?.descriptions[key]||'')+(['park','market','docks','landmark'].includes(placeKind(cfg,key))&&t?.weather?' '+t.weather:'');}
 export function placeAliases(key,cfg){

@@ -1,3 +1,5 @@
+import {participating} from './pastimes.js';
+import {townAt,local} from './locality.js';
 import {placeKind,isAddress,playerHome} from './map.js';
 import {fold,modernWorld} from './regions.js';
 import {residence,homeOf} from './residences.js';
@@ -64,7 +66,7 @@ const balcony=['balcony','Balcony','There’s just room for two chairs beside th
 const yard=['yard','Back garden','A narrow path winds between the fence and the flower beds.','backyard|yard|garden|back yard'];
 export const areaKey=s=>s.room||'main';
 export const campusAt=(cfg,key)=>!!(cfg?.atlas&&key&&cfg.locations[key])&&!isAddress(cfg,key)&&/\b(university|college|campus|academy|school|classmate|lectures?)\b/i.test(
- [cfg.locations[key],placeKind(cfg,key)==='work'?cfg.atlas.job:'',placeKind(cfg,key)==='work'?cfg.atlas.occupation:''].join(' '))&&!/university (?:street|station|district|park)/i.test(cfg.locations[key]);
+ [cfg.locations[key],townAt(cfg,key)===local&&placeKind(cfg,key)==='work'?cfg.atlas.job:'',townAt(cfg,key)===local&&placeKind(cfg,key)==='work'?cfg.atlas.occupation:''].join(' '))&&!/university (?:street|station|district|park)/i.test(cfg.locations[key]);
 export function roomDefaults(cfg,key){
  if(!cfg?.atlas||!key)return [main];
  const name=cfg.locations[key]||'';
@@ -185,6 +187,7 @@ function preferredRoom(s,id,t,place){
  if(!place||!s.config?.atlas)return 'main';
  const p=s.people[id],a=meetingAt(p,t);
  if(a)return a.room||'main';
+ if(participating(s,id,t))return s.pastime.room;
  const v=p.visit;
  if(v&&t>=v.since&&t<v.until&&v.place===place)return v.room||'main';
  const sc=s.scene;

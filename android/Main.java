@@ -53,6 +53,13 @@ public class Main extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> openResult;
     private String backup,exportPicture;
+    private BackupFile staged;
+    private synchronized BackupFile takeSave(){
+        BackupFile file=staged;staged=null;return file;
+    }
+    private synchronized void discardSave(){
+        if(staged!=null){staged.close();staged=null;}
+    }
     private Uri pending;
     private boolean ready,keyboardVisible;
     private File model;
@@ -60,6 +67,7 @@ public class Main extends Activity {
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
         model=new File(getFilesDir(),"chat.gguf");
+        io.execute(()->BackupFile.clearOld(getCacheDir()));
         getWindow().setStatusBarColor(0xff10131b);getWindow().setNavigationBarColor(0xff10131b);
         FrameLayout root=new FrameLayout(this);
         root.setBackgroundColor(0xff10131b);
@@ -161,11 +169,22 @@ public class Main extends Activity {
         if(uri!=null&&!"content".equals(uri.getScheme()))uri=null;
         final Uri doc=uri;
         if(req==PICK&&openResult!=null){openResult.onReceiveValue(doc==null?null:new Uri[]{doc});openResult=null;}
-        if(req==EXPORT||req==CARD){
+        if(req==EXPORT){
+            final BackupFile stage=takeSave();
+            if(doc==null){if(stage!=null)stage.close();}
+            else if(stage==null)notifyUser("Export interrupted. Open Emberfall and export again.");
+            else io.execute(()->{
+                try(BackupFile file=stage;OutputStream out=getContentResolver().openOutputStream(doc,"wt")){
+                    file.copyTo(out);
+                }catch(Exception e){notifyUser("Backup failed. Choose a different folder.");return;}
+                notifyUser("Backup saved.");
+            });
+        }
+        if(req==CARD){
             String value=backup;backup=null;
             if(doc!=null&&value!=null)io.execute(()->{
-                try(OutputStream out=getContentResolver().openOutputStream(doc,"wt")){out.write(bytes(value));out.flush();notifyUser(req==CARD?"Character card saved.":"Backup saved.");}
-                catch(Exception e){notifyUser(req==CARD?"Could not save the character card.":"Backup failed. Choose a different folder.");}
+                try(OutputStream out=getContentResolver().openOutputStream(doc,"wt")){out.write(bytes(value));out.flush();notifyUser("Character card saved.");}
+                catch(Exception e){notifyUser("Could not save the character card.");}
             });
         }
         if(req==PICTURE){
@@ -295,9 +314,34 @@ public class Main extends Activity {
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
                 .putExtra(Intent.EXTRA_TITLE,"Emberfall-character.json"),CARD));
         }
-        @JavascriptInterface public void exportSave(String data){
-            if(data.length()>25000000){notifyUser("Save is too large to export.");return;}
-            backup=data;runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE,"Emberfall-save.json"),EXPORT));
+        @JavascriptInterface public boolean beginSave(int count){
+            synchronized(Main.this){
+                if(staged!=null)return false;
+                try{staged=new BackupFile(getCacheDir(),count);return true;}
+                catch(IOException e){return false;}
+            }
+        }
+        @JavascriptInterface public boolean savePart(String data){
+            synchronized(Main.this){
+                if(staged==null)return false;
+                try{staged.append(data);return true;}
+                catch(IOException e){discardSave();return false;}
+            }
+        }
+        @JavascriptInterface public void cancelSave(){discardSave();}
+        @JavascriptInterface public boolean finishSave(){
+            synchronized(Main.this){
+                if(staged==null)return false;
+                try{staged.finish();}catch(IOException e){discardSave();return false;}
+            }
+            runOnUiThread(()->{
+                try{
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
+                        .putExtra(Intent.EXTRA_TITLE,"Emberfall-save.json"),EXPORT);
+                }catch(ActivityNotFoundException e){discardSave();notifyUser("No file picker available.");}
+            });
+            return true;
         }
         @JavascriptInterface public void modelInfo(){
             final String url="https://huggingface.co/bartowski/L3-8B-Stheno-v3.2-GGUF";
@@ -330,6 +374,6 @@ public class Main extends Activity {
     }
     @Override protected void onDestroy(){
         if(available&&!ReplyService.active()){stopLocal();modelThread.execute(Main::releaseLocal);}
-        if(web!=null){web.destroy();web=null;}super.onDestroy();
+        if(web!=null){web.destroy();web=null;}discardSave();super.onDestroy();
     }
 }

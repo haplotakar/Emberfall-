@@ -1,3 +1,4 @@
+import {local,townInfo,townAt,townName,townKeys,currentTown} from './locality.js';
 import {placeKind,kindLabel,playerHome,startKey,placeKeys} from './map.js';
 // Only public setting details enter the image brief. Never send the player
 // card, private world answers, journal, messages or unrevealed character traits.
@@ -20,7 +21,7 @@ const tag=kindLabel;
 export function environmentPrompt(cfg,key,art=preferredArt()){
  cfg=includeNames(cfg);
  if(!placeKeys(cfg).includes(key))throw Error('Choose a location.');
- const t=cfg.atlas||{},region=t.region||cfg.title,modern=modernWorld(cfg.preset);
+ const t=townInfo(cfg,townAt(cfg,key))||{},region=t.region||cfg.title,modern=modernWorld(cfg.preset);
  const style=art.mode==='custom'?art.parts.filter((x,i)=>i!==1&&x.trim()).join(' '):art.mode==='classic'?'Clean anime linework, soft pastel rim light, modern cel shading.':
    'Shōjo anime background painting, modern soft cel shading, fine warm linework and airy layers of light. Paint rich environmental details with natural perspective.';
  const where=[cfg.locations[key],tag(cfg,key),region,t.land&&!region.includes(t.land)&&t.land,t.season].filter(Boolean).join(', ');
@@ -148,7 +149,9 @@ function form(site=null,key='',draft=null){
    const status=address&&address!==key?'Moves from '+cfg.locations[address]:address?'Lives here':c.role;
    return '<label><input type="checkbox" data-resident="'+esc(id)+'" '+(original.includes(id)?'checked':'')+'><span>'+esc(c.name)+'<small>'+esc(status)+'</small></span></label>';
  }).join('');
- panel(key?'Edit place':'New place',note(cfg.atlas.region)+
+ const town=key?townAt(cfg,key):draft?.placeTown||site?.town||(view.s?currentTown(view.s):local);
+ panel(key?'Edit place':'New place',(!key&&cfg.atlas.towns?
+   sel('placeTown','Town or city',Object.fromEntries(townKeys(cfg).map(t=>[t,townName(cfg,t)])),town):note(townInfo(cfg,town).region))+
   sel('placeKind','Kind of place',kinds,type||'auto')+
   field('placeLabel','Place name',site?.name||'','maxlength=64 placeholder="Sunrise Observatory"')+
   '<div id="household" hidden><b>Who lives here?</b>'+
@@ -226,7 +229,7 @@ export async function sitesAction(a,k){
      return list(cfg.locations[key]);
    }
    if(a==='roll'){
-     const candidate=offerSite(cfg,(v.n=(v.n??siteKeys(cfg).length-1)+1));
+     const candidate=offerSite(cfg,(v.n=(v.n??siteKeys(cfg).length-1)+1),v.s?currentTown(v.s):local);
      if(!candidate)return panelAlert('No further suggestions are available.');
      return form(candidate);
    }
@@ -240,7 +243,7 @@ export async function sitesAction(a,k){
      const key=v.editing,kind=selectedKind(o.placeKind,o.placeLabel,key);
      const members=residenceType(kind)?checkedResidents():[];
      const name=o.placeLabel||(residenceType(kind)?suggestedAddress(cfg,kind,o.livesHere?['player',...members]:members):'');
-     const result=savePlace(cfg,key,{name,kind,description:o.placeDetail,members,livesHere:residenceType(kind)&&o.livesHere});
+     const result=savePlace(cfg,key,{name,kind,town:o.placeTown,description:o.placeDetail,members,livesHere:residenceType(kind)&&o.livesHere});
      await update(result.cfg,{key:result.key});
      return detail(result.key);
    }

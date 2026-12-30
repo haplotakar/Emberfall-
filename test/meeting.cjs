@@ -56,7 +56,7 @@ function bridge(){
    const {play}=await import('./engine.js'),{replaceLine}=await import('./provider.js'),{save}=await import('./store.js');
    const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',job:'University studies as an adult',land:'A university district',people:'Nobody yet'}));
    cfg.title='Tokyo';cfg.player.name='Ren';cfg.encounters='off';cfg.player.portrait='anowmarcus';
-   cfg.cast.guest0={...extraPerson(0),name:'Kaede Ito',role:'Ceramics student',relation:'friend',base:'work',portrait:'anowelara'};
+   cfg.cast.guest0={...extraPerson(0),sharedNumber:true,name:'Kaede Ito',role:'Ceramics student',relation:'friend',base:'work',portrait:'anowelara'};
    const first=buildScene(cfg,{...sceneDefaults(cfg),title:'The garden gate',kind:'daily',time:'11:00',place:'park',contactMode:'text',contactId:'guest0',contactLine:'Meet me at the garden gate at three?'},null,true);
    const {s,requests}=play(first,{sms:{id:'guest0',text:'Yes. See you at three.'}},Math.random,true);
    replaceLine(s,requests[0],'I’ll bring the cup.');

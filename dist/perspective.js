@@ -1,6 +1,9 @@
+import {dateName,weeklyAt,freeDay} from './weekly.js';
 import {activity,cast,clock,day,spots} from './world.js';
 import {actorRoom,areas,roomTitle} from './rooms.js';
 import {dayTime,meetingAt} from './agenda.js';
+import {activityContext} from './decision-memory.js';
+import {personalGoal} from './pursuits.js';
 import {shieldBackground} from './identity.js';
 
 // Only this person's routine, current room, and experiences. The model can
@@ -9,7 +12,12 @@ export function perspective(s,r,location){
  if(!s.config.atlas)return;
  const {id,channel,input}=r,p=s.people[id],life=p.life;
  const current=s.time,[,place,task,why]=location;
- const scene={};
+ const scene={weekday:dateName(current)};
+ if(freeDay(cast[id],current))scene.dayOff=true;
+ const project=activityContext(s,r);
+ if(project)scene.project=project;
+ const goal=personalGoal(s,id,input,r.initiative&&['checkIn','bond'].includes(r.outreachReason));
+ if(goal)scene.personalGoal=goal;
  if(why&&!meetingAt(p,current)&&!/routine|this scene|Contacted you by phone|private meeting|Finishing a conversation|Remaining behind|invited|recent meeting/i.test(why)){
    scene.reason=shieldBackground(s,id,{history:why}).history;
  }
@@ -34,7 +42,7 @@ export function perspective(s,r,location){
  if(!s.trip&&!meetingAt(p,current)){
     const dayStart=current-current%1440;
     const events=new Set([s.scene?.until,p.visit?.until,p.dismissed?.until,
-      ...cast[id].schedule.map(([m])=>dayStart+m),
+      ...weeklyAt(cast[id],current).map(([m])=>dayStart+m),
       ...life.plans.flatMap(x=>[x.from,x.to]),
       life.meeting?.time,(life.meeting?.time??-31)+30,
       ...(p.arrangements||[]).filter(a=>a.status==='confirmed').map(a=>a.depart)]);

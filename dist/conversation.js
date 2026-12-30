@@ -3,7 +3,7 @@
 export function recentDialogue(p,name,channel,quiet,context={}){
  const rows=[];
  for(const m of p.memories.slice(-64)){
-   if(m.partner&&m.partner!==name.id)continue;
+   if(m.partner&&m.partner!==name.id||m.oneToOne&&!context.oneToOne)continue;
    const text=m.text||'';
    const you=text.match(/^Traveler (said over the phone|texted|said|acted): /);
    const first=you?.[0]||[name.label+' said over the phone: ',name.label+' texted: ',name.label+': '].find(a=>text.startsWith(a));
@@ -90,12 +90,13 @@ function similar(a,b){
  const overlap=y.slice(1).filter((w,i)=>pairs.has(y[i]+' '+w)).length;
  return overlap/Math.max(x.length-1,y.length-1)>.84;
 }
-// Narrowly scoped to a request for directions between two people who
-// have agreed to meet but have not yet found one another. Other questions,
+// A waiting character checks in with their actual location, either on
+// their own initiative or in response to a request. Other questions,
 // including "Where are you going after this?", do not require a location.
 export function requestedSpot(body){
  const meeting=body.currentMeeting;
  if(!['call','text'].includes(body.kind)||meeting?.status!=='waiting'||!meeting.at)return;
+ if(body.initiative)return meeting.at.split(' · ').at(-1);
  const words=normalized(body.event);
  if(!/\b(?:where (?:exactly )?(?:are|r) (?:you|u)(?! (?:going|heading|from|taking|getting|coming|off|staying|working|living|planning|supposed|meeting|traveling|buying|spending|studying))|where (?:can|do|should) i (?:meet|find|look for) you|which (?:gate|entrance|spot|room) (?:are|r|did) (?:you|u)|where (?:are|r) we meeting|what s your (?:exact )?location|which side are you on)\b/.test(words))return;
  return meeting.at.split(' · ').at(-1);
@@ -111,6 +112,10 @@ export function checkReply(text,body){
  const quoted=Array.from(text.matchAll(/[“"]([^”"]+)[”"]/g),m=>m[1]).join(' ');
  const sentence=normalized(body.kind==='text'?text:quoted||text);
  const spot=requestedSpot(body);
+ if(body.plansWithPlayer?.tentative?.conflict&&
+    /\b(?:i ll (?:be there|meet you)|see you (?:then|there)|it s a date|consider it a plan|that time works)\b/.test(sentence)&&
+    !/\b(?:instead|later|earlier|tomorrow|different time|could we|can we|if we|how about|what about)\b/.test(sentence))
+    throw Error('That reply would double-book an existing plan. Ask for a different time.');
  // A heart or a thumbs-up can be a complete message. Keep these distinct
  // from an empty completion and from an unintelligible phone call.
  if(!sentence){
@@ -122,8 +127,23 @@ export function checkReply(text,body){
  const input=normalized(String(body.event||'').replace(/\*[^*]*\*/g,' '));
  if((words(input).length>=4||/\?/.test(body.event))&&similar(sentence,input))
    throw Error('The model echoed your message.');
+ // A spontaneous message must have a cause. Decline an invented crisis
+ // before it can become dialogue, relationship state or personal memory.
+ // Keep a model's invented date out of both the phone log and memories.
+ const contact=body.promisedContact;
+ if(body.initiative&&contact?.daysAgo===0&&
+   /\b(?:i promised|we agreed|you asked me to (?:phone|call|text)|i said i (?:would|d) (?:call|phone|text)|as promised)\b.{0,70}\b(?:yesterday|last (?:night|week|month))\b|\b(?:yesterday|last (?:night|week|month)) (?:when )?(?:i promised|we agreed|you asked me to (?:phone|call|text))\b/.test(sentence)&&
+   !/\b(?:yesterday|last (?:night|week|month))\b/.test(normalized(contact.yourWords)))
+   throw Error('The reply dates today’s promise to an earlier day. Try another take.');
+ const raised=/\b(?:break(?:ing)? up|breakup|split(?:ting)? up|separat(?:e|ing|ion)|end(?:ing)? (?:our|this|the) relationship|leave (?:you|me|each other)|stay together|stop dating)\b/.test(input);
+ const reassuring=/\b(?:don t think|never said|not saying|not suggesting|don t want to|wouldn t say|keep worrying that|you asked if|if you think) (?:that )?(?:we should|i want to|we need to|we have to|we re through)\b/.test(sentence);
+ if((body.initiative||!!body.relationshipNow)&&!body.unresolved?.canDiscussSeparation&&!raised&&!reassuring&&
+   /\b(?:we (?:should|need to|have to) (?:break up|split up|stop dating)|i (?:want|need) to break up|i m breaking up with you|let s (?:break up|split up|stop dating)|we re through|should we (?:break up|split up|end (?:our|this) relationship|stop dating)|i want to end (?:our|this) relationship)\b/.test(sentence))
+    throw Error('The character suggested a breakup without an established cause. Try another take.');
+ if(body.initiative&&!body.unresolved&&/\b(?:you (?:lied to me|cheated on me|betrayed me|ruined everything|always let me down)|you never cared|i (?:hate|despise) you|your fault|how could you do this to me)\b/.test(sentence))
+    throw Error('The character invented a grievance. Try another take.');
  const meeting=body.currentMeeting;
- if(meeting?.status==='waiting'&&/\b(?:where are you|late|lost|find you|where r u|waiting|coming|on your way)\b/i.test(body.event)){
+ if(meeting?.status==='waiting'&&(spot||/\b(?:where are you|late|lost|find you|where r u|waiting|coming|on your way)\b/i.test(body.event))){
     const contrary=/\b(?:i (?:am|m) (?:still |just |currently |almost )?(?:on my way|en route|in traffic|not there|running late|stuck (?:at|in)|about to leave)|i (?:will|ll) be there in|i (?:have not|haven t) (?:even )?(?:left|arrived)|i (?:forgot|didn t know) (?:all )?about (?:the|our) (?:meeting|plans?|date)|i (?:am|m) sorry i (?:am|m) late)\b/;
     const excuse=/\btraffic\b.*\b(?:pick me up|come get me|behind|delay|late)\b/.test(sentence)&&!/\b(?:got here|already at|i m here|waiting|arrived)\b/.test(sentence);
     const venue=normalized(meeting.at);

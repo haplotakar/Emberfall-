@@ -22,7 +22,9 @@ inline std::string contactGrammar(const std::string& event) {
             if(ch<' '||ch=='\\'||ch=='"'||ch=='*'){spot.clear();break;}
         }
     }
-    if(!call&&spot.empty())return {};
+    // Both kinds are remote. Require a single message or spoken line.
+    // Free-form scene dialogue and the model's choice of words remain
+    // untouched. The renderer removes quotation marks from a text.
     std::string rules=R"GRAM(
 search ::= "{\"recall\":" " "? "\"" [^"\\\n\r]+ "\"}"
 root ::= speech | search

@@ -1,3 +1,8 @@
+import {freeDay} from './weekly.js';
+import {townOf} from './locality.js';
+import {planInfluence} from './decisions.js';
+import {reviewGoal} from './pursuits.js';
+import {recordDecision} from './decision-log.js';
 import {workKey,roleKey} from './map.js';
 import {startingMoney} from './finance.js';
 import {homeOf} from './residences.js';
@@ -5,8 +10,8 @@ import {seedOf} from './names.js';
 import {modernWorld} from './regions.js';
 import {campusAt} from './rooms.js';
 const starts=[885,900,915,930],ends=[985,1000,1010,1020];
-export const dailyBoundaries=[...starts,...ends];
-import {meetEnd,socialStep} from './social.js';
+import {meetEnd,socialStep,meetingBoundaries} from './social.js';
+export const dailyBoundaries=[...starts,...ends,...meetingBoundaries];
 // Small goal planner. Characters spend their own money, prioritize work, and
 // share specific facts with co-located acquaintances. No transcript is sent to an API.
 export const aims={income:'Earn money',social:'Build friendships',duty:'Finish work',rest:'Recover energy'};
@@ -25,12 +30,18 @@ export function planDay(s,cast,only=null){
       ['social',30+(dayIndex%3)*12+(c.goal==='social'?35:0),'tavern','Catching up with friends','Keeping in touch with neighbors.'],
       ['rest',100-life.energy+(c.goal==='rest'?28:0),null,'Resting at home','Recovering energy after a long shift.']
     ];
+    if(s.config?.atlas)for(const choice of priorities)choice[1]+=planInfluence(s,id,choice[0]);
+    if(freeDay(c,s.time)){
+       priorities[0][1]-=75;
+       if(life.money>=6&&!life.loan)priorities[1][1]-=35;
+       priorities[3][1]+=12;
+    }
     const best=priorities.sort((a,b)=>b[1]-a[1])[0];
     if(s.config?.atlas){
-      if(best[0]==='duty'){best[2]=workKey(s.config,c.base);best[3]='Finishing work';best[4]='There is work to finish before evening.';}
+      if(best[0]==='duty'){best[2]=workKey(s.config,c.base,townOf(s.config,c));best[3]='Finishing work';best[4]='There is work to finish before evening.';}
       if(best[0]==='rest')best[2]=homeOf(s.config,id);
       const pick=(seedOf(id)+dayIndex)%4;
-      const student=campusAt(s.config,workKey(s.config,c.base))&&/student|classmate|pupil|scholar/i.test(c.role);
+      const student=campusAt(s.config,workKey(s.config,c.base,townOf(s.config,c)))&&/student|classmate|pupil|scholar/i.test(c.role);
       if(best[0]==='duty'&&student){best[3]='Studying in the library';best[4]='Catching up on coursework.';}
       if(best[0]==='income'&&modernWorld(s.config.preset))best[3]=student?'Working a part-time shift':'Picking up extra work';
       if(best[0]==='social'){
@@ -39,7 +50,7 @@ export function planDay(s,cast,only=null){
         best[4]='Making time to catch up with friends.';
       }
     }
-    if(s.config?.atlas&&['social','income'].includes(best[0]))best[2]=roleKey(s.config,best[2]);
+    if(s.config?.atlas&&['social','income'].includes(best[0]))best[2]=roleKey(s.config,best[2],townOf(s.config,c));
     const index=seedOf(id)+dayIndex;
     const classEnd=/student|classmate|teacher|professor|lecturer|scholar|pupil/i.test(c.role)?900:0;
     const window=s.config?.atlas?[Math.max(classEnd,starts[(index+(best[0]==='rest'?1:0))%4]),ends[(index*3+dayIndex)%4]]:
@@ -55,6 +66,7 @@ export function interaction(s,cast,activity,memory,add,witness){
   if(m===0){
     for(const id of ids){
       const l=s.people[id].life;if(!l)continue;
+      reviewGoal(l.decisions,s.time);
       l.energy=Math.min(100,l.energy+43);l.money=Math.max(0,l.money-3);
     }
     planDay(s,cast);
@@ -63,14 +75,24 @@ export function interaction(s,cast,activity,memory,add,witness){
     for(const id of ids){
       const l=s.people[id].life;if(!l)continue;
       const plan=l.plans.find(p=>p.to===s.time);
-      if(plan&&activity(id,s.time-1,s)[1]===plan.loc){
+      if(plan&&activity(id,s.time-1,s)[1]===plan.loc&&activity(id,s.time-1,s)[2]===plan.task){
+        const money=l.money,energy=l.energy;
         l.money+=plan.goal==='income'?6:plan.goal==='duty'?3:0;
         l.energy=Math.min(100,Math.max(0,l.energy+(plan.goal==='rest'?40:-29)));
+        if(s.config?.atlas)recordDecision(s,id,{option:plan.goal==='rest'?'recover':plan.goal,why:plan.goal,place:plan.loc,energy:l.energy-energy,money:l.money-money});
       }
     }
   }
-  if(![510,750,950,1125,meetEnd,1192,1220,1275,1340].includes(m))return;
-  if(s.config?.atlas&&!cast.elara)return socialStep(s,cast,activity,memory,add,witness);
+  const socialTime=[510,750,950,1125,meetEnd,1192,1220,1275,1340].includes(m);
+  if(s.config?.atlas&&!cast.elara){
+    if(socialTime)socialStep(s,cast,activity,memory,add,witness);
+    else if(meetingBoundaries.includes(m)&&ids.some(id=>{
+       const at=s.people[id].life?.meeting?.time;
+       return at===s.time||at+30===s.time;
+    }))socialStep(s,cast,activity,memory,add,witness,true);
+    return;
+  }
+  if(!socialTime)return;
   if(m===meetEnd)return;
   // Preserve the timed clues and conversations from legacy saves.
   const loc=id=>activity(id,s.time,s)[1];

@@ -37,7 +37,7 @@ function bridge(){
     const {sceneDefaults,buildScene}=await import('./scenes.js'),{memory}=await import('./world.js'),db=await import('./store.js');
     const cfg=generateWorld(blankConfig('arcane'),fillWorld('arcane',{country:'Japan',city:'Tokyo',district:'Shinjuku',home:'Studio apartment',household:'I live alone'}));
     cfg.title='Rain and fire';cfg.player.name='Ren';cfg.encounters='off';
-    for(const [i,name] of ['Mio','Kai','Rin'].entries())cfg.cast['guest'+i]={...extraPerson(i),name,role:'Artist',relation:'friend',base:'market',personality:name+' loves art.'};
+    for(const [i,name] of ['Mio','Kai','Rin'].entries())cfg.cast['guest'+i]={...extraPerson(i),sharedNumber:true,name,role:'Artist',relation:'friend',base:'market',personality:name+' loves art.'};
     const s=buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',title:'Two sides',guests:['guest0','guest1','guest2'],time:'10:05',place:'home',contactMode:'text',contactId:'guest0',contactLine:'Only the violet letter is yours.'});
     for(const id of Object.keys(s.people)){
       memory(s,id,'Isolated '+id+' diary.','private');

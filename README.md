@@ -10,6 +10,10 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Opening saved scenes in 0.3.15
+
+The scene picker shows **Opening scene…** during a slow load. The game waits for its opening save before displaying the story so you can use Android Back, open a menu or send a message immediately.
+
 ## Relationship titles in 0.3.14
 
 Open your partner’s card to see both sides of the relationship. For an engaged couple, you might see **Fiancée** and **You’re her fiancé**. Boyfriend or girlfriend, fiancé or fiancée, and husband or wife follow mutual agreements and each character’s details. Titles update on the phone and in character memory. The dialogue model receives the current relationship in private, and earlier memories keep their wording. Existing saves work without restarting a scene.
@@ -175,7 +179,7 @@ node test/decisions-stress.mjs
 node test/population-stress.mjs
 node test/device-benchmark.cjs
 node test/turn-benchmark.cjs
-for suite in home device-test save-frames relationship-titles population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
+for suite in home scene-loading device-test save-frames relationship-titles population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```

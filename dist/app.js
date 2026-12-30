@@ -107,11 +107,22 @@ async function openSave(id){
   if(navigating||busy)return;
   if(s?.id===id){close();return;}
   navigating=true;
+  const row=Array.from(document.querySelectorAll('#panel .sceneChoice')).find(el=>el.dataset.act==='load:'+id);
+  const detail=row?.querySelector('small'),label=detail?.textContent;
+  const timer=detail&&setTimeout(()=>{
+    if(!detail.isConnected)return;
+    row.setAttribute('aria-busy','true');
+    detail.textContent='Opening scene…';
+  },220);
   try{
     const copy=await loadStory(id);
     if(!copy){toast('This save could not be found.');if(!s)await welcome();return;}
     await load(copy);
-  }finally{navigating=false;}
+  }finally{
+    clearTimeout(timer);
+    if(detail?.isConnected){detail.textContent=label;row.removeAttribute('aria-busy');}
+    navigating=false;
+  }
 }
 function draw(scroll=true){
   if(!s){welcome();return;}
@@ -955,7 +966,13 @@ async function load(copy){
   }
   if(s.pending&&s.lastReply)return generate(true);
   const n=s.pendingCheck?0:awayMinutes(s);if(n){advance(s,n,false);observe(s);add(s,'event',n+' minutes passed while you were away.');}
-  close();draw();await commit();
+  // Selecting a saved scene locks navigation until its opening save finishes.
+  // Keep the picker on screen for that interval. Once the scene appears,
+  // a tap, message or Android Back gesture must work immediately.
+  const firstSave=commit();
+  if(navigating)await firstSave;
+  close();draw();
+  return firstSave;
 }
 window.onModelChange=(ok,info)=>{
   if(ok){selectBackend('local');sessionAI={type:'local',memoryCheck:true};close();draw(false);toast('Local model ready.');}

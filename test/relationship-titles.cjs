@@ -54,6 +54,24 @@ const assert=require('node:assert/strict'),path=require('node:path');
    const choices=await p.locator('[data-field=commitment] option').allTextContents();
    assert.deepEqual(choices,['Girlfriend · Dating','Fiancée · Engaged','Wife · Married']);
    await fit();
+   for(const [stage,theirs,yours] of [['dating','Girlfriend','boyfriend'],['married','Wife','husband']]){
+     await p.locator('[data-field=commitment]').selectOption(stage);
+     await hit('mk:doneChar');
+     await p.waitForFunction(async key=>{
+       const db=await import('./store.js'),s=await db.loadStory(await db.getPref('active'));
+       return s.config.cast.guest0.commitment===key;
+     },stage);
+     await p.reload();await selectLatest(p);
+     await hit('journal');await hit('characters');await hit('who:guest0');
+     const info=await p.locator('.connectionInfo').innerText();
+     assert.ok(info.includes(theirs)&&info.includes('You’re her '+yours),info);
+     await fit();await shot(p,theirs);
+     await hit('mind:guest0');
+     assert.match(await visible(),/Traveler said: Which café again\?/);
+     if(stage==='dating'){
+       await hit('close');await hit('journal');await hit('characters');await hit('who:guest0');await hit('change:guest0');
+     }
+   }
    console.log('Reciprocal titles, original memory attribution, previous saves, cast, card, phone and creator verified on narrow and wide screens.');
  }catch(e){await shot(p,'TitlesFailure');throw e;}
  finally{await browser.close();}

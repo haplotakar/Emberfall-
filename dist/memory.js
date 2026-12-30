@@ -1,3 +1,4 @@
+import {asRemembered,playerLine} from './memory-names.js';
 // A player can keep a handful of a particular character’s actual recollections
 // past the rolling history limit. No search or pin reads the player's transcript.
 const supporting=Object.freeze({recent:90,important:500,pins:5,older:600});
@@ -27,7 +28,7 @@ export function preservePins(p,wasMain,isMain){
  if(wasMain&&!isMain&&p.pins?.length>pinLimit)p.carriedPins=p.pins.length;
  if(isMain)delete p.carriedPins;
 }
-const key=m=>m.time+'|'+m.text;
+const key=m=>m.time+'|'+(m.playerLabel?'player|':'')+m.text;
 export const sameMemory=(a,b)=>key(a)===key(b);
 export function remembered(p){
  const keep=new Set((p.pins||[]).map(key)),important=new Set((p.important||[]).map(key));
@@ -44,12 +45,12 @@ export function togglePin(p,m,card){
  if(index>=0){p.pins=notes.filter((_,i)=>i!==index);if(p.carriedPins)p.carriedPins=p.pins.length>pinLimit?p.pins.length:undefined;return false;}
  if(notes.length>=limit)throw Error('Unpin a memory first. Each person can keep up to '+limit+' pinned moments.');
  if(![...p.memories,...(p.important||[]),...(p.older||[])].some(saved=>sameMemory(saved,m)))throw Error('That person doesn’t remember this.');
- p.pins=[...notes,{time:m.time,text:m.text,place:m.place,...(m.formerPlace?{formerPlace:m.formerPlace}:{}),kind:m.kind,...(m.moment?{moment:m.moment}:{}),...(m.oneToOne?{oneToOne:true}:{}),literal:m.literal===true}];
+ p.pins=[...notes,{time:m.time,text:m.text,...(m.playerLabel?{playerLabel:m.playerLabel}:{}),...(m.speaker?{speaker:m.speaker}:{}),place:m.place,...(m.formerPlace?{formerPlace:m.formerPlace}:{}),kind:m.kind,...(m.moment?{moment:m.moment}:{}),...(m.oneToOne?{oneToOne:true}:{}),literal:m.literal===true}];
  return true;
 }
 export function dialoguePins(p,publicOnly=false){
  const pins=p.pins?.filter(m=>!publicOnly||!privateMemory(m));
- return pins?.length?pins.map(m=>m.text.slice(0,620)):undefined;
+ return pins?.length?pins.map(m=>asRemembered(p,m).slice(0,620)):undefined;
 }
 
 // Character ids never change. Upgrade stored speaker prefixes on an edit,
@@ -63,7 +64,7 @@ export function renameVoice(s,id,oldName,newName){
  const prefixes=[': ',' texted: ',' said over the phone: '].map(v=>oldName+v);
  for(const p of Object.values(s.people)){
     for(const bank of [p.memories,p.pins,p.important,p.older])for(const item of bank||[]){
-      if(item.partner&&item.partner!==id)continue;
+      if(playerLine(item)||item.speaker&&item.speaker!==id||item.partner&&item.partner!==id)continue;
       if(prefixes.some(prefix=>item.text.startsWith(prefix)))item.text=newName+item.text.slice(oldName.length);
     }
  }

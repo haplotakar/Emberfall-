@@ -42,7 +42,7 @@ The test builds a temporary town, simulates fourteen days, times twenty one-minu
 
 Open a partner’s card to see what each of you is to the other. A dating couple can use **Boyfriend** or **Girlfriend**. After an engagement, the titles become **Fiancé** or **Fiancée**. Exchanging vows and recording the wedding changes them to **Husband** or **Wife**. Each title follows that person’s own character details.
 
-You can also see titles on the in-game phone and under **Character memory → Daily life and relationships**. Try asking “Who am I to you?” in private. Characters receive the current relationship in their dialogue context. If you rewind, the title follows the restored relationship. The original memory entries keep their “Traveler said” wording.
+You can also see titles on the in-game phone and under **Character memory → Daily life and relationships**. Try asking “Who am I to you?” in private. Characters receive the current relationship in their dialogue context. If you rewind, the title follows the restored relationship. Open **Character memory → Recollections** to see your character’s name beside earlier speech, actions, texts and calls. You can search for your name or a phrase. After a rename, even pinned and older memories show the new name. Quoted words keep their original spelling. Characters still use the name you introduced yourself by, and a stranger who has yet to learn your name won’t see it.
 
 ## Time and activities
 

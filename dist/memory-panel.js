@@ -1,3 +1,4 @@
+import {memoryText,playerName} from './memory-names.js';
 import {titleFor} from './relationship-titles.js';
 import {labelFor,displayFor,playerStage} from './connections.js';
 import {peerStages} from './population.js';
@@ -37,18 +38,19 @@ export function memoryPanel(s,id,commit){
     '<small id="recallCount" role="status"></small><div id="recallNotes"></div>','','who:'+id);
  let scope='any',limit=20,rows=[];
  const rail=$('#recallFilters'),results=$('#recallNotes'),search=$('#findRecall');
+ const name=playerName(s),display=m=>memoryText(m,name);
  const place=m=>m.formerPlace||m.place&&spots[m.place]?.name||'';
  function render(){
    const query=fold(search.value),all=remembered(p).sort((a,b)=>Number(b.pinned)-Number(a.pinned));
    rows=all.filter(({m,pinned,important,archived})=>(scope==='any'||(scope==='pinned'?pinned:scope==='important'?important:scope==='archived'?archived:scope===m.kind))&&
-     (!query||fold([m.text,place(m),'Day '+day(m.time),clock(m.time)].join(' ')).includes(query)));
+     (!query||fold([display(m),place(m),'Day '+day(m.time),clock(m.time)].join(' ')).includes(query)));
    for(const b of rail.children){
      const on=b.dataset.scope===scope;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));
    }
    $('#recallCount').textContent=rows.length+' '+(rows.length===1?'memory':'memories')+' · '+(p.pins?.length||0)+' of '+limits.pins+' pinned';
    results.innerHTML=rows.slice(0,limit).map(({m,pinned,important},i)=>{
      const labels=['Day '+day(m.time),clock(m.time),{private:'Private',overheard:'Overheard',archived:'Older',important:'Important',witnessed:important?'Important':'Witnessed'}[m.kind]||'Remembered'].filter(Boolean);
-     return '<article class="recollection'+(pinned?' isKept':'')+'"><div><small>'+esc(labels.join(' · '))+'</small><p>'+esc(m.text)+'</p>'+
+     return '<article class="recollection'+(pinned?' isKept':'')+'"><div><small>'+esc(labels.join(' · '))+'</small><p>'+esc(display(m))+'</p>'+
        (place(m)?'<small class="recallWhere">'+icon('pin',14)+esc(place(m))+'</small>':'')+'</div>'+
        '<button type="button" class="ib" data-remember="'+i+'" aria-label="'+(pinned?'Unpin memory':'Pin memory')+'" aria-pressed="'+pinned+'">'+icon('bookmark',20)+'</button></article>';
    }).join('')||(all.length?'<small>No matching memories. Try another filter or search.</small>':'<small>Shared experiences will appear here.</small>');

@@ -1,12 +1,13 @@
+import {playerLine} from './memory-names.js';
 // Construct history from the individual speaker's experiences, never the
 // player's transcript. Older saves can contribute ordinary memory lines too.
 export function recentDialogue(p,name,channel,quiet,context={}){
  const rows=[];
  for(const m of p.memories.slice(-64)){
-   if(m.partner&&m.partner!==name.id||m.oneToOne&&!context.oneToOne)continue;
+   if(m.partner&&m.partner!==name.id||m.speaker&&m.speaker!==name.id||m.oneToOne&&!context.oneToOne)continue;
    const text=m.text||'';
-   const you=text.match(/^Traveler (said over the phone|texted|said|acted): /);
-   const first=you?.[0]||[name.label+' said over the phone: ',name.label+' texted: ',name.label+': '].find(a=>text.startsWith(a));
+   const you=playerLine(m);
+   const first=you?' '+you.verb+': ':[name.label+' said over the phone: ',name.label+' texted: ',name.label+': '].find(a=>text.startsWith(a));
    if(!first)continue;
    const medium=first.endsWith(' over the phone: ')?'call':first.endsWith(' texted: ')?'text':m.kind==='private'?'whisper':'room';
    const current=channel||(quiet?'whisper':'room');
@@ -17,12 +18,12 @@ export function recentDialogue(p,name,channel,quiet,context={}){
    const phonePair=channel&&['call','text'].includes(medium);
    if(medium!==current&&!phonePair){
      if(!context.oneToOne||!Number.isFinite(ago)||ago<0||ago>720||m.turn!=null&&context.turn===m.turn)continue;
-     if(channel&&you?.[1]==='acted')continue;
+     if(channel&&you?.verb==='acted')continue;
    }
-   const words=text.slice(first.length).trim();
+   const words=(you?you.words:text.slice(first.length)).trim();
    if(!words)continue;
    const earlier=ago>=45||m.time<context.sceneStart;
-   rows.push({role:you?'user':'assistant',channel:medium,time:m.time,...(earlier?{earlier:true}:{}),content:(you?.[1]==='acted'?'*'+words+'*':words).slice(0,520)});
+   rows.push({role:you?'user':'assistant',channel:medium,time:m.time,...(earlier?{earlier:true}:{}),content:(you?.verb==='acted'?'*'+words+'*':words).slice(0,520)});
  }
  const tail=[];
  let remaining=4300;

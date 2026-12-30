@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Player names in memories in 0.3.16
+
+Open **Character memory → Recollections** and search by your player’s name. Speech, actions, texts and phone calls use the name on your card. This works for saves from earlier versions and for older and pinned memories. Renaming the player updates those labels. The words of a conversation stay intact.
+
+An NPC sees a memory through their own knowledge. If you introduce yourself as Kai, they know you as Kai. A stranger has no access to the name on your card just because they heard you speak.
+
 ## Opening saved scenes in 0.3.15
 
 The scene picker shows **Opening scene…** during a slow load. The game waits for its opening save before displaying the story so you can use Android Back, open a menu or send a message immediately.
@@ -179,7 +185,7 @@ node test/decisions-stress.mjs
 node test/population-stress.mjs
 node test/device-benchmark.cjs
 node test/turn-benchmark.cjs
-for suite in home scene-loading device-test save-frames relationship-titles population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
+for suite in home scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
@@ -202,7 +208,7 @@ The optional eighth directory contains the extracted 0.3.11 build. It checks an 
 
 The optional ninth directory contains the extracted 0.3.12 build. It verifies one-time recovery of delivered promises, the speaker’s identity, trust, time and isolation across two real reloads.
 
-Pass the extracted 0.3.13 assets to `node test/relationship-titles.cjs PATH` to exercise an in-place upgrade. The test checks existing memories, both sides of a relationship, the phone and the character editor. Without a path it uses the current version to create the save.
+Run `node test/memory-names.cjs PATH` with extracted 0.3.15 assets to verify old labels, quotes and pinned records after a player edit. Pass the extracted 0.3.13 assets to `node test/relationship-titles.cjs PATH` to exercise an in-place upgrade. The test checks existing memories, both sides of a relationship, the phone and the character editor. Without a path it uses the current version to create the save.
 
 Run `node test/local-life.mjs OUT` to capture four fictional character scenarios for the local GGUF runner. They cover the first move at a waiting spot, a promise after the conversation has aged out, an apology and an incoming call. The test checks for private information from another speaker or a thought in the outgoing context.
 

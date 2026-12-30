@@ -1,3 +1,4 @@
+import {asRemembered,heardName,playerLine} from './memory-names.js';
 // Queries are plain words, never commands, URLs or database keys. The caller
 // passes exactly one speaker's records. The model cannot choose a different ID.
 import {remembered,speakerMemory,privateMemory} from './memory.js';
@@ -17,16 +18,25 @@ const equivalents=[
 export const synonyms=Object.fromEntries(equivalents.flatMap(x=>x.split(' ').map(w=>[w,x.split(' ')[0]])));
 export const memoryTerms=value=>[...new Set((String(value??'').normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'')
  .match(/[\p{L}\p{N}]+/gu)||[]).filter(x=>x.length>1&&!skip.has(x)).map(x=>Object.hasOwn(synonyms,x)?synonyms[x]:x))];
-export function bankFor(person,context={},excluded=[]){
+export function bankFor(person,context={},excluded=[],format=m=>m.text){
  const seen=new Set([...(context.recentMemories||[]),...(context.pinnedMemories||[]),...(context.lastingMemories||[]),...excluded]);
  const rows=[];
  for(const {m} of remembered(person)){
    if(context.othersListening&&privateMemory(m))continue;
    if(typeof m.text!=='string'||!m.text.trim()||seen.has(m.text))continue;
-   seen.add(m.text);
-   rows.push({time:m.time,text:m.text.slice(0,640),place:m.formerPlace||m.place||'',kind:m.kind||'witnessed'});
+   const text=format(m)?.slice(0,640);
+   if(!text||seen.has(text))continue;
+   seen.add(text);
+   rows.push({time:m.time,text,place:m.formerPlace||m.place||'',kind:m.kind||'witnessed'});
  }
  return rows;
+}
+// Built-in recall uses the original words and medium, independent of names.
+export function heardWords(person,verbs,context={}){
+ return bankFor(person,context,[],m=>{
+   const line=playerLine(m);
+   if(line&&verbs.includes(line.verb))return line.words;
+ });
 }
 export function searchBank(rows,query,max=4){
  const words=memoryTerms(query).slice(0,18);
@@ -65,7 +75,9 @@ export function memoryContext(s,r,body,allow){
  const own=speakerMemory(s.config.cast[r.id].name,row||{text:''});
  const input=(body.event||'').slice(0,row?.channel==='text'?1800:row?.shownKey?2200:520);
  const previous=p.memories.slice(-64).filter(m=>(!m.partner||m.partner===r.id)&&body.conversation?.some(turn=>turn.time===m.time&&m.text.includes(turn.content.replace(/^\*|\*$/g,'').slice(0,60)))).map(m=>m.text);
- const bank=bankFor(p,body,[...previous,own,'Shown privately: '+input,'Traveler acted: '+input,'Traveler said: '+input,'Traveler texted: '+input,'Traveler said over the phone: '+input]);
+ const byline=heardName(p);
+ const current=['acted','said','texted','said over the phone'].map(verb=>byline+' '+verb+': '+input);
+ const bank=bankFor(p,body,[...previous,own,'Shown privately: '+input,...current],m=>asRemembered(p,m));
  const found=searchBank(bank,body.event,3);
  if(found.length)body.olderMemories=found;
  const remaining=allow?bank.filter(m=>!found.includes(m)):[];

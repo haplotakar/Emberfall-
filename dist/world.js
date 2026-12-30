@@ -1,3 +1,4 @@
+import {heardName} from './memory-names.js';
 import {weeklyAt,freeDay} from './weekly.js';
 import {returnActivity,returnStops} from './return-travel.js';
 import {participantTask,participating,endsAt} from './pastimes.js';
@@ -119,11 +120,21 @@ export function memory(s,id,text,kind='witnessed',place=s.place) {
   }
   return m;
 }
+// Record what this listener knows. The words, not the name in the
+// byline, determine whether this is an important memory.
+export function playerMemory(s,listener,verb,words,kind='witnessed',place=s.place){
+  const m=memory(s,listener,words,kind,place);
+  m.playerLabel=heardName(s.people[listener]);
+  m.text=m.playerLabel+' '+verb+': '+words;
+  return m;
+}
 // An ordinary conversation between two people sounds different from a
 // whisper. Preserve the medium and remember who was there, even if a
 // third person walks in before the next turn.
-export function exchangeMemory(s,listener,text,{id,channel,quiet,witnesses,place}){
-  const m=memory(s,listener,text,quiet?'private':'witnessed',channel?null:place||s.place);
+export function exchangeMemory(s,listener,text,{id,channel,quiet,witnesses,place,shown},verb){
+  const kind=quiet?'private':'witnessed',where=channel?null:place||s.place;
+  const m=verb?playerMemory(s,listener,verb,text,kind,where):memory(s,listener,text,kind,where);
+  if(!verb&&!shown)m.speaker=id;
   m.partner=id;
   if(!quiet&&witnesses?.length===1)m.oneToOne=true;
   return m;

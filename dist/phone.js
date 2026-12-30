@@ -1,3 +1,4 @@
+import {playerLine} from './memory-names.js';
 import {exchangeMinutes} from './pastimes.js';
 import {hasNumber,exchangeNumber,labelFor} from './connections.js';
 import {contactMade} from './initiative.js';
@@ -10,7 +11,7 @@ import {playerHome,roleKey} from './map.js';
 import {homeReference,homeOf} from './residences.js';
 import {modernWorld} from './regions.js';
 import {cast,activity,add,memory,adjust,spots,advance,present} from './world.js';
-import {bankFor} from './recall.js';
+import {bankFor,heardWords} from './recall.js';
 import {speakerMemory} from './memory.js';
 import {characterLine} from './offline.js';
 import {proposeFromOpening} from './plans.js';
@@ -66,7 +67,8 @@ function firstLine(s,id,line,channel){
  s.people[id].met=true;
  contactMade(s,id);proposeFromOpening(s,id,row);refreshText(s,row);
  heardReply(s,{id,quiet:true},row);
- memory(s,id,speakerMemory(cast[id].name,row),'private',null).partner=id;
+ const first=memory(s,id,speakerMemory(cast[id].name,row),'private',null);
+ first.speaker=id;first.partner=id;
 }
 function callStatus(s,id,text){
  record(s,id,'event',text,'call');
@@ -211,11 +213,12 @@ export function phoneRecall(s,id,words){
  const text=/\b(?:texts?|texted|messages?|messaged|sms)\b/.test(a);
  if(!shown&&!call&&!text)return '';
  const incoming=/\b(?:you (?:sent|wrote|texted|messaged|said|send|write|text|say)|your (?:last )?(?:message|text))\b/.test(a);
- const from=incoming?cast[id].name:'Traveler';
- const prefix=shown?'Shown privately: ':from+(call?' said over the phone: ':' texted: ');
- const item=bankFor(s.people[id]).find(m=>m.text.startsWith(prefix));
- if(!item)return 'I don’t remember that one. Could you remind me?';
- const line=item.text.slice(prefix.length);
+ const verb=call?'said over the phone':'texted';
+ const prefix=shown?'Shown privately: ':cast[id].name+' '+verb+': ';
+ const line=shown||incoming?
+   bankFor(s.people[id],{},[],m=>!playerLine(m)&&m.text.startsWith(prefix)?m.text.slice(prefix.length):undefined)[0]?.text:
+   heardWords(s.people[id],[verb])[0]?.text;
+ if(!line)return 'I don’t remember that one. Could you remind me?';
  if(shown)return 'I remember what you showed me. '+line.slice(0,230);
  return (incoming?'I said':'You said')+' “'+strip(line).slice(0,195)+'”. Is that the one you mean?';
 }
@@ -240,8 +243,8 @@ export function phoneReply(s,id,spoken,mode){
  }else if(/\b(?:promise|secret|between us|don'?t tell)\b/.test(a)&&!/remember|what did/.test(a)){
    line='I understand. This stays between us.';
  }else if(/(?:what|do you|can you).*(?:remember|tell you|told you|promise)/.test(a)){
-   const prior=bankFor(p).find(m=>/^Traveler (?:said|texted|said over the phone): /i.test(m.text));
-   line=prior?'You told me “'+prior.text.replace(/^Traveler [^:]+: /,'').slice(0,125)+'”. Is that what you mean?':'Can you remind me which part you mean?';
+   const prior=heardWords(p,['said','texted','said over the phone'])[0];
+   line=prior?'You told me “'+prior.text.slice(0,125)+'”. Is that what you mean?':'Can you remind me which part you mean?';
  }else if(/\b(?:see you|good ?night|goodbye|bye|take care)\b/.test(a)){
    line=onCall?'Okay. I’m glad we talked. Take care.':'Talk later. Let me know you got home okay.';
  }else if(/\b(?:meet|join me|come over|pick me up|let's go)\b/.test(a)){

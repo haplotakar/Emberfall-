@@ -1,4 +1,4 @@
-// Use a 0.3.13 directory as argv[2] to seed an upgrade in the same origin.
+// Pass a prior Android asset directory to seed an upgrade in the same origin.
 const {webview,selectLatest,errors,shot}=require('./mobile.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 (async()=>{
@@ -40,7 +40,8 @@ const assert=require('node:assert/strict'),path=require('node:path');
    await p.locator('.lifeDetail:first-of-type summary').click();
    assert.match(await visible(),/Fiancée/);
    assert.equal(await p.locator('.bondSummary').innerText(),'You’re her fiancé');
-   assert.match(await visible(),/Traveler said: Which café again\?/);
+   assert.match(await visible(),/Ren said: Which café again\?/);
+   assert.doesNotMatch(await visible(),/Traveler said:/);
    await p.locator('.bondSummary').evaluate(x=>x.scrollIntoView({block:'center'}));
    await fit();await shot(p,'TitlesMemory');
    await hit('close');await hit('phone');
@@ -67,7 +68,8 @@ const assert=require('node:assert/strict'),path=require('node:path');
      assert.ok(info.includes(theirs)&&info.includes('You’re her '+yours),info);
      await fit();await shot(p,theirs);
      await hit('mind:guest0');
-     assert.match(await visible(),/Traveler said: Which café again\?/);
+     assert.match(await visible(),/Ren said: Which café again\?/);
+     assert.doesNotMatch(await visible(),/Traveler said:/);
      if(stage==='dating'){
        await hit('close');await hit('journal');await hit('characters');await hit('who:guest0');await hit('change:guest0');
      }

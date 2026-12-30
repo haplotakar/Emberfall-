@@ -1,3 +1,4 @@
+import {asRemembered,playerLine} from './memory-names.js';
 import {roleNote} from './relationship-titles.js';
 import {activityContext as currentPastime} from './pastimes.js';
 import {peerContext} from './peer-bonds.js';
@@ -5,7 +6,7 @@ import {townAt,currentTown,townInfo,townOf,localLocations} from './locality.js';
 import {contactRequest,contactAnswer,knownToPlayer} from './connections.js';
 import {placeKind,roleKey,isAddress} from './map.js';
 import {homeContext} from './residences.js';
-import {cast,ids,adjust,clue,grant,add,note,memory,exchangeMemory,present,revealDebt,bond,day,clock,activity,spots} from './world.js';
+import {cast,ids,adjust,clue,grant,add,note,memory,playerMemory,exchangeMemory,present,revealDebt,bond,day,clock,activity,spots} from './world.js';
 
 import {transfer} from './finance.js';
 import {markPhone,refreshText,phoneTake,phoneRecall} from './phone.js';
@@ -22,7 +23,7 @@ import {heardPlayer,heardReply,personalContext,personalAnswer} from './inner-lif
 import {confidential} from './knowledge.js';
 import {answerQuestion} from './agreements.js';
 import {selfDescription,shieldBackground,knownRoots} from './identity.js';
-import {bankFor,searchBank,memoryTerms} from './recall.js';
+import {heardWords,searchBank,memoryTerms} from './recall.js';
 import {dialoguePins,sameMemory,speakerMemory,privateMemory} from './memory.js';
 import {areaKey,actorRoom,roomTitle,roomNotes,farewell} from './rooms.js';
 import {playerIntent,planContext,planAnswer,meetingNow,playerTag,replyIntent} from './plans.js';
@@ -191,13 +192,13 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
   const history=p.memories.filter(unpinned).slice(-10).map(m=>({...m}));
   const words=input.toLowerCase().match(/[\p{L}\d]{4,}/gu)||[];
   const score=m=>words.filter(w=>m.text.toLowerCase().includes(w)).length;
-  const important=(p.important||[]).filter(m=>privateTurn||!privateMemory(m)).filter(unpinned).filter(m=>!history.some(u=>u.time===m.time&&u.text===m.text)).reverse().sort((a,b)=>score(b)-score(a)).slice(0,5).map(m=>m.text);
-  const heard=shown?'Shown privately: ':channel==='text'?'Traveler texted: ':channel==='call'?'Traveler said over the phone: ':action?'Traveler acted: ':'Traveler said: ';
+  const important=(p.important||[]).filter(m=>privateTurn||!privateMemory(m)).filter(unpinned).filter(m=>!history.some(u=>u.time===m.time&&u.text===m.text)).reverse().sort((a,b)=>score(b)-score(a)).slice(0,5).map(m=>asRemembered(p,m));
+  const verb=shown?null:channel==='text'?'texted':channel==='call'?'said over the phone':action?'acted':'said';
   const request={id,row,place:s.place,room:areaKey(s),history,important,input,action,quiet,witnesses,fixed,channel,shown,initiative,conversation,questionTopic,
     playerPlan:playerTag(intent?.decision),outcome:decision?decision.outcome:fixed?themeText(reply,id,s.config):undefined};
   if(channel)request.beside=togetherOnPhone(s,id,channel,visibleAction);
-  if(channel==='call'&&request.beside?.action)memory(s,id,'Traveler acted: '+request.beside.action,'witnessed',s.place);
-  if(!initiative&&input)for(const other of witnesses)exchangeMemory(s,other,heard+input.slice(0,shown?2200:channel==='text'?1800:520),request);
+  if(channel==='call'&&request.beside?.action)playerMemory(s,id,'acted',request.beside.action);
+  if(!initiative&&input)for(const other of witnesses)exchangeMemory(s,other,(shown?'Shown privately: ':'')+input.slice(0,shown?2200:channel==='text'?1800:520),request,verb);
   heardPlayer(s,request);
   if(motivation)request.motivation=motivation;
   if(request.playerPlan)row.planChange=request.playerPlan;
@@ -283,9 +284,9 @@ export function talk(s,id,raw,requests,action=false){
     }
     if(/my name|remember me/.test(a))return p.knownName?'“Of course, '+p.knownName+'. Did you think I’d forget?”':'“I don’t think you’ve told me your name yet.”';
     if(/\b(what did i (?:say|tell)|remember what|what were we talking|what was i saying)\b/.test(a)){
-      const prior=bankFor(p,{othersListening:!quiet&&present(s).length>1}).filter(m=>m.text.startsWith('Traveler said: '));
+      const prior=heardWords(p,['said'],{othersListening:!quiet&&present(s).length>1});
       const prev=memoryTerms(a).length?searchBank(prior,a,1)[0]:prior[0];
-      return prev?'“I remember you saying, ‘'+prev.text.slice(15,155)+'’.”':prior.length?'“I can’t quite place that. Can you remind me?”':'“I haven’t heard you say anything before this.”';
+      return prev?'“I remember you saying, ‘'+prev.text.slice(0,140)+'’.”':prior.length?'“I can’t quite place that. Can you remind me?”':'“I haven’t heard you say anything before this.”';
     }
     if(asksPlayerNature(a)||/\b(?:do you know my (?:real identity|secret)|know what i am)\b/.test(a)||
        !requests.viaModel&&/\bwhat do i look like\b/.test(a)){
@@ -426,7 +427,7 @@ export function dialoguePrompt(s,r){
       ...personalContext(s,r),
       pinnedMemories:dialoguePins(p,!r.quiet&&r.witnesses.length>1),commitments:s.config.atlas?socialNotes(s,r.id):undefined,
       relationship:hiddenCouple?'Friendly':roleNote(s,r.id)||bond(p),nameToldToYou:p.knownName||null,lastingMemories:r.important,
-      recentMemories:r.history.filter(m=>r.quiet||r.witnesses.length===1||!privateMemory(m)||!m.partner&&!/traveler|shown privately|texted:|over the phone|true (?:form|nature)/i.test(m.text)).filter(m=>!m.partner||m.partner!==r.id).slice(-10).map(m=>m.text),visibleOutcomes:outcomes,
+      recentMemories:r.history.filter(m=>r.quiet||r.witnesses.length===1||!privateMemory(m)||!m.partner&&!playerLine(m)&&!/traveler|shown privately|texted:|over the phone|true (?:form|nature)/i.test(m.text)).filter(m=>!m.partner||m.partner!==r.id).slice(-10).map(m=>asRemembered(p,m)),visibleOutcomes:outcomes,
       conversation:r.conversation,initiative:r.initiative||undefined,outcome:r.outcome,departure:!remote&&farewell(r.input)||undefined,
       kind:r.shown?'shown text':remote||(r.quiet?'whisper':r.action?'visible action':'speech'),event:r.input,currentMeeting:meeting
     })}];

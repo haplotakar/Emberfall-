@@ -17,7 +17,7 @@ Go to **Settings → Device test**. Test your preferred setting with a few diffe
 
 Open a partner’s card. For example, if Kaede is engaged to Ren, her card can read **Fiancée** and **Engaged · You’re her fiancé**. Open **Character memory → Daily life and relationships** to check how Kaede sees Ren. These labels come from the latest agreement and each character’s own details. A confirmed wedding changes them to **Wife** and **Husband**.
 
-Ask “Who am I to you?” in a private conversation. The built-in dialogue can answer directly. A connected model gets the same information along with the character’s voice. Older memories keep their original wording, including “Traveler said”.
+Ask “Who am I to you?” in a private conversation. The built-in dialogue can answer directly. A connected model gets the same information along with the character’s voice. Recollections show the name on your current player card. Try searching for your name, pinning an entry, editing your character and reopening the scene. The pin stays and the label updates. A character only knows the name you gave them.
 
 ## Try the garden meeting
 

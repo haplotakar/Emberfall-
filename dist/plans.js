@@ -8,6 +8,7 @@ import {travelTime} from './geography.js';
 const channelName=channel=>channel==='text'?'text':channel==='call'?'call':channel==='manual'?'journal':'in person';
 export const participantPlans=(s,id)=>activePlans(s.people[id],s.time);
 export function wherePlan(s,q){
+ if(q.formerPlace)return [q.formerPlace,q.formerRoom,'Removed from map'].filter(Boolean).join(' · ');
  return q.place?locationLabel(s,q.place,q.room||'main'):q.unmapped?q.unmapped+' · Choose a location':'Place not set';
 }
 export function allPlans(s){

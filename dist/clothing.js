@@ -1,3 +1,4 @@
+import {playerHome,placeKind,roleKey} from './map.js';
 // Rules for visible clothing actions. A shop offer is an uncommitted preview.
 import {cast,spots,add,memory,present,advance,note} from './world.js';
 import {activate,canonical} from './settings.js';
@@ -50,7 +51,8 @@ function storeSuggestion(s,row){
  if(!match||!clothingWords.test(match[1]))return false;
  const name=match[1].replace(/\*+/g,'').trim().slice(0,60);
  if(!atShop(s)){
-   add(s,'narrator','You can shop for outfits at '+spots.market.name+'.',{literal:true});
+   const market=spots[roleKey(s.config,'market')];
+   add(s,'narrator',market?'You can shop for outfits at '+market.name+'.':'Add a shop or market in Places & scenery to buy outfits.',{literal:true});
    return true;
  }
  const target=match[2]?.toLowerCase();
@@ -71,14 +73,14 @@ export function prepareForTrip(s,actors,to,mode){
  // straight from one chosen look to another on the same departure.
  const place=(s.config.locations?.[s.place]||spots[s.place]?.name||'');
  const privateNow=residence(s.config,s.place)?!!s.room&&s.room!=='main':
-   s.place==='home'||/\b(?:inn|rooms?|hotel|lodging|camp|house|apartment|dorm)\b/i.test(place);
+   s.place===playerHome(s.config)||/\b(?:inn|rooms?|hotel|lodging|camp|house|apartment|dorm)\b/i.test(place);
  for(const id of actors){
    if(garment(s,id).kind==='swim'){dryParty(s,[id]);continue;}
    const c=personCard(s,id);
    if(!c?.outfits||!automatic(c,id)||!privateNow||s.time-(s.attire?.[id]?.time??-1000)<20)continue;
    const location=s.config.locations?.[to]||spots[to].name,season=s.config.atlas?.season||'';
    const activity=s.scene?.kind,options=[];
-   if(to==='work'||id!=='player'&&to===c.base&&/\b(?:work|office|campus|school|university|shop)\b/i.test(location))options.push(['work','Before work']);
+   if(placeKind(s.config,to)==='work'||id!=='player'&&to===c.base&&/\b(?:work|office|campus|school|university|shop)\b/i.test(location))options.push(['work','Before work']);
    if(/\b(?:festival|carnival|matsuri)\b/i.test(location)||activity==='festival')options.push(['festival','Heading to the festival']);
    if(/\b(?:opera|banquet|palace|ballroom|reception|gala)\b/i.test(location))options.push(['formal','A formal outing']);
    if(activity==='date')options.push(['date','Going on a date']);
@@ -130,7 +132,7 @@ export function clothingTurn(s,row){
  ];
  for(const [re,kind,why] of kinds){
    if(!re.test(text))continue;
-   if(['sleep','date','adventure','formal','festival'].includes(kind)&&s.place!=='home'&&!(residence(s.config,s.place)&&s.room&&s.room!=='main')&&!/inn|hotel|room|lodging|camp/i.test((s.config.locations?.[s.place]||spots[s.place]?.name||'')))return false;
+   if(['sleep','date','adventure','formal','festival'].includes(kind)&&s.place!==playerHome(s.config)&&!(residence(s.config,s.place)&&s.room&&s.room!=='main')&&!/inn|hotel|room|lodging|camp/i.test((s.config.locations?.[s.place]||spots[s.place]?.name||'')))return false;
    let changed=false;
    for(const actor of actors){
      const next=changeFor(s,actor,kind,why,true);

@@ -1,3 +1,4 @@
+import {playerHome,workKey,roleKey} from './map.js';
 // The explicitly selected, free built-in mode. Use the same state as model
 // dialogue. Choose a concrete answer when the world actually knows one.
 import {cast,spots,activity,clock,day} from './world.js';
@@ -23,7 +24,7 @@ export function characterLine(s,id,input,medium=null){
  const plans=activePlans(p,s.time);
  const home=homeOf(s.config,id);
  if(home&&p.anger<15&&p.relation!=='stranger'&&/\b(?:where (?:do you live|is your (?:home|place|apartment|house))|what(?:'s| is) your address)\b/.test(text)){
-    if(home==='home')return dry?'The same place you do, last I checked.':'We live together, remember?';
+    if(home===playerHome(s.config))return dry?'The same place you do, last I checked.':'We live together, remember?';
     return pick('I live at '+spots[home].name+'.',spots[home].name+'. Why, were you thinking of stopping by?');
  }
  if(farewell(text))return pick(
@@ -51,8 +52,9 @@ export function characterLine(s,id,input,medium=null){
  if(/\b(?:what do you do(?: for (?:a living|work|fun))?|your job|your work|are you (?:a |an )?student|about yourself|your interests|free time|your hobbies|what do you like|what are you into)\b/.test(text)){
     const role=c.role.toLowerCase(),work='I’m '+(/^[aeiou]/.test(role)?'an ':'a ')+role+'.';
     const side=c.interest?'Lately I’ve been spending my free time '+c.interest+'.':'';
-    return pick([work,side].filter(Boolean).join(' '),side||'Most days you can find me at '+spots[c.base||'work'].name+'.',
-     c.goal==='income'?'I’m putting a little away whenever I can. I’d like the freedom to choose my next job.':'Some days I’d happily spend the whole afternoon at '+spots.park.name+'.');
+    const base=spots[workKey(s.config,c.base)],park=spots[roleKey(s.config,'park')];
+    return pick([work,side].filter(Boolean).join(' '),side||(base?'Most days you can find me at '+base.name+'.':work),
+     c.goal==='income'?'I’m putting a little away whenever I can. I’d like the freedom to choose my next job.':park?'Some days I’d happily spend the whole afternoon at '+park.name+'.':work);
  }
  if(/\b(?:how (?:are you|was (?:your )?day|is (?:it going|your day)|have you been)|how's (?:everything|it going|your day)|what(?:'s| is) up|what are you (?:doing|up to))\b/.test(text)){
     const story=p.life.encounters.find(e=>e.ownLine&&day(s.time)===day(e.time));

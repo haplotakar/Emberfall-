@@ -1,3 +1,4 @@
+import {placeKind,isAddress} from './map.js';
 // The simulation owns consent, time, costs and arrival. A model may suggest
 // a place in a line, but it can never accept a trip or move the party.
 import {homeReference,homeOf} from './residences.js';
@@ -92,7 +93,7 @@ function findSite(s,line,id,who='player'){
  if(room&&(!exact||exact.key===s.place||!exact.key&&mentionedRoom(s,s.place,exact.name)===room))return {key:s.place,room,name:roomTitle(s,s.place,room)};
  if(exact)return exact;
  const a=canonical(line);
- const key=Object.keys(spots).find(k=>new RegExp('\\b'+k+'\\b').test(a))||Object.keys(spots).find(k=>spots[k].aliases.test(a));
+ const key=Object.keys(spots).find(k=>!isAddress(s.config,k)&&placeKind(s.config,k)===k&&new RegExp('\\b'+k+'\\b').test(a))||Object.keys(spots).find(k=>spots[k].aliases.test(a));
  return key?{name:spots[key].name,key}:null;
 }
 export function propose(s,id,site,source='player',line=''){
@@ -144,7 +145,7 @@ export function inviteTurn(s,row,target,requests){
  if(!site&&suggestion){
    site=offerSite(s.config,(s.roadCount||0)+s.turn);
    if(!site){
-     const key=Object.keys(spots).find(k=>k!==s.place&&k!=='home');
+     const key=Object.keys(spots).find(k=>k!==s.place&&!isAddress(s.config,k));
      if(key)site={key,name:spots[key].name};
    }
  }

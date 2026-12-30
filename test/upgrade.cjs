@@ -1,10 +1,10 @@
 // Verify previous release assets and new assets share a database and key origin.
-// Supply extracted 0.2, 0.3, 0.3.1 and optionally 0.3.5, 0.3.8, 0.3.9, then 0.3.10 in that order.
+// Supply extracted 0.2, 0.3, 0.3.1 and optionally 0.3.5, 0.3.8, 0.3.9, 0.3.10 and 0.3.11 in that order.
 const {webview,errors}=require('./mobile.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 (async()=>{
  const dirs=process.argv.slice(2);
- assert.ok([3,4,5,6,7].includes(dirs.length),'Pass three to seven directories of previous release assets.');
+ assert.ok([3,4,5,6,7,8].includes(dirs.length),'Pass three to eight directories of previous release assets.');
  const {page:p,browser}=await webview(undefined,false);
  p.setDefaultTimeout(110000);
  const origin='https://appassets.androidplatform.net/';
@@ -113,6 +113,26 @@ const assert=require('node:assert/strict'),path=require('node:path');
      return {id:s.id,time:s.time};
    });
  }
+ let beforePlaces;
+ if(dirs[7]){
+   await old(7);
+   beforePlaces=await p.evaluate(async()=>{
+     const {blankConfig,extraPerson}=await import('./settings.js'),{fillWorld,generateWorld}=await import('./geography.js');
+     const {sceneDefaults,buildScene}=await import('./scenes.js'),db=await import('./store.js');
+     const {registerSite,makeSite}=await import('./discovery.js'),{setHousehold}=await import('./residences.js');
+     const {editRoom}=await import('./rooms.js'),{book}=await import('./plans.js');
+     let cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',job:'University studies as an adult',people:'Nobody yet'}));
+     cfg.title='Before place management';cfg.player.name='Ren';cfg.encounters='off';
+     const id='guest0';cfg.cast[id]={...extraPerson(0),name:'Kaede Ito',role:'Student',relation:'friend',base:'work'};
+     cfg=registerSite(cfg,makeSite(cfg,'Kiku 402','apartment')).cfg;
+     cfg=setHousehold(cfg,'site1',[id]);
+     const s=buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',title:'Afternoon tea',time:'11:00',place:'site1',guests:[id]});
+     s.config=editRoom(s,'site1','living',{title:'Tea room',description:'A clay teapot.'}).cfg;s.room='living';
+     if(book(s,id,{time:s.time+180,place:'site1',room:'living',title:'Tea'}).error)throw Error('Original plan failed.');
+     s.savedAt=Date.now();await db.save(s);
+     return {id:s.id,time:s.time};
+   });
+ }
  await p.unroute(origin+'**',serve);await p.reload();
  await p.locator('#welcome .enterWorld').first().waitFor();
  assert.equal(await p.locator('#welcome .enterWorld').filter({hasText:'Archived city'}).count(),1);
@@ -178,6 +198,23 @@ const assert=require('node:assert/strict'),path=require('node:path');
    },beforeRooms.id);
    assert.deepEqual(saved,[beforeRooms.time,'Art studio','area1','area1','area1','site1','home']);
    console.log('0.3.10 extra room, visit, appointment and shared address survived an edit, move, export and reload.');
+ }
+ if(beforePlaces){
+   const saved=await p.evaluate(async id=>{
+     const db=await import('./store.js'),{roomTitle}=await import('./rooms.js'),{homeOf}=await import('./residences.js');
+     const {savePlace,removePlace,applyMapChange}=await import('./map-changes.js');
+     let s=await db.loadStory(id);
+     const edit=savePlace(s.config,'site1',{name:'Hana House',kind:'home',members:['guest0']});
+     s=applyMapChange(s,edit.cfg,{key:'site1'});
+     await db.save(s);s=db.readSave(JSON.stringify(await db.loadStory(id)));
+     const before=[roomTitle(s),s.config.locations.site1,homeOf(s.config,'guest0'),s.people.guest0.arrangements[0].room];
+     const change={key:'site1',removed:true,continueAt:'market'};
+     const next=applyMapChange(s,removePlace(s.config,'site1'),change);await db.save(next,s,change);
+     const after=db.readSave(JSON.stringify(await db.loadStory(id))),[point]=await db.checkpoints(id);
+     return [before,after.time,after.place,homeOf(after.config,'guest0'),after.people.guest0.arrangements[0].status,roomTitle(point)];
+   },beforePlaces.id);
+   assert.deepEqual(saved,[['Tea room','Hana House','site1','living'],beforePlaces.time,'market',null,'cancelled','Tea room']);
+   console.log('0.3.11 private apartment, room and plan survived editing. Deletion, transfer, plan cancellation and rewind verified.');
  }
  if(garden){
    for(let load=1;load<=2;load++){

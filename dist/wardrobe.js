@@ -1,3 +1,4 @@
+import {playerHome,placeKind,isAddress} from './map.js';
 // Clock-driven outfit changes. This module never imports an image provider,
 // spends money or draws a picture. An outfit can always exist without art.
 import {homeOf} from './residences.js';
@@ -116,8 +117,8 @@ export function dressForDay(s,activity,report){
    const player=id==='player',here=player?s.place:activity(id,s.time,s)[1],current=garment(s,id);
    if(current.kind==='swim')continue;
    const home=homeOf(s.config,id);
-   const atHome=player?here==='home':here===home||!here&&!home;
-   const work=here==='work'||!player&&here===c.base&&/work|shift|duty/i.test(activity(id,s.time,s)[2]);
+   const atHome=player?here===playerHome(s.config):here===home||!here&&!home;
+   const work=placeKind(s.config,here)==='work'||!player&&here===c.base&&/work|shift|duty/i.test(activity(id,s.time,s)[2]);
    const nightShift=!player&&c.routine==='late';
    let kind,why;
    if(atHome&&(m>=1280&&!nightShift||m===390&&nightShift)){
@@ -139,7 +140,7 @@ export function dressForDay(s,activity,report){
 }
 // Outfits are chosen by the player at the shop. No simulated NPC spending
 // or automatic art requests are attached to the clock.
-export const atShop=s=>s.place==='market'||s.config.atlas?.extra?.[s.place]?.kind==='market'||/\b(boutique|clothing store|mall|outfitter)\b/i.test(s.config.locations?.[s.place]||'');
+export const atShop=s=>placeKind(s.config,s.place)==='market'||!isAddress(s.config,s.place)&&/\b(boutique|clothing store|mall|outfitter)\b/i.test(s.config.locations?.[s.place]||'');
 export const priceFor=kind=>({formal:5,adventure:4,work:3,festival:4,winter:3})[kind]||2;
 export function rack(cfg){
  const modern=modernWorld(cfg.preset);

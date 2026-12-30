@@ -29,7 +29,7 @@ export function perspective(s,r,location){
  }
  if(discussDay){
     const e=life.encounters.find(x=>x.outcome&&x.time<=current&&current-x.time<720);
-    if(e)scene.experience={when:dayTime(e.time),where:spots[e.place]?.name,what:e.outcome};
+    if(e)scene.experience={when:dayTime(e.time),where:e.formerPlace||spots[e.place]?.name,what:e.outcome};
  }
  if(!s.trip&&!meetingAt(p,current)){
     const dayStart=current-current%1440;

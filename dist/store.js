@@ -1,3 +1,4 @@
+import {placeKind} from './map.js';
 // One transaction per save. Keep personal recollections in a separate object
 // store keyed by both timeline and individual. No credentials ever go here.
 import {validWallet,legalBalance} from './finance.js';
@@ -22,7 +23,7 @@ export async function list(){
   const entries=await request((await openDB()).transaction('library').objectStore('library').getAll());
   return entries.sort((a,b)=>b.updated-a.updated);
 }
-export async function save(s,prior=null){
+export async function save(s,prior=null,change=null){
   s.id||=uid();s.world||=uid();
   const db=await openDB(),tr=db.transaction(['scenes','library','memories','prefs'],'readwrite');
   const people={};
@@ -33,6 +34,16 @@ export async function save(s,prior=null){
   tr.objectStore('scenes').put({...s,people},s.id);
   if(prior&&prior.id===s.id){
     const withoutArt={...prior,config:{...prior.config,placeImages:undefined,player:stripCard(prior.config.player),cast:Object.fromEntries(Object.entries(prior.config.cast).map(([k,c])=>[k,stripCard(c)]))}};
+    if(change?.key){
+      const key=change.key;
+      const original=prior.config.locations?.[key]||(!prior.config.atlas&&presets[prior.config.preset].names[placeKeys(prior.config).indexOf(key)]);
+      const name=original||s.config.locations[key];
+      const verb=change.removed?'deleting':original?'editing':'adding';
+      if(original&&!change.removed&&original!==s.config.locations[key])withoutArt.renamedPlace=key;
+      withoutArt.beforeMapChange='Before '+verb+' '+name;
+      // Keep the removed picture once, with the pre-deletion checkpoint.
+      if(change.removed&&prior.config.placeImages?.[key])withoutArt.config.placeImages={[key]:prior.config.placeImages[key]};
+    }
     const pref=tr.objectStore('prefs'),key='auto:'+s.id,q=pref.get(key);
     q.onsuccess=()=>pref.put([withoutArt,...(q.result||[])].slice(0,12),key);
   }
@@ -74,7 +85,14 @@ export async function checkpoints(id){
   const points=await getPref('auto:'+id)||[];
   if(points.length){
     const {config}=await loadStory(id);
-    for(const p of points)reattachArt(p.config,config);
+    // Follow the map one checkpoint at a time. A deletion is a boundary
+    // even if a later venue has the same name and reuses the same site key.
+    let map=config;
+    for(const p of points){
+      reattachArt(p.config,{...config,locations:map.locations,placeImages:map.placeImages},p.renamedPlace);
+      delete p.renamedPlace;
+      map=p.config;
+    }
   }
   return points;
 }
@@ -119,14 +137,14 @@ export function readSave(raw){
     if(e){
       const other=people[e.other]?.life?.meeting;
       valid(keys.includes(e.other)&&e.other!==k&&other?.other===k&&other.place===e.place&&other.time===e.time&&other.status===e.status);
-      valid(['park','tavern'].includes(e.place)&&okPlace(e.place)&&Number.isSafeInteger(e.time)&&e.time%1440===1125&&['planned','kept','missed'].includes(e.status));
+      valid(['park','tavern'].includes(placeKind(c,e.place))&&okPlace(e.place)&&Number.isSafeInteger(e.time)&&e.time%1440===1125&&['planned','kept','missed'].includes(e.status));
     }
     if(loan)valid(keys.includes(loan.other)&&loan.other!==k&&loan.amount===2&&Number.isSafeInteger(loan.time)&&loan.time<=s.time);
     valid(Array.isArray(encounters)&&encounters.every(e=>keys.includes(e.other)&&(!e.place||okPlace(e.place))&&typeof e.outcome==='string'&&(!e.ownLine||typeof e.ownLine==='string')));
     valid([...p.memories,...p.important].every(m=>typeof m.text==='string'));
   }
   valid(Array.isArray(log)&&log.length<=450&&log.every(r=>typeof r.text==='string'&&['you','thought','roll','event','narrator',...keys].includes(r.who)&&(!r.segments||Array.isArray(r.segments)&&r.segments.every(t=>typeof t.text==='string'))));
-  valid(sc.guests.concat(sc.focus).every(k=>keys.includes(k))&&Array.isArray(s.journal)&&s.journal.every(m=>okPlace(m.place)&&typeof m.text==='string')&&c.player.age>=18);
+  valid(sc.guests.concat(sc.focus).every(k=>keys.includes(k))&&Array.isArray(s.journal)&&s.journal.every(m=>(okPlace(m.place)||m.place===null&&typeof m.formerPlace==='string'&&m.formerPlace.length>0&&m.formerPlace.length<100)&&typeof m.text==='string')&&c.player.age>=18);
   if(s.pendingCheck){
     const {title,bonus,dc,turn:t}=s.pendingCheck;
     valid(typeof title==='string'&&Number.isSafeInteger(bonus)&&bonus>=0&&bonus<=100&&Number.isSafeInteger(dc)&&dc>=1&&dc<=100&&t&&typeof t.text==='string'&&t.text.length<=2500&&['say','do'].includes(t.mode)&&(!t.target||keys.includes(t.target)));

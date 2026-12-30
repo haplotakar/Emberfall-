@@ -1,3 +1,4 @@
+import {placeKind,isAddress,playerHome} from './map.js';
 import {fold,modernWorld} from './regions.js';
 import {residence,homeOf} from './residences.js';
 import {meetingAt} from './agenda.js';
@@ -62,13 +63,14 @@ const frontDoor=[
 const balcony=['balcony','Balcony','There’s just room for two chairs beside the railing.','terrace'];
 const yard=['yard','Back garden','A narrow path winds between the fence and the flower beds.','backyard|yard|garden|back yard'];
 export const areaKey=s=>s.room||'main';
-export const campusAt=(cfg,key)=>!!cfg.atlas&&!residence(cfg,key)&&/\b(university|college|campus|academy|school|classmate|lectures?)\b/i.test(
- [cfg.locations[key],key==='work'?cfg.atlas.job:'',key==='work'?cfg.atlas.occupation:''].join(' '))&&!/university (?:street|station|district|park)/i.test(cfg.locations[key]);
+export const campusAt=(cfg,key)=>!!(cfg?.atlas&&key&&cfg.locations[key])&&!isAddress(cfg,key)&&/\b(university|college|campus|academy|school|classmate|lectures?)\b/i.test(
+ [cfg.locations[key],placeKind(cfg,key)==='work'?cfg.atlas.job:'',placeKind(cfg,key)==='work'?cfg.atlas.occupation:''].join(' '))&&!/university (?:street|station|district|park)/i.test(cfg.locations[key]);
 export function roomDefaults(cfg,key){
  if(!cfg?.atlas||!key)return [main];
  const name=cfg.locations[key]||'';
- let type=cfg.atlas.extra?.[key]?.kind||key;
+ let type=placeKind(cfg,key);
  if(residence(cfg,key))return frontDoor.concat([type==='apartment'?balcony:yard]);
+ if(key===playerHome(cfg))return type==='apartment'?[...indoors.home,balcony]:indoors.home;
  if(campusAt(cfg,key))return campus;
  if(/\b(library|archives)\b/i.test(name))type='library';
  else if(type==='work'&&(!modernWorld(cfg.preset)||/\bguild\b/i.test(name)))type='guild';
@@ -85,16 +87,28 @@ export const templateId=id=>templates.has(id);
 function changesFor(s,key){
  return s.config?.atlas?.roomEdits?.[key]??Object.fromEntries((s.rooms?.[key]||[]).map(([id,title,desc])=>[id,[title,desc]]));
 }
+export function carryRooms(s,cfg,key){
+ if(!s.rooms?.[key]||cfg.atlas.roomEdits?.[key])return cfg;
+ const roomEdits={...cfg.atlas.roomEdits,[key]:changesFor(s,key)};
+ return {...cfg,atlas:{...cfg.atlas,roomEdits}};
+}
 export function areas(s,key=s.place){
  const base=roomDefaults(s.config,key);
  if(!s.config?.atlas?.roomEdits?.[key]&&!s.rooms?.[key])return base;
  const edits=changesFor(s,key),list=[];
+ const customNames=new Set(Object.values(edits).filter(Boolean).map(([title])=>fold(title)));
  for(const row of base){
    const [id,title,,alias]=row,change=edits[id];
    if(change===null&&id!=='main')continue;
+   // A former landmark may already have an authored kitchen or bedroom.
+   // The existing room keeps its key, text and commitments.
+   if(!change&&customNames.has(fold(title))){
+     if(id==='main')list.push([id,title+' · Arrival',row[2],alias]);
+     continue;
+   }
    list.push(change?[id,change[0],change[1],[title,alias].filter(Boolean).join('|')]:row);
  }
- for(const [id,value] of Object.entries(edits))if(extraArea(id)&&value)list.push([id,...value]);
+ for(const [id,value] of Object.entries(edits))if(value&&!base.some(([key])=>key===id))list.push([id,...value]);
  return list;
 }
 export function roomNotes(s,key=s.place,room=areaKey(s)){
@@ -192,10 +206,14 @@ function preferredRoom(s,id,t,place){
 }
 export function actorRoom(s,id,t,place){
  const room=preferredRoom(s,id,t,place);
- if(room==='main'||!s.config?.atlas?.roomEdits?.[place])return room;
- if(areas(s,place).some(([key])=>key===room))return room;
+ if(room==='main'||!s.config?.atlas?.roomEdits?.[place]&&!s.rooms?.[place])return room;
+ const list=areas(s,place);
+ if(list.some(([key])=>key===room))return room;
+ const label=roomDefaults(s.config,place).find(([id])=>id===room)?.[1];
+ const custom=label&&list.find(([,name])=>fold(name)===fold(label));
+ if(custom)return custom[0];
  // A deleted bedroom doesn't put a sleeping resident out on the doorstep.
- return residence(s.config,place)?areas(s,place).find(([key])=>key!=='main')?.[0]||null:'main';
+ return residence(s.config,place)?list.find(([key])=>key!=='main')?.[0]||null:'main';
 }
 export function farewell(input){
  const text=String(input).normalize('NFKC').toLowerCase().replaceAll('’',"'");
@@ -207,11 +225,11 @@ export function farewell(input){
 // existing commitments. Move only invalid room references to the entrance.
 export function reconcileRooms(s){
  if(s.rooms){
-   for(const key of Object.keys(s.rooms))if(s.config.atlas?.roomEdits?.[key])delete s.rooms[key];
+   for(const key of Object.keys(s.rooms))if(!s.config.locations[key]||s.config.atlas?.roomEdits?.[key])delete s.rooms[key];
    if(!Object.keys(s.rooms).length)delete s.rooms;
  }
  const repair=item=>{
-   if(item?.room&&!areas(s,item.place).some(([k])=>k===item.room))item.room='main';
+   if(item?.place&&item.room&&!areas(s,item.place).some(([k])=>k===item.room))item.room='main';
  };
  repair(s);
  for(const person of Object.values(s.people)){

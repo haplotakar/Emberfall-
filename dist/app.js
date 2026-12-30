@@ -1,8 +1,10 @@
+import {placeKind,playerHome} from './map.js';
 import {$,esc,btn,ib,choice,icon,panel,close,toast,area,sel,field,toggle,readFields,pickFile,arr} from './ui.js';
 import {planLink,plansAction} from './plans-ui.js';
 import {restoreTextPlans} from './plans.js';
 import {residence,homeOf,householdLabel} from './residences.js';
-import {areaKey,areas,roomTitle,reconcileRooms} from './rooms.js';
+import {applyMapChange} from './map-changes.js';
+import {areaKey,areas,roomTitle} from './rooms.js';
 import {moveRoom,useModel,atDoor} from './world.js';
 import {characters,replyDetails} from './cast-ui.js';
 import {connected,hasPhone,canUsePhone,canShow,phoneContact,dial,answerCall,endCall,readThread} from './phone.js';
@@ -13,7 +15,7 @@ import {investigate} from './heritage.js';
 import {formatMoney} from './regions.js';
 import {setBalance} from './finance.js';
 import {memoryPanel} from './memory-panel.js';
-import {travelMode,encounterModes,placeTitles} from './geography.js';
+import {travelMode,encounterModes} from './geography.js';
 import {canMeet,sharesHome} from './encounters.js';
 import {closet,closetAction} from './closet-ui.js';
 import {garment,dressed,atShop,inCostume} from './wardrobe.js';
@@ -52,6 +54,7 @@ function callTransition(prev,next){
   target=draft?.target||null;mode=draft?.mode||'say';
   if(!after)heldScene=null;
 }
+const mapUndos=new WeakSet();
 let s=null,mode='say',target=null,busy=false,undo=null,sessionAI=null,stored=true;
 async function commit(prior=null){
   if(!s)return;
@@ -243,11 +246,11 @@ function nearby(){
   const people=present(s);
   panel('Nearby',people.map(id=>choice('who:'+id,cast[id].name,cast[id].role+' · '+activity(id,s.time,s)[2],'',portrait(dressed(s,id)))).join('')||
     '<p>It’s quiet here. Try visiting a public place or waiting for someone.</p>'+
-    (s.config.atlas&&s.place==='home'&&!sharesHome(s.config)?minor('You live alone. Nobody will appear here unless invited.'):'')+
+    (s.config.atlas&&s.place===playerHome(s.config)&&!sharesHome(s.config)?minor('You live alone. Nobody will appear here unless invited.'):'')+
     '' ,
     btn('characters','Characters','group','secondary')+btn('travel','Travel','map','primary'));
   if(s.config.atlas){
-    if(canMeet(s)&&(s.place!=='home'||sharesHome(s.config)))$('.pbody').insertAdjacentHTML('beforeend',choice('meet','Meet someone',s.place==='home'?'Look for someone who lives here.':'Introduce a new person here.','group',arrow));
+    if(canMeet(s)&&(s.place!==playerHome(s.config)||sharesHome(s.config)))$('.pbody').insertAdjacentHTML('beforeend',choice('meet','Meet someone',s.place===playerHome(s.config)?'Look for someone who lives here.':'Introduce a new person here.','group',arrow));
     if(ids.length<64)$('.pbody').insertAdjacentHTML('beforeend',choice('author','Create a character','Design someone to join this scene.','plus',arrow));
   }
 }
@@ -379,13 +382,13 @@ function journal(){
   panel('Journal','<h3>'+esc(s.scene.title)+'</h3>'+hintLine(currentAim(s))+planLink(s)+
     btn('scene','Start another scene','spark','secondary')+choice('player','Your character',s.name+' · '+speciesOf(s.config.player),'user',arrow)+
     choice('characters','Characters','View and edit your whole cast.','group',arrow)+
-    '<h3>Recent events</h3>'+(s.journal.slice(0,60).map(m=>'<div>'+minor('Day '+day(m.time)+' · '+clock(m.time)+' · '+spots[m.place].name)+'<p>'+esc(themeText(m.text))+'</p></div>').join('')||minor('Important discoveries and decisions will appear here.'))+
+    '<h3>Recent events</h3>'+(s.journal.slice(0,60).map(m=>'<div>'+minor('Day '+day(m.time)+' · '+clock(m.time)+' · '+(m.formerPlace||spots[m.place]?.name||'Elsewhere'))+'<p>'+esc(themeText(m.text))+'</p></div>').join('')||minor('Important discoveries and decisions will appear here.'))+
     area('notes','Private notes',s.notes||'','Record a clue or a plan…',5000),foot('notes','Save notes','check'));
 }
 function inventory(){
   panel('Inventory',hintLine(formatMoney(s.config,s.coins)+'  ·  '+s.hp+'/10 HP')+
     (Object.keys(s.bag).map(k=>{const item=items[k];return choice('item:'+k,item.name+' × '+s.bag[k],themeText(item.info),item.icon,arrow);}).join('')||minor('Your bag is empty.'))+
-    (s.place==='market'?'<h3>Market stall</h3>'+['bread','flower','tonic'].map((k,i)=>choice('buy:'+k,'Buy '+items[k].name,formatMoney(s.config,[1,2,3][i]),items[k].icon)).join(''):minor('Visit the market to buy provisions or a gift.'))+
+    (placeKind(s.config,s.place)==='market'?'<h3>Market stall</h3>'+['bread','flower','tonic'].map((k,i)=>choice('buy:'+k,'Buy '+items[k].name,formatMoney(s.config,[1,2,3][i]),items[k].icon)).join(''):minor('Visit the market to buy provisions or a gift.'))+
     choice('work','Work an hour','Earn '+formatMoney(s.config,3)+'.','coins'),foot('travel','Travel','map'));
 }
 function openWardrobe(id,shop=false,offer=null,outfit=null){
@@ -395,12 +398,23 @@ function openWardrobe(id,shop=false,offer=null,outfit=null){
   }});
 }
 function openPlaces(key='',residentId='',editRooms=false){
-  locationsPanel(s.config,{s,residentId,editRooms,back:travelPanel,save:async cfg=>{
-    const prior=s.config;
-    s.config=cfg;activate(cfg);
-    for(const id of ids)if(homeOf(prior,id)!==homeOf(cfg,id)||prior.cast[id].base!==cfg.cast[id].base)planDay(s,cast,id);
-    reconcileRooms(s);
-    delete s.lastReply;undo=null;await commit();draw(false);
+  locationsPanel(s.config,{s,residentId,editRooms,back:travelPanel,save:async (cfg,change)=>{
+    const prior=s;
+    navigating=true;
+    try{
+      const next=applyMapChange(prior,cfg,change);
+      next.savedAt=Date.now();
+      // Persist the scene, private memories and the rewind point atomically.
+      await save(next,change.key?prior:null,change);
+      if(change.key)mapUndos.add(next);
+      stored=true;undo=change.key?prior:null;s=next;
+    }catch(e){
+      activate(prior.config);
+      if(e.name==='QuotaExceededError')throw Error('Not enough space to save. Your map is unchanged.');
+      if(e instanceof DOMException||e.message==='Save interrupted')throw Error('Couldn’t save the change. Your map is unchanged. Try again.');
+      throw e;
+    }finally{navigating=false;}
+    draw(false);return s;
   }},key);
 }
 function areaPanel(id=null){
@@ -420,7 +434,7 @@ function travelPanel(){
   panel('Travel',(t?'<h3>'+esc(t.region)+'</h3>'+minor(t.season+' · '+travelMode(c)+' · Day '+day(s.time)+' · '+clock(s.time)):'')+
     (atDoor(s)&&!present(s).some(id=>homeOf(c,id)===s.place)?choice('knock','Knock on the door','See if someone answers.','pin',arrow):'')+
     (t?choice('rooms','Explore here',roomTitle(s)+' · '+spots[s.place].name,'pin',arrow):'')+
-    choice('places','Places & scenery','Add a destination or create location artwork.','pin',arrow)+
+    choice('places','Places & scenery','Add, edit or delete places, rooms and scenery.','pin',arrow)+
     (present(s).length?choice('travelWith','Travel together','Ask someone nearby to join you.','group',arrow):'')+
     '<div class="cards mapcards">'+Object.entries(spots).map(([k,spot])=>{
       const cost=journey(s.place,k,c),label=s.place===k?'You are here':cost+' min · '+clock(s.time+cost);
@@ -437,7 +451,7 @@ function worldFacts(){
 }
 function worldDetails(t,c){
   return t?hintLine(t.region)+minor([t.season,travelMode(c),formatMoney(c,s.coins)].filter(Boolean).join(' · '))+
-    '<h3>Life here</h3>'+minor([c.locations.home,t.household,t.job,t.people].filter(Boolean).join(' · ')):'';
+    '<h3>Life here</h3>'+minor([c.locations[playerHome(c)],t.household,t.job,t.people].filter(Boolean).join(' · ')):'';
 }
 function actions(){
   const handy=[...(s.lastReply?[['regenerate','Regenerate','refresh']]:[]),['checkpoint','Rewind','back'],['characters','Characters','group'],['plans','Plans','hourglass'],['player','My profile','user'],['nearby','Nearby','group'],['travel','Travel','map'],['wait','Pass time','hourglass'],['dice','Roll dice','dice'],...(s.config.magic?[['magic','Abilities','spark']]:[]),['journal','Journal','journal'],['pack','Inventory','bag'],['selectScene','Select scene','journal'],['worlds','World menu','world'],['home','Exit world','home'],['help','How to play','help'],['settings','Settings','settings']];
@@ -447,7 +461,7 @@ function actions(){
   if(hasPhone(s.config))handy.unshift(['phone','Phone','mobile']);
   if(atShop(s))handy.unshift(['shopOutfit','Shop for clothes','bag']);
   if(native()?.listPictures)handy.push(['studio','Portrait studio','eye']);
-  panel('Actions',hintLine(currentAim(s))+'<div class="pairs">'+handy.map(([k,label,img])=>btn(k,label,img,'secondary')).join('')+'</div>'+(undo?btn('undo','Undo last message','back','light'):''));
+  panel('Actions',hintLine(currentAim(s))+'<div class="pairs">'+handy.map(([k,label,img])=>btn(k,label,img,'secondary')).join('')+'</div>'+(undo?btn('undo',mapUndos.has(s)?'Undo place change':'Undo last message','back','light'):''));
 }
 function waitPanel(){
   panel('Pass time',hintLine('Day '+day(s.time)+'   ·   '+clock(s.time))+
@@ -487,7 +501,7 @@ function help(){
    '<h3>Your world</h3><p>Tap the globe for Select scene or Exit world. Every scene keeps its own progress. The book holds your journal. Tap HP and MP to see your character, or the time to wait. The plus menu has abilities, travel and dice.</p>'+
    '<p>Talk and act to advance the clock. Reading and typing cost no game time. A new scene can carry your memories forward or start fresh.</p>'+
    '<h3>Travel with someone</h3><p>Try “Shall we ride to Silverleaf Tower together?” or tap a companion, then Travel together. Confirm the method and destination. Keep talking on the way, or tap Arrive now. A dragon who understands their form can offer a flight. The engine warns you before you reveal a secret.</p>'+
-   '<h3>Places & scenery</h3><p>Open Travel to design a place or give one a picture. Tap a discovery in chat to add it to your map. You decide when to draw each picture.</p>'+
+   '<h3>Places & scenery</h3><p>Choose Travel → Places &amp; scenery. Tap a pencil to edit a name, kind, description or household. Tap the place for rooms, pictures and deletion. Check affected plans before deleting. Use + → Undo place change before your next action to undo it. Other saved scenes have their own maps.</p>'+
    '<h3>Identity</h3><p>In a character editor, choose Origins & upbringing. Characters who pass as human may believe it themselves. Look for clues in their profile or ask a trusted guardian what happened.</p>'+
    '<h3>Money</h3><p>Set your starting money in World rules or on a character. Choose From answers or enter an exact amount. Each person pays from a separate wallet. Your profile and inventory show your money. See others’ savings in their director view. Edit a character to adjust the current balance.</p>'+
    '<h3>Wardrobe</h3><p>Tap a profile or an outfit label. Add looks by hand or shop at the market. Companions can dress for their plans, up to five changes a day. You control your character unless you turn on automatic changes. An outfit can be used before it has art.</p>'+
@@ -505,7 +519,7 @@ async function worlds(){
     choice('home','Exit world','Save your progress and return to Select world.','home',arrow)+
     choice('characters','Characters','Edit your character and everyone in this story.','group',arrow)+
     choice('facts','World details',s.config.atlas?.region||s.config.title,'map',arrow)+
-    choice('places','Places & scenery','Discover, create and illustrate destinations.','pin',arrow)+
+    choice('places','Places & scenery','Manage destinations, residents, rooms and scenery.','pin',arrow)+
     (draft?'<div class="linepair">'+choice('resumeSetup','Resume world creation',draft.cfg.title||presets[draft.cfg.preset].title+' · Draft','edit',arrow)+ib('discardDraft','close','Discard setup draft')+'</div>':'')+
     btn('clone','Edit a copy of this world','edit','light'),btn('import','Import','bag','secondary')+foot(draft?'replaceDraft':'create','New world','plus'));
 }
@@ -529,6 +543,7 @@ async function createScene(id,fresh){
   });
 }
 function checkpointLabel(point){
+  if(point.beforeMapChange)return point.beforeMapChange;
   const last=point.log.slice().reverse().find(e=>e.who==='you');
   if(last?.channel)return (last.channel==='text'?'Text to ':'Call with ')+(point.config.cast[last.peer]?.name||'a contact');
   return (last?.text||'Opening · '+point.scene.title).slice(0,75);
@@ -799,7 +814,7 @@ async function route(key){
       panel('Rewind',minor('Opens an earlier turn in a separate saved scene.')+(points.map((r,i)=>choice('recover:'+i,checkpointLabel(r),'Day '+day(r.time)+' · '+clock(r.time)+' · Turn '+r.turn,'journal',arrow)).join('')||'<p>Play a few turns first.</p>'),'','settings');break;
     }
     case 'recover':{
-      const copy=(await checkpoints(s.id))[+k];copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
+      const copy=(await checkpoints(s.id))[+k];delete copy.beforeMapChange;copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
     }
     case 'untarget':target=null;draw(false);break;
   }
@@ -847,7 +862,7 @@ window.tryBack=()=>{const roll=document.querySelector('.diceStage');if(roll){rol
 let lastHidden;
 document.addEventListener('visibilitychange',async()=>{
   if(!s){if(!document.hidden&&!$('#panel').open&&!$('.findWorld input')?.value)welcome();return;}
-  if(document.hidden){lastHidden=Date.now();if(!busy)await commit();}
+  if(document.hidden){lastHidden=Date.now();if(!busy&&!navigating)await commit();}
   else if(lastHidden&&!busy&&!s.pendingCheck){
     const n=awayMinutes({...s,savedAt:lastHidden});lastHidden=null;
     if(n){advance(s,n,false);observe(s);add(s,'event',n+' minutes passed while you were away.');draw();await commit();}

@@ -33,7 +33,7 @@ export function memoryPanel(s,id,commit){
     '<small id="recallCount" role="status"></small><div id="recallNotes"></div>','','who:'+id);
  let scope='any',limit=20,rows=[];
  const rail=$('#recallFilters'),results=$('#recallNotes'),search=$('#findRecall');
- const place=m=>m.place&&spots[m.place]?.name||'';
+ const place=m=>m.formerPlace||m.place&&spots[m.place]?.name||'';
  function render(){
    const query=fold(search.value),all=remembered(p).sort((a,b)=>Number(b.pinned)-Number(a.pinned));
    rows=all.filter(({m,pinned,important,archived})=>(scope==='any'||(scope==='pinned'?pinned:scope==='important'?important:scope==='archived'?archived:scope===m.kind))&&

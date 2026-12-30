@@ -1,5 +1,5 @@
 import {areas,areaKey,roomDefaults,editRoom,roomLimit,extraArea} from './rooms.js';
-import {$,esc,icon,choice,panel,btn,field,area,readFields,toast} from './ui.js';
+import {$,esc,icon,choice,panel,btn,field,area,readFields,panelAlert} from './ui.js';
 
 const hint=t=>'<small>'+esc(t)+'</small>';
 const button=(act,label,glyph='',style='secondary')=>btn('sites:'+act,label,glyph,style);
@@ -12,7 +12,7 @@ function list(view){
  const {cfg,key,s}=view;
  const rooms=areas(state(view)),here=s?.place===key?areaKey(s):null;
  const defaults=roomDefaults(cfg,key);
- const removed=defaults.filter(([id])=>!rooms.some(([k])=>k===id));
+ const removed=defaults.filter(([id])=>cfg.atlas.roomEdits?.[key]?.[id]===null);
  const n=rooms.filter(([id])=>extraArea(id)).length;
  const body=rooms.map(([id,name,desc])=>{
    const tag=[here===id?'You are here':'',id==='main'?'Arrival area':''].filter(Boolean).join(' · ');
@@ -46,7 +46,7 @@ function confirmRemoval(view){
  const affected=s?.place===key&&areaKey(s)===id;
  panel('Remove '+entry[1]+'?',hint(cfg.locations[key])+
    '<p>'+esc((affected?'You, visitors and':'Visitors and')+' plans in this area will move to '+rooms[0][1]+'. Other rooms stay the same.')+'</p>'+
-   hint(extraArea(id)?'This custom area and its description will be deleted.':'You can restore the original area later.'),
+   hint(!roomDefaults(cfg,key).some(([k])=>k===id)?'This custom area and its description will be deleted.':'You can restore the original area later.'),
    button('room:'+id,'Cancel')+button('roomDelete','Remove','','danger'),'sites:room:'+id);
 }
 export async function roomEditor(view,action,id,save){
@@ -66,5 +66,5 @@ export async function roomEditor(view,action,id,save){
    const edited=editRoom(state(view),view.key,room,change);
    await save(edited.cfg);
    list(view);
- }catch(e){toast(e.message);}
+ }catch(e){panelAlert(e.message);}
 }

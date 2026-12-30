@@ -1,6 +1,26 @@
-# Homes and rooms on Android
+# Places, homes and rooms on Android
 
-These screenshots show two fictional test scenes in Emberfall 0.3.11. The first uses a suggested address. The second uses a custom name and scripted replies to exercise the OpenRouter interface.
+These screenshots show Emberfall 0.3.12 with fictional test scenes. The phone example uses scripted replies to exercise the dialogue interface.
+
+## Edit a place you already made
+
+Open **Travel → Places & scenery**. Tap the pencil on a place, or open its card and choose **Edit place**. Here, a landmark called Rosewood 402 becomes Kaede’s apartment. The original picture, pottery studio and 3 PM plan stay connected to the same place.
+
+| Find the place | Choose a type and residents | Manage rooms and artwork |
+| --- | --- | --- |
+| ![Map cards with pencil buttons and a search box](ManagePlaces.png) | ![Changing an existing landmark into Kaede’s apartment](EditPlace.png) | ![Saved apartment with edit, delete and room controls](PlaceDetails.png) |
+
+Choose **I live here** to move in yourself. Your former housemates keep their addresses. Other residents follow their routines. The description helps the characters there react to their surroundings.
+
+## Delete or recover a place
+
+Open the card and choose **Delete place**. Check which characters lose an address, which visits end and which appointments will be cancelled. To move an appointment first, choose **Cancel** and open **Journal → Plans**. If you are at the place, pick where to continue. The in-game clock stays the same.
+
+| Check the effect before deleting | Undo immediately |
+| --- | --- |
+| ![Kaede’s apartment, an active visit and a 3 PM plan, with a choice of where to continue](DeletePlace.png) | ![Undo deletion at the top of the map](PlaceUndo.png) |
+
+Characters, old messages and memories stay in the story. To recover a recent deletion after closing the app, open **+ → Rewind** and choose **Before deleting…**. This opens a separate scene with the earlier map. Keep one location for the story and finish a trip before removing either stop.
 
 ## Set up an apartment
 
@@ -12,7 +32,7 @@ Choose **Travel → Places & scenery → Home or apartment**. Set **Kind of plac
 
 You can [visit the front door](Knock.png) from the map. You can also start from a character’s profile. Choose **Home** to open their current address or create one for them. You can change who lives in the player’s original home without moving the player.
 
-## Edit any place
+## Edit rooms at any place
 
 Choose **Rooms & areas** from the place page or **Explore here → Edit rooms** from inside a scene. Tap **Living room**, enter **Window lounge**, describe the room and tap **Save area**. The room keeps its place in household routines and any meetings already set there.
 
@@ -24,7 +44,7 @@ Each place has an arrival area and space for 24 extra rooms. The editor can add 
 
 ## Visit someone
 
-In the second scene, Kaede lives at **Hillside 402**. Tap **View Hillside 402** in her text and choose **Travel here**. You arrive at the front door. Tap **Knock** to see whether someone answers. If you ask to come in, you can wait for an invitation and decide whether to enter together.
+In this scene, Kaede lives at **Hillside 402**. Tap **View Hillside 402** in her text and choose **Travel here**. You arrive at the front door. Tap **Knock** to see whether someone answers. If you ask to come in, you can wait for an invitation and decide whether to enter together.
 
 | Open the invitation | Choose whether to go inside |
 | --- | --- |

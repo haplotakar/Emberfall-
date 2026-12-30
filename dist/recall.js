@@ -23,7 +23,7 @@ export function bankFor(person,context={},excluded=[]){
  for(const {m} of remembered(person)){
    if(typeof m.text!=='string'||!m.text.trim()||seen.has(m.text))continue;
    seen.add(m.text);
-   rows.push({time:m.time,text:m.text.slice(0,640),place:m.place||'',kind:m.kind||'witnessed'});
+   rows.push({time:m.time,text:m.text.slice(0,640),place:m.formerPlace||m.place||'',kind:m.kind||'witnessed'});
  }
  return rows;
 }

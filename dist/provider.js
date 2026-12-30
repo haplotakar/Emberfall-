@@ -189,7 +189,7 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null){
 export async function storyDraft(session,cfg,sc){
   const seed=openingNarration(cfg,sc);
   if(!session)return seed;
-  return (await call(session,[{role:'system',content:'Write an atmospheric opening paragraph for an interactive anime RPG. No headings. Never decide the player’s actions, words, thoughts or feelings. Use only the supplied cast. Under 95 words.'},{role:'user',content:JSON.stringify({seed,lore:cfg.lore,setting:cfg.title,guests:sc.guests.filter(id=>!phoneOpening(cfg,sc)||sc.contactId!==id).map(id=>cfg.cast[id].name),location:cfg.locations?.[sc.place]||presets[cfg.preset].names[['tavern','market','docks'].indexOf(sc.place)]})}])).trim().slice(0,1200);
+  return (await call(session,[{role:'system',content:'Write an atmospheric opening paragraph for an interactive anime RPG. No headings. Never decide the player’s actions, words, thoughts or feelings. Use only the supplied cast. Under 95 words.'},{role:'user',content:JSON.stringify({seed,lore:cfg.lore,setting:cfg.title,guests:sc.guests.filter(id=>!phoneOpening(cfg,sc)||sc.contactId!==id).map(id=>cfg.cast[id].name),placeDetails:cfg.atlas?.descriptions?.[sc.place]?.slice(0,460),location:cfg.locations?.[sc.place]||presets[cfg.preset].names[['tavern','market','docks'].indexOf(sc.place)]})}])).trim().slice(0,1200);
 }
 export function imagePayload(o){
   const body=/^krea\/krea-2-medium(?:-turbo)?$/.test(o.model)?kreaPayload(o.model,o.prompt,o.framing):{model:o.model,prompt:o.prompt,aspect_ratio:o.framing==='full'?'2:3':'1:1',response_format:'b64_json'};

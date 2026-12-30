@@ -43,7 +43,7 @@ export function togglePin(p,m,card){
  if(index>=0){p.pins=notes.filter((_,i)=>i!==index);if(p.carriedPins)p.carriedPins=p.pins.length>pinLimit?p.pins.length:undefined;return false;}
  if(notes.length>=limit)throw Error('Unpin a memory first. Each person can keep up to '+limit+' pinned moments.');
  if(![...p.memories,...(p.important||[]),...(p.older||[])].some(saved=>sameMemory(saved,m)))throw Error('That person doesn’t remember this.');
- p.pins=[...notes,{time:m.time,text:m.text,place:m.place,kind:m.kind,literal:m.literal===true}];
+ p.pins=[...notes,{time:m.time,text:m.text,place:m.place,...(m.formerPlace?{formerPlace:m.formerPlace}:{}),kind:m.kind,literal:m.literal===true}];
  return true;
 }
 export function dialoguePins(p){

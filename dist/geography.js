@@ -1,10 +1,10 @@
+import {placeTitles,placeKeys,placeKind,playerHome,storyKey,isAddress,workKey} from './map.js';
 import {siteKeys} from './discovery.js';
 import {countryInfo,modernWorld,fold} from './regions.js';
 import {diceFor} from './names.js';
 import {worldQuestions,resolveChoices} from './questions.js';
 
-export const placeTitles={home:'Home',tavern:'Social spot',market:'Local shops',work:'Work or study',park:'Outdoor space',docks:'Travel hub',landmark:'Local landmark',veil:'Hidden place'};
-export const placeKeys=cfg=>cfg.atlas?Object.keys(placeTitles).filter(id=>id!=='veil'||cfg.atlas.veil&&cfg.magic).concat(siteKeys(cfg)):['tavern','market','docks'];
+export {placeTitles,placeKeys};
 export const encounterModes={natural:'As I explore',ask:'When I seek someone out',off:'Only people I create'};
 const contextName={
  Tokyo:'Ueno Park',Osaka:'Osaka Castle Park',Kyoto:'Kamo River Walk',Yokohama:'Yamashita Park',Sapporo:'Odori Park',Fukuoka:'Ohori Park',Nagoya:'Atsuta Shrine',Kobe:'Meriken Park',Hiroshima:'Shukkeien Garden',Nara:'Nara Park',Sendai:'Aoba Castle Ruins',Kamakura:'Hasedera Temple',Kanazawa:'Kenrokuen Garden',Naha:'Kokusai Street',
@@ -162,10 +162,27 @@ export function makeAtlas(type,a,enabled){
  const lead={title:leadTitle,at:ref,message,discovery};
  return {names,region,country:modern?a.country||'':'',city:modern?city:town,district:modern?district:a.settlement||'',household:a.household||'',job:a.job||'',occupation:workplace[2],season:a.season||'',weather:own(seasons,a.season)||a.season||'',transport:a.transport||'On foot',people:a.people||'',folk:a.folk||'',land:a.land||'',water:sea,rural,known:sight?'landmark':'',veil:isMagic,descriptions,lead,publicLore};
 }
-export function generateWorld(cfg,answers){
+export function generateWorld(cfg,answers={}){
  const previous=cfg.atlas;
  const atlas=makeAtlas(cfg.preset,answers,cfg.magic);
- if(previous?.roomEdits)atlas.roomEdits=Object.fromEntries(Object.entries(previous.roomEdits).filter(([key])=>key!=='veil'||cfg.magic));
+ if(previous?.removed){
+   atlas.removed=[...previous.removed];
+   for(const key of atlas.removed){delete atlas.names[key];delete atlas.descriptions[key];}
+ }
+ if(previous?.kinds){
+   atlas.kinds={};
+   for(const [key,kind] of Object.entries(previous.kinds)){
+     if(!Object.hasOwn(atlas.names,key)&&!(key==='veil'&&kind!=='veil'))continue;
+     atlas.kinds[key]=kind;
+     atlas.names[key]=previous.names[key];
+     atlas.descriptions[key]=previous.descriptions[key];
+   }
+ }
+ if(previous&&Object.hasOwn(previous,'playerHome')){
+   atlas.playerHome=previous.playerHome;
+   atlas.household=previous.household;
+ }
+ if(previous?.roomEdits)atlas.roomEdits=Object.fromEntries(Object.entries(previous.roomEdits).filter(([key])=>key!=='veil'||cfg.magic||atlas.kinds?.veil));
  if(previous?.extra){
    atlas.extra={...previous.extra};
    for(const key of siteKeys(cfg)){
@@ -182,7 +199,23 @@ export function generateWorld(cfg,answers){
    const current=cfg.locations?.[k];
    places[k]=current&&current!==previous?.names?.[k]?current:v;
  }
+ // If turning magic off removes the only destination, keep a starting address.
+ if(!Object.keys(places).length){
+   const original=makeAtlas(cfg.preset,answers,cfg.magic);
+   atlas.removed=atlas.removed.filter(key=>key!=='home');
+   places.home=atlas.names.home=original.names.home;atlas.descriptions.home=original.descriptions.home;
+   delete atlas.playerHome;
+ }
  cfg.atlas=atlas;cfg.locations=places;cfg.answers=answers;cfg.story=false;
+ if(atlas.known&&(!places[atlas.known]||atlas.kinds?.[atlas.known]))atlas.known='';
+ atlas.lead.at=storyKey(cfg,atlas.lead.at);
+ if(cfg.placeImages)cfg.placeImages=Object.fromEntries(Object.entries(cfg.placeImages).filter(([k])=>places[k]));
+ if(atlas.playerHome&&!playerHome(cfg))atlas.playerHome=null;
+ for(const c of Object.values(cfg.cast)){
+   if(c.base&&(!places[c.base]||isAddress(cfg,c.base)))c.base=workKey(cfg)||'';
+   if(c.homeKey&&!isAddress(cfg,c.homeKey))delete c.homeKey;
+   if(c.resides&&!playerHome(cfg))c.resides=false;
+ }
  return cfg;
 }
 export function localOpening(cfg,scene){
@@ -197,8 +230,9 @@ export function localNotes(s){
  if(!atlas||s.scene?.kind!=='local')return '';
  return s.discovery?'Explore freely or begin a new scene.':'Look around at '+locations[atlas.lead.at]+'.';
 }
-export function placeScene(cfg,key){const t=cfg.atlas;return (t?.descriptions[key]||'')+(['park','market','docks','landmark'].includes(key)&&t?.weather?' '+t.weather:'');}
-export function placeAliases(key){
+export function placeScene(cfg,key){const t=cfg.atlas;return (t?.descriptions[key]||'')+(['park','market','docks','landmark'].includes(placeKind(cfg,key))&&t?.weather?' '+t.weather:'');}
+export function placeAliases(key,cfg){
+ if(cfg?.atlas)key=key===playerHome(cfg)?'home':isAddress(cfg,key)?'private':placeKind(cfg,key);
  return {
    home:/\b(home|house|apartment|flat|cottage|residence|my room|penthouse)\b/i,
    tavern:/\b(tavern|bar|pub|lounge|inn|coffee house|kissaten|caf[eé]|tea house|guildhouse)\b/i,
@@ -214,7 +248,7 @@ export function placeArt(cfg,key){
  if(!cfg.atlas)return (cfg.preset==='fantasy'?'':cfg.preset)+key;
  const t=cfg.atlas,modern=modernWorld(cfg.preset),jp=countryInfo(t.country)?.[0]==='JP';
  const original=key;
- key=t.extra?.[key]?.kind||key;
+ key=placeKind(cfg,key);
  if(key==='veil')return 'arcanemarket';
  if(key==='home'||key==='apartment')return modern?jp?'japanhome':'cityhome':'realmhome';
  if(key==='park')return modern?jp?'japanpark':'citypark':'realmpark';

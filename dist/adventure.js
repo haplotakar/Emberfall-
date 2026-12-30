@@ -1,3 +1,4 @@
+import {storyKey} from './map.js';
 import {cast,spots,adjust,add,note,grant,advance,present,memory,day,clock} from './world.js';
 
 // Each entry defines a lead, a test, and a decision. Roles follow the campaign's cast.
@@ -34,14 +35,14 @@ export function objective(s){
   if(!m)return '';
   if(x.step===3)return x.result;
   if(x.step===2)return 'Decide how the story ends.';
-  return (x.step?m.test:m.task)+' at '+spots[x.step?m.next:m.first].name+'.';
+  return (x.step?m.test:m.task)+' at '+spots[storyKey(s.config,x.step?m.next:m.first)].name+'.';
 }
 export function questMoves(s){
   const x=s.mission,m=findMission(x?.key);
   if(!m||x.step===3)return [];
   const move=(label,icon,text=label)=>({mode:'do',text,label,icon});
   if(x.step===2)return [move(m.a,'spark'),move(m.b,'feather')];
-  const loc=x.step?m.next:m.first;
+  const loc=storyKey(s.config,x.step?m.next:m.first);
   if(s.place!==loc)return [move('Travel to '+spots[loc].name,'map','Walk to '+spots[loc].name)];
   return x.step?[move(m.test,'dice'),move('Ask for help','chat')]:[move(m.task,'search')];
 }
@@ -66,7 +67,7 @@ export function missionTurn(s,a,check,random,action){
     advance(s,1);return true;
   }
   if(x.step>1||!action)return false;
-  const task=x.step?m.test:m.task,place=x.step?m.next:m.first;
+  const task=x.step?m.test:m.task,place=storyKey(s.config,x.step?m.next:m.first);
   if(!matches(task)&&!(/^(?:i )?(?:continue|investigate|attempt|try again|proceed|complete task|search for clues|do the quest)\b/.test(input))&&!(input.includes(task.toLowerCase().split(' ')[0])&&input.includes(task.toLowerCase().split(' ').at(-1))))return false;
   if(s.place!==place){add(s,'event',objective(s));return true;}
   if(!x.step){x.step=1;event(m.clue);advance(s,5);}

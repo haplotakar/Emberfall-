@@ -1,3 +1,4 @@
+import {playerHome,placeKind,roleKey} from './map.js';
 // Attach people only at an actual encounter. No hidden starter population or AI call.
 import {residence} from './residences.js';
 import {makePerson,cast,ids,spots,add,present,observe,memory,note,activity} from './world.js';
@@ -58,9 +59,9 @@ const peopleFor=(t,magic)=>{
 const workplace=(s)=>{const t=s.config.atlas,modern=modernWorld(s.config.preset);return {
  tavern:modern?'Barista':'Innkeeper',market:modern?'Shopkeeper':'Market trader',docks:t.water?'Ferry attendant':t.rural&&modern?'Local guide':modern?'Commuter':'Caravan guide',
  park:modern?'Photographer':'Herbalist',work:t.occupation,landmark:modern?'Local guide':'Historian',veil:'Keeper of secrets',home:'Housemate'
-}[s.place]||'Resident';};
+}[placeKind(s.config,s.place)]||'Resident';};
 function createEncounter(s,request,rng){
- const cfg=s.config,t=cfg.atlas,where=s.place,home=where==='home',social=['work','tavern','park'].includes(where);
+ const cfg=s.config,t=cfg.atlas,where=placeKind(cfg,s.place),home=s.place===playerHome(cfg),social=['work','tavern','park'].includes(where);
  const pick=l=>l[Math.floor(rng()*l.length)];
  const [dere,style,personality,goal,interest,detail]=pick(profiles);
  const gender=/\b(woman|female|lady|sister|mother|wife)\b/i.test(request)?'Female':/\b(man|male|gentleman|brother|father|husband)\b/i.test(request)?'Male':pick(['Male','Female']);
@@ -75,7 +76,7 @@ function createEncounter(s,request,rng){
  const c={...extraPerson(0),generated:true,custom:true,network:!!network,role,relation,history:linked?.[2]||network?.[1]||'',
   resides:!!linked,age:role==='Parent'?Math.max(45,cfg.player.age+22):basis[2]+Math.floor(rng()*6),interest,goal,detail,species,maxMana:pools[species],mana:pools[species],
   hidden:cfg.magic&&species!=='Human'&&(/human form/i.test(t.folk)||cfg.laws.visibility==='hidden'||where!=='veil'&&cfg.preset==='arcane'),
-  portrait:'a'+face.faces+key,personality,dere,style,base:linked?'work':where,routine:where==='home'?'day':s.time%1440<360||s.time%1440>=1250?'late':['docks','park','landmark'].includes(where)?'traveler':'day'};
+  portrait:'a'+face.faces+key,personality,dere,style,base:linked?roleKey(cfg,'work')||'':s.place,routine:home?'day':s.time%1440<360||s.time%1440>=1250?'late':['docks','park','landmark'].includes(where)?'traveler':'day'};
  setGender(c,gender);
  c.name=nameIdeas(cfg,c,'world','given',rng,1)[0]||'Visitor '+(ids.length+1);
  c.form=c.hidden?'Human':species;
@@ -112,13 +113,13 @@ export function introduce(s,c,{duration=60,announce=true,source='encounter'}={})
  if(c.history)memory(s,id,safe.history,'important');
  const greeting=safe.sample||(c.relation!=='stranger'?c.resides?'There you are. I was about to put the kettle on. Want some?':'Hey, '+s.name+'. You have a minute?':{
   tavern:'Hi, I’m '+c.name+'. The window seat just opened up. What can I get you?',market:'I’m '+c.name+'. Looking for anything in particular?',work:'I’m '+c.name+'. Is this your first time here too?',park:'I’m '+c.name+'. Mind if I share this bench?',docks:'I’m '+c.name+'. Are you heading out or just getting in?',veil:'You can see this place too? I’m '+c.name+'.'
- }[s.place]||'Hello. I’m '+c.name+'.');
+ }[placeKind(s.config,s.place)]||'Hello. I’m '+c.name+'.');
  const line=c.name+' · '+c.role+' · '+spots[s.place].name;
  const why=source==='authored'?'':c.resides?'You share this home. '+(c.history||''):
    c.history||({work:campusAt(s.config,s.place)?'A student is checking the same timetable by the notice board.':'A colleague pauses at the start of a shift.',
      tavern:'Someone behind the counter notices you waiting to order.',market:'A seller catches your eye while arranging the display.',
      park:'Someone shifts their bag to make room on the bench.',docks:'A traveler checks the departures board beside you.'
-   }[s.place]||'You cross paths at '+roomTitle(s)+'.');
+   }[placeKind(s.config,s.place)]||'You cross paths at '+roomTitle(s)+'.');
  if(why)p.visit.reason=why;
  note(s,'Met '+line+'.');
  memory(s,id,'Met the traveler at '+spots[s.place].name+'.','important');
@@ -138,7 +139,7 @@ export function meet(s,request='',explicit=false){
  if(!canMeet(s)||!explicit&&cfg.encounters!=='natural')return null;
  const sc=s.scene;
  if(!explicit&&sc.closed&&s.place===sc.place&&s.time>=sc.since&&s.time<sc.until)return null;
- const home=s.place==='home';
+ const home=s.place===playerHome(cfg),kind=placeKind(cfg,s.place);
  const here=present(s);
  if(home&&(!sharesHome(cfg)||ids.some(id=>cast[id].resides))){
     if(explicit&&here.length)return here[0];
@@ -151,14 +152,14 @@ export function meet(s,request='',explicit=false){
     if(s.trip||s.invite||s.awaitAddress||areaKey(s)!=='main'||!request||s.time%1440<420||s.time%1440>=1200)return null;
     if(ids.some(id=>conflicts(s.people[id],s.time-30,s.time+75)||s.people[id].dismissed?.until>s.time))return null;
     if(s.lastEncounter!=null&&s.time-s.lastEncounter<1440)return null;
-    const firstJob=s.place==='work'&&!ids.some(id=>!cast[id].resides&&(cast[id].base==='work'||cast[id].role===cfg.atlas.occupation));
-    const firstErrand=!ids.length&&s.place==='market';
-    const chance=['market','tavern','docks'].includes(s.place)&&(s.roadCount||0)>2&&diceFor([cfg.title,s.place,Math.floor(s.time/1440),s.world||''].join('|'))()<.12;
+    const firstJob=kind==='work'&&!ids.some(id=>!cast[id].resides&&(cast[id].base===s.place||cast[id].role===cfg.atlas.occupation));
+    const firstErrand=!ids.length&&kind==='market';
+    const chance=['market','tavern','docks'].includes(kind)&&(s.roadCount||0)>2&&diceFor([cfg.title,s.place,Math.floor(s.time/1440),s.world||''].join('|'))()<.12;
     if(!firstJob&&!firstErrand&&!chance)return null;
  }
  const resident=ids.find(id=>cast[id].generated&&cast[id].base===s.place&&!cast[id].resides);
  if(!explicit&&(here.length||resident))return null;
- if(!explicit&&(s.time%1440<360||s.time%1440>=1370)&&!['veil','tavern'].includes(s.place))return null;
+ if(!explicit&&(s.time%1440<360||s.time%1440>=1370)&&!['veil','tavern'].includes(kind))return null;
  if(explicit&&here.length&&!/\b(someone new|somebody new|stranger|new person|another)\b/.test(request)){
     const known=here.find(k=>request.toLowerCase().includes(cast[k].role.toLowerCase()));
     if(known)return known;

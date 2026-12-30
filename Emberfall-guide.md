@@ -59,9 +59,23 @@ This is a fictional phone. Real contacts, your microphone and your device’s me
 
 The calendar recognizes common English phrases. For unusual wording, a place you just added, or a date further ahead, record the agreement yourself in **Journal → Plans**. You can add, edit or cancel meetings there. When you first load an earlier version’s save, the game checks the last day of in-world texts once for agreements it can recover. Check anything marked **Recovered from saved texts**.
 
+## Edit or delete a place you already made
+
+Choose **Travel → Places & scenery**. You can also get there from the globe menu or World rules during setup. On larger maps, search for a name or resident.
+
+**Edit a place.** Tap its pencil, or tap the card and choose **Edit place**. For example, open a landmark called Rosewood 402, set **Kind of place** to **Apartment**, pick Kaede as its resident and choose **Save place**. You can rename it, write a new description or move in with **I live here**. To leave your home off the map, turn that switch off and save.
+
+An edit keeps the saved picture and rooms you created. Changing the kind can change the default rooms. A meeting in a room that no longer exists moves to the arrival area. A public place converted to a home stops attracting customers and staff. The new description is available to characters who can see the setting.
+
+**Delete a place.** Tap the place and choose **Delete place**. Review who lives there, who visits and which plans would be cancelled. To keep a plan, cancel the deletion and change its location in **Journal → Plans** first. If you are there, choose where to continue. Confirm **Delete place** to remove the place, its rooms and its saved scenery from this map. No time passes.
+
+Residents keep their identities and memories. You can choose their new addresses later. Old messages stay readable and past meetings keep their previous location. Keep at least one place on your map and finish an active trip before deleting either stop.
+
+**Recover a place.** Tap **Undo deletion** on the map, or **+ → Undo place change** before your next action. Recent changes also have named checkpoints under **+ → Rewind**. A checkpoint opens in a separate scene. Changes to your current scene leave other saved scenes alone. A new scene based on it inherits the updated map.
+
 ## Rooms and goodbyes
 
-To edit a place from anywhere, open **Travel → Places & scenery**, choose a place, and tap **Rooms & areas**. While you’re there, you can also tap the room beside Travel and choose **Edit rooms**.
+To edit rooms from anywhere, open **Travel → Places & scenery**, choose a place, and tap **Rooms & areas**. While you’re there, you can also tap the room beside Travel and choose **Edit rooms**.
 
 - Tap a room to change its name or describe what someone there could see or hear. Other rooms keep their own descriptions. A renamed kitchen still works as a kitchen for the resident’s routine.
 - **Add an area** in the editor adds a room without moving anyone. Each place can have up to 24 extra areas.
@@ -91,7 +105,7 @@ Tap your character or a companion’s portrait to investigate unusual signs. Fol
 
 1. Choose **Travel → Places & scenery → Home or apartment**, then **Home** or **Apartment**. You can also use **Add your own** and choose the kind there.
 2. Check the residents. To create a shared apartment, check both roommates. Leave the name blank to use the suggested one, or type a name like **Hillside 402**. You can create a named place before you have a cast.
-3. Tap **Add to map**. Choose **Rooms & areas** to set up the interior or **Residents** to change who lives there. Your own home stays separate.
+3. Tap **Add to map**. Choose **Rooms & areas** to set up the interior or **Residents** to change who lives there. Turn on **I live here** if you also want to live there.
 4. To move one character later, choose **Edit character → Daily routine → Home address**. Choose **Off the map**, **Shares your home** or a specific address. The new address guides routines and stays connected if you rename the character.
 5. Use **Travel here** to visit. At the front door, **Knock** costs a minute. No one may answer if they are asleep or out. If someone answers, try **Ask to come in**. You choose whether to go with them. For a story where you already have a key, you can also enter manually using **Explore here**.
 

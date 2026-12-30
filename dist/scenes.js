@@ -1,3 +1,4 @@
+import {startKey,placeKeys,storyKey} from './map.js';
 import {cast,ids,present,add,useModel,observe,memory,note,adjust,clamp,spots,advance,day,clock} from './world.js';
 import {socialCues} from './social-cues.js';
 import {newStory,activate,relations,core,themeText} from './settings.js';
@@ -33,7 +34,7 @@ export function openingNarration(cfg,sc){
 export function sceneDefaults(cfg,follow=false){
   const guests=cfg.atlas?[]:['elara','marcus'].filter(k=>cfg.cast[k]),focus=Object.keys(cfg.cast).filter(id=>cfg.cast[id].relation!=='family');
   const kind=follow?'daily':cfg.atlas?'local':cfg.preset==='isekai'&&cfg.magic?'portal':core.every(k=>cfg.cast[k])?'letter':'daily';
-  return {kind,title:'',time:follow?'same':cfg.atlas?'07:00':'19:42',place:cfg.atlas?'home':'tavern',guests,closed:!cfg.atlas,arcs:Object.fromEntries(Object.keys(cfg.cast).map(id=>[id,'Open-ended'])),focus,romance:cfg.romance,dynamic:'organic',tone:'cozy',premise:'',opening:'',follow};
+  return {kind,title:'',time:follow?'same':cfg.atlas?'07:00':'19:42',place:startKey(cfg),guests,closed:!cfg.atlas,arcs:Object.fromEntries(Object.keys(cfg.cast).map(id=>[id,'Open-ended'])),focus,romance:cfg.romance,dynamic:'organic',tone:'cozy',premise:'',opening:'',follow};
 }
 export function invite(s,id){
   const p=s.people[id],c=cast[id];
@@ -52,6 +53,7 @@ export function invite(s,id){
 export function buildScene(cfg,options,prev=null,viaModel=false){
   const sc=structuredClone(options);
   const linked=!!(prev&&sc.follow);
+  if(!placeKeys(cfg).includes(sc.place))sc.place=startKey(cfg);
   if(sc.kind==='letter'&&!core.every(k=>cfg.cast[k]))sc.kind=cfg.atlas?'local':'daily';
   const letter=sc.kind==='letter'&&!linked;
   sc.guests=sc.guests.filter(k=>cfg.cast[k]);sc.focus=sc.focus.filter(k=>cfg.cast[k]);
@@ -69,7 +71,7 @@ export function buildScene(cfg,options,prev=null,viaModel=false){
   }
   if(!sc.title.trim()&&sc.contactFirst)sc.title=(sc.contactMode==='text'?'Text from ':'Call from ')+cfg.cast[sc.contactId].name;
   if(!sc.title.trim())sc.title=sc.kind==='local'&&cfg.atlas?cfg.atlas.lead.title:openers[sc.kind][0];
-  if(letter){sc.time='19:42';sc.place='tavern';sc.guests=['elara','marcus'];sc.closed=false;}
+  if(letter){sc.time='19:42';sc.place=storyKey(cfg,'tavern');sc.guests=['elara','marcus'];sc.closed=false;}
   else if(sc.time!=='same'){
     const [h,m]=sc.time.split(':').map(Number),time=h*60+m;
     if(linked)advance(s,(time-s.time%1440+1440)%1440,false);

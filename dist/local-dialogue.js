@@ -46,7 +46,7 @@ export function localDialogue(ctx,limit){
    character:join([c.personality,c.style,c.interest,c.archetype==='Tsundere'?'Downplays how much you care. Kindness under a dry surface.':c.traits||c.archetype],400),
    voice:trim(ctx.voice,420),
    with:join([who,ctx.initialRelation,ctx.relationship,ctx.sharedHistory],260),
-   now:join(['Day '+ctx.day,ctx.time,ctx.world,ctx.place,ctx.room,ctx.activity,ctx.roomDetails],400),
+   now:join(['Day '+ctx.day,ctx.time,ctx.world,ctx.place,ctx.room,ctx.activity,trim(ctx.roomDetails,160),trim(ctx.placeDetails,190)],460),
    home:ctx.yourHome?join([ctx.yourHome.name,ctx.yourHome.sharedWithPlayer?'shared with player':ctx.yourHome.kind,ctx.yourHome.housemates?.join(', ')],180):undefined,
    agreements:ctx.currentMeeting&&!ctx.plansWithPlayer?.tentative?undefined:schedule(ctx.plansWithPlayer),
    outcome:trim(ctx.outcome,460),doNotRepeat:trim(ctx.avoidRepeating,230),

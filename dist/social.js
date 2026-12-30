@@ -1,3 +1,4 @@
+import {roleKey,placeKind} from './map.js';
 // Everyday conversations have consequences even without a dialogue provider.
 // Stored plans use stable character IDs, absolute game minutes and place IDs.
 import {formatMoney} from './regions.js';
@@ -48,7 +49,7 @@ function canRepay(s,a,b){
 export function appointment(s,id,t){
  const e=s?.people?.[id]?.life?.meeting;
  if(!e||t<e.time||t>=e.time+30||e.status==='missed')return null;
- return {place:e.place,task:'Meeting '+s.config.cast[e.other].name,reason:e.place==='park'?'They planned a walk together.':'They agreed to catch up over a drink.'};
+ return {place:e.place,task:'Meeting '+s.config.cast[e.other].name,reason:placeKind(s.config,e.place)==='park'?'They planned a walk together.':'They agreed to catch up over a drink.'};
 }
 export function socialNotes(s,id){
  const l=life(s,id),e=l.meeting,lines=[];
@@ -101,10 +102,11 @@ function exchange(s,cast,a,b,place){
  const at=(day+(s.time%1440>meetTime-60?1:0))*1440+meetTime;
  const existing=x.meeting||y.meeting||[a,b].some(id=>conflicts(s.people[id],at,at+30));
  // Late shifts and existing arrangements take priority over a new invitation.
- if(!existing&&both(s,a,b)>=42&&cast[a].routine!=='late'&&cast[b].routine!=='late'&&
+ const destination=roleKey(s.config,seed%2?'park':'tavern')||roleKey(s.config,seed%2?'tavern':'park');
+ if(destination&&!existing&&both(s,a,b)>=42&&cast[a].routine!=='late'&&cast[b].routine!=='late'&&
     !x.encounters.slice(0,2).some(r=>r.topic==='plans'||r.topic==='meeting')&&
     (cast[a].goal==='social'||cast[b].goal==='social'||seed%4===0)){
-   const destination=seed%2?'park':'tavern',spot=placeName(s,destination);
+   const spot=placeName(s,destination);
    const details={place:destination,time:at,status:'planned'};
    x.meeting={...details,other:b};y.meeting={...details,other:a};
    return act('plans','Could we catch up after work?','Let’s meet at '+spot+' '+when(s,at)+'.',

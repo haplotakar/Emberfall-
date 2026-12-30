@@ -1,43 +1,45 @@
 import {fold} from './regions.js';
 
-// A card has one current home. Keep the original shared-home flag for
-// existing saves. A custom home is a stable map key, independent of its name.
-export const residenceType=kind=>kind==='home'||kind==='apartment';
-export const residence=(cfg,key)=>!!cfg?.atlas&&residenceType(cfg.atlas.extra?.[key]?.kind);
+import {playerHome,placeKind,isAddress,residenceType,roleKey} from './map.js';
+export {residenceType};
+
+// Private addresses have a front door. Only the player's own household can
+// use the shared-home flag from earlier versions of the game.
+export const residence=(cfg,key)=>isAddress(cfg,key)&&key!==playerHome(cfg);
 export function homeOf(cfg,id){
  if(!cfg?.atlas)return null;
- if(id==='player')return 'home';
+ const mine=playerHome(cfg);
+ if(id==='player')return mine;
  const c=cfg.cast?.[id];
- return c?.homeKey&&residence(cfg,c.homeKey)?c.homeKey:c?.resides?'home':null;
+ return c?.homeKey&&residence(cfg,c.homeKey)?c.homeKey:c?.resides?mine:null;
 }
-export const household=(cfg,key)=>Object.keys(cfg.cast||{}).filter(id=>homeOf(cfg,id)===key);
+export const household=(cfg,key)=>key?Object.keys(cfg.cast||{}).filter(id=>homeOf(cfg,id)===key):[];
 export function householdLabel(cfg,key){
- if(!cfg.atlas||key!=='home'&&!residence(cfg,key))return '';
+ if(!isAddress(cfg,key))return '';
  const names=household(cfg,key).map(id=>cfg.cast[id].name);
- if(key==='home')names.unshift('You');
+ if(key===playerHome(cfg))names.unshift('You');
  return names.length?names.join(', '):'No residents assigned';
 }
-export function moveIn(c,key){
- const next={...c,resides:key==='home'};
+export function moveIn(c,key,mine='home'){
+ const next={...c,resides:!!key&&key===mine};
  delete next.homeKey;
- if(key&&key!=='home')next.homeKey=key;
+ if(key&&key!==mine)next.homeKey=key;
  return next;
 }
 export function setHousehold(cfg,key,members){
- const selected=new Set(members);
- if(!cfg.atlas||selected.size&&key!=='home'&&!residence(cfg,key))throw Error('Choose a home or apartment first.');
+ const selected=new Set(members),mine=playerHome(cfg);
+ if(!cfg.atlas||selected.size&&!isAddress(cfg,key))throw Error('Choose a home or apartment first.');
  for(const id of selected)if(!Object.hasOwn(cfg.cast,id))throw Error('Select a character in this world.');
  const cast={...cfg.cast};
  for(const [id,c] of Object.entries(cast)){
-   if(selected.has(id))cast[id]=moveIn(c,key);
-   else if(c.homeKey===key||key==='home'&&c.resides)cast[id]=moveIn(c,null);
-   // Converting a former shop to a residence must not bring its staff back.
-   if(c.base===key&&residence(cfg,key))cast[id]={...cast[id],base:'work'};
+   if(selected.has(id))cast[id]=moveIn(c,key,mine);
+   else if(c.homeKey===key||key===mine&&c.resides)cast[id]=moveIn(c,null,mine);
+   if(c.base===key&&isAddress(cfg,key))cast[id]={...cast[id],base:roleKey(cfg,'work')||''};
  }
  return {...cfg,cast};
 }
 export function suggestedAddress(cfg,kind,members){
- const names=members.map(id=>cfg.cast[id]?.name?.trim()).filter(Boolean);
+ const names=members.map(id=>(id==='player'?cfg.player:cfg.cast[id])?.name?.trim()).filter(Boolean);
  if(!names.length)return '';
  const what=kind==='apartment'?'Apartment':'Home';
  const owner=names.length===1?names[0]:names.length===2?names.map(n=>n.split(/\s/)[0]).join(' & '):names[0].split(/\s/)[0]+' and friends';
@@ -47,7 +49,7 @@ export function homeContext(cfg,id){
  const key=homeOf(cfg,id);
  if(!key)return;
  const others=household(cfg,key).filter(person=>person!==id).map(person=>cfg.cast[person].name);
- return {name:cfg.locations[key],kind:cfg.atlas.extra?.[key]?.kind||'home',sharedWithPlayer:key==='home',
+ return {name:cfg.locations[key],kind:placeKind(cfg,key),sharedWithPlayer:key===playerHome(cfg),
     housemates:others.length?others.slice(0,8):undefined};
 }
 
@@ -71,7 +73,7 @@ export function homeReference(cfg,line,id,who='player'){
  };
  // Explicit labels win over abbreviations, even when two people share a
  // first name. A label like "My apartment" still depends on the speaker.
- const label=Object.entries(cfg.locations).filter(([k,v])=>(residence(cfg,k)||k==='home')&&fold(v)&&(' '+text+' ').includes(' '+fold(v)+' ')).sort((a,b)=>b[1].length-a[1].length)[0];
+ const label=Object.entries(cfg.locations).filter(([k,v])=>isAddress(cfg,k)&&fold(v)&&(' '+text+' ').includes(' '+fold(v)+' ')).sort((a,b)=>b[1].length-a[1].length)[0];
  if(label&&!possessive.test(fold(label[1]))&&!/^(home|house|apartment|flat|cottage|residence)$/.test(fold(label[1])))return {key:label[0],name:label[1]};
  const byName=named.exec(text);
  if(byName){
@@ -86,9 +88,12 @@ export function homeReference(cfg,line,id,who='player'){
  if(direct){
    if(direct==='my'||direct==='mine')return address(speaker);
    if(direct==='your'||direct==='yours')return address(listener);
-   if(direct==='our'&&homeOf(cfg,id)==='home')return address('player');
+   if(direct==='our'&&playerHome(cfg)&&homeOf(cfg,id)===playerHome(cfg))return address('player');
    return {unmapped:'Home address'};
  }
+ // The word “home” follows the speaker after a move, even if a former
+ // address is still literally named Home.
+ if(/\b(?:go|going|head|heading|come|coming|walk|walking|ride|drive|fly|return|get|stay|at)(?: back)? home(?=$| (?:now|today|later|tonight|tomorrow|with|together|soon|by|at|after|before|for|to|and)\b)/.test(text))return address(speaker);
  // Bare invitations refer to a home. "Stop by the café" has its own destination.
  if(/\b(?:come over|coming over|stop by|drop by|swing by|come round)(?=$| (?:please|now|later|today|tomorrow|tonight|for|after|before|in \d|at (?:\d|noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)))/.test(text)){
    return address(/\bi (?:m |ll |am |will |could |can |want to )?(?:come over|coming over|stop by|drop by|swing by|come round)\b/.test(text)?listener:speaker);

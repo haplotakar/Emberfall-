@@ -2,7 +2,7 @@
 // daily planner, which is regenerated at midnight. Only the parties know it.
 export const waitingTime=60;
 export const planLimit=40;
-export const openPlan=a=>a.status==='confirmed'||a.status==='kept';
+export const openPlan=a=>!a.formerPlace&&(a.status==='confirmed'||a.status==='kept');
 export const meetingAt=(person,t)=>person?.arrangements?.find(a=>openPlan(a)&&t>=a.depart&&t<a.until);
 export const conflicts=(person,start,end,skip=null)=>person?.arrangements?.find(a=>a!==skip&&openPlan(a)&&a.depart<end&&a.until>start);
 export const planTimes=p=>(p.arrangements||[]).filter(openPlan).flatMap(a=>[a.depart,a.time,a.arrival,a.until]).map(t=>t%1440);

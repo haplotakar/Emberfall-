@@ -1,3 +1,4 @@
+import {placeTitles,playerHome,isAddress} from './map.js';
 // Extra fields are optional so earlier Emberfall saves keep working.
 import {planLimit} from './agenda.js';
 import {residence} from './residences.js';
@@ -17,6 +18,20 @@ export function validateExtras(s,valid){
  const c=s.config,places=placeKeys(c),stage=k=>places.includes(k);
  const actor=id=>member(c.cast,id)&&member(s.people,id),person=id=>id==='player'||actor(id);
  const sc=s.scene,phone=s.phone;
+ if(c.atlas){
+   const a=c.atlas;
+   if(a.removed!=null){
+     valid(Array.isArray(a.removed)&&new Set(a.removed).size===a.removed.length&&a.removed.every(k=>
+       member(placeTitles,k)&&!stage(k)&&![c.locations,a.names,a.descriptions].some(obj=>member(obj,k))));
+   }
+   if(a.kinds!=null)valid(map(a.kinds)&&Object.entries(a.kinds).every(([k,v])=>
+     member(placeTitles,k)&&stage(k)&&(member(siteTypes,v)||k==='veil'&&v==='veil')));
+   if(Object.hasOwn(a,'playerHome'))valid(a.playerHome===null||stage(a.playerHome)&&isAddress(c,a.playerHome));
+   if(a.kinds||a.removed){
+     valid(places.length>0&&Object.keys(c.locations).every(stage));
+     for(const card of Object.values(c.cast))valid((!card.resides||!!playerHome(c))&&(!card.base||!isAddress(c,card.base)));
+   }
+ }
  if(c.atlas?.roomEdits!=null){
    const layouts=c.atlas.roomEdits;
    valid(map(layouts)&&Object.keys(layouts).length<=places.length);
@@ -42,7 +57,10 @@ export function validateExtras(s,valid){
    if(p.arrangements!=null){
      valid(Array.isArray(p.arrangements)&&p.arrangements.length<=planLimit);
      for(const a of p.arrangements){
-       valid(map(a)&&range(a.created,0,s.time)&&range(a.time,a.created,1e12)&&stage(a.place)&&area(a.place,a.room)&&short(a.title,70)&&
+       const archived=a?.place===null&&short(a.formerPlace,99)&&short(a.formerRoom,48)&&a.room==='main'&&
+         (['cancelled','missed'].includes(a.status)||a.status==='kept'&&a.until<=s.time);
+       valid(map(a)&&range(a.created,0,s.time)&&range(a.time,a.created,1e12)&&(archived||
+         a.formerPlace==null&&a.formerRoom==null&&stage(a.place)&&area(a.place,a.room))&&short(a.title,70)&&
          ['confirmed','kept','missed','cancelled'].includes(a.status)&&['manual','text','call','room'].includes(a.channel)&&['player','npc'].includes(a.from));
        valid(range(a.depart,a.created,a.time)&&range(a.arrival,a.time,a.time+10080)&&range(a.until,a.arrival,a.arrival+1440));
        if(a.original!=null)valid(map(a.original)&&['player','npc'].includes(a.original.from)&&
@@ -145,9 +163,9 @@ export function stripCard(c){
  if(c.outfits)out.outfits=Object.fromEntries(Object.entries(c.outfits).map(([k,item])=>[k,{...item,portrait:'',illustration:''}]));
  return out;
 }
-export function reattachArt(then,now){
+export function reattachArt(then,now,renamedPlace){
  const keys=placeKeys(then);
- if(now.placeImages)then.placeImages=Object.fromEntries(Object.entries(now.placeImages).filter(([k])=>keys.includes(k)&&then.locations?.[k]===now.locations?.[k]));
+ if(now.placeImages)then.placeImages={...Object.fromEntries(Object.entries(now.placeImages).filter(([k])=>keys.includes(k)&&(k===renamedPlace||then.locations?.[k]===now.locations?.[k]))),...then.placeImages};
  for(const id of ['player',...Object.keys(then.cast)]){
    const before=id==='player'?then.player:then.cast[id];
    const current=id==='player'?now.player:now.cast[id];

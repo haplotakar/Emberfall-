@@ -1,3 +1,4 @@
+import {placeKind} from './map.js';
 import {areaKey,mentionedRoom,campusAt} from './rooms.js';
 import {homeReference} from './residences.js';
 import {fold} from './regions.js';
@@ -65,7 +66,7 @@ export function planPlace(s,line,allowHere=true,previous=null,id=null,who='playe
  if(address?.unmapped)return address;
  if(address?.key)return {place:address.key,room:mentionedRoom(s,address.key,line)||'main'};
  const normalized=fold(line),words=' '+normalized+' ';
- const names=Object.entries(cfg.locations).filter(([k])=>k!=='veil'||cfg.magic).sort((a,b)=>b[1].length-a[1].length);
+ const names=Object.entries(cfg.locations).filter(([k])=>placeKind(cfg,k)!=='veil'||cfg.magic).sort((a,b)=>b[1].length-a[1].length);
  const exact=names.find(([,name])=>fold(name)&&words.includes(' '+fold(name)+' '));
  let place=exact?.[0];
  const here=allowHere&&cfg.atlas&&mentionedRoom(s,s.place,line);
@@ -94,8 +95,8 @@ export function planPlace(s,line,allowHere=true,previous=null,id=null,who='playe
    // Reuse a proposed venue for short directions such as “at the gate”.
    // A station, campus and garden can all have one.
    const withoutGate=phrase.replace(/\b(?:the |main |front |entrance )?gates?\b/g,' ');
-   if(!place&&previous?.place&&mentionedRoom(s,previous.place,line)&&!names.some(([k])=>placeAliases(k).test(withoutGate)))place=previous.place;
-   if(!place)place=names.find(([k])=>placeAliases(k).test(k==='docks'&&cfg.atlas?withoutGate:phrase)||k==='tavern'&&/\b(?:cafe|tavern)\b/.test(phrase))?.[0];
+   if(!place&&previous?.place&&mentionedRoom(s,previous.place,line)&&!names.some(([k])=>placeAliases(k,cfg).test(withoutGate)))place=previous.place;
+   if(!place)place=names.find(([k])=>placeAliases(k,cfg).test(placeKind(cfg,k)==='docks'&&cfg.atlas?withoutGate:phrase)||placeKind(cfg,k)==='tavern'&&/\b(?:cafe|tavern)\b/.test(phrase))?.[0];
    if(!place&&allowHere&&/\b(?:here|this spot|right here|same place)\b/.test(phrase))return {place:s.place,room:areaKey(s)};
    if(!place&&allowHere&&mentionedRoom(s,s.place,phrase))place=s.place;
  }

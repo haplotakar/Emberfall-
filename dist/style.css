@@ -119,6 +119,7 @@ dialog::backdrop{background:#030610ba;backdrop-filter:blur(5px)}
 .pfoot{border-top:1px solid var(--line);justify-content:flex-end}
 .pbody{padding:22px;display:flex;flex-direction:column;gap:15px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
 .pbody>*{flex-shrink:0}
+.panelAlert{flex:none;padding:10px 18px;background:#37252e;border-top:1px solid #7a4953;color:#ffceca;font-size:.94rem;line-height:1.4;overflow-wrap:anywhere}
 .pbody p,.row,.toggle,.field,.hint{line-height:1.52}
 .pbody p{color:#d2d6df}
 .pbody h3{margin-top:8px}
@@ -587,3 +588,21 @@ body.intro #studioBadge{left:14px;right:auto}
 
 .areaChoice small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .areaChoice span{min-width:0;overflow-wrap:anywhere}
+.placeTile{position:relative;display:grid;min-width:0}
+.placeTile .card{min-width:0;width:100%}
+.placeTile[hidden]{display:none}
+.undoPlace{border-color:#dda96773;color:var(--gold);background:#bb864412}
+.undoPlace small{overflow-wrap:anywhere}
+#findPlace{min-height:46px}
+.placeTile .ib.tileEdit{position:absolute;right:6px;top:6px;width:44px;height:44px;min-height:44px;background:#121623ed;border-radius:50%;border:1px solid #ffdc9959;box-shadow:0 2px 8px #0005;color:#ffda96}
+.placeTile .ib.tileEdit:focus-visible{outline:3px solid #ffe5af}
+.managePlace{gap:9px}
+.managePlace button{padding-inline:6px;gap:7px}
+.placeRemoval{display:flex;gap:13px;align-items:center;min-width:0}
+.placeRemoval .land{width:32%;height:78px;border-radius:12px;flex:none}
+.placeRemoval h3,.placeEffects,#household small{overflow-wrap:anywhere}
+.placeEffects{display:grid;padding:15px;border:1px solid #ffffff21;background:#ffffff06;border-radius:14px;gap:12px}
+.placeEffects:empty{display:none}
+.placeEffects small{display:block;margin-top:4px}
+.placeEffects strong{font-weight:600;color:#fbd39a}
+@media(max-width:370px){.managePlace button{font-size:.9rem}.managePlace button svg{width:17px;height:17px}.managePlace{gap:6px}}

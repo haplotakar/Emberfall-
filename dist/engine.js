@@ -1,3 +1,5 @@
+import {playerHome,placeKind,roleKey,storyKey,startKey,isAddress} from './map.js';
+import {destination} from './discovery.js';
 import {laterPlan} from './plan-language.js';
 import {roomMove,farewell,areaKey} from './rooms.js';
 import {homeReference,homeOf} from './residences.js';
@@ -94,11 +96,11 @@ function discovery(s){
 }
 function search(s,random){
   if(discovery(s))return;
-  if(s.quest.free&&s.place!=='market'){
+  if(s.quest.free&&placeKind(s.config,s.place)!=='market'){
     const ok=check(s,'Insight',1,10,random);
     return add(s,'narrator',ok?'You notice a set of fresh footprints doubling back on themselves. Someone has been pacing.':'Nothing stands out above the ordinary bustle.');
   }
-  if(s.place==='docks'){
+  if(s.place===storyKey(s.config,'docks')&&!s.quest.free){
     if(s.quest.resolved||s.bag.receipt)return add(s,'narrator','The little box holds only a few crumpled ferry tickets and a dried sprig of rosemary.');
     const key=!!s.bag.key;
     if(!key&&!check(s,'Dexterity',Math.min(10,2+s.quest.attempts*4),11,random)){
@@ -110,7 +112,7 @@ function search(s,random){
     add(s,'narrator',(key?'The brass key turns easily. ':'The hinge gives way. ')+'Below a bundle of ferry tickets lies a receipt bearing Darius’s signature. “Riverside Tavern. Paid in full.”');
     add(s,'event','Signed receipt added to your pack');return;
   }
-  if(s.place==='market'){
+  if(placeKind(s.config,s.place)==='market'){
     if(!s.foundGold){s.foundGold=true;s.coins+=2;add(s,'narrator','Two gold coins glint in a crack between the cobbles. No one comes forward to claim them.');add(s,'event','+2 gold');}
     else add(s,'narrator','An old price list hangs beside the stalls. Starflowers cost 2 gold, bread costs 1, and a herbal tonic costs 3.');
   }else if(s.quest.resolved)add(s,'narrator','The shelves are freshly dusted. A polished bronze seal rests by the till.');
@@ -120,9 +122,9 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
   const has=id&&present(s).includes(id);
   const say=(reply)=>answer(s,id,raw,reply,requests,{fixed:true,action});
   if(/^(?:i )?(?:look around|look about|survey|take in|check surroundings|look$|observe the|examine the room|explore|scan the)/.test(a)){
-    if(s.place==='home'&&areaKey(s)==='main'&&sharesHome(s.config)&&!present(s).length)meet(s);
+    if(s.place===playerHome(s.config)&&areaKey(s)==='main'&&sharesHome(s.config)&&!present(s).length)meet(s);
     arrival(s);discovery(s);
-    if(s.place==='tavern'&&!s.quest.resolved&&present(s).includes('elara'))add(s,'narrator','A curl of red sealing wax lies on the counter. The stamp shows a pair of scales.');
+    if(placeKind(s.config,s.place)==='tavern'&&!s.quest.resolved&&present(s).includes('elara'))add(s,'narrator','A curl of red sealing wax lies on the counter. The stamp shows a pair of scales.');
     return;
   }
   const skillTask=action&&(
@@ -142,21 +144,24 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
   }
   if(action&&/\b(eat|use|drink|consume)\b/.test(a)&&/bread|tonic|potion/.test(a))return use(s,/bread/.test(a)?'bread':'tonic');
   if(action&&/^(?:i )?(?:buy|purchase|get|pick up) (?:a |some |an )?(?:starflower|flower|bread|tonic|herbal tonic)/.test(a)){
-    if(s.place!=='market')return add(s,'narrator','The stalls in Market Square sell those.');
+    if(placeKind(s.config,s.place)!=='market'){
+      const market=spots[roleKey(s.config,'market')];
+      return add(s,'narrator',market?'You can buy those at '+market.name+'.':'Add a shop or market in Places & scenery to buy supplies.',{literal:true});
+    }
     const k=/flower/.test(a)?'flower':/bread/.test(a)?'bread':'tonic',price={bread:1,flower:2,tonic:3}[k];
     if(s.coins<price)return add(s,'event','Not enough gold.');
     s.coins-=price;grant(s,k);return add(s,'event',items[k].name+' added to your pack   ·   −'+price+' gold');
   }
   // A player checking a watch or picking up a cup hasn't elected to
   // search for clues. In authored worlds reserve the roll for investigation.
-  const investigateSpot=s.config.atlas?
+  const investigateSpot=s.config.atlas&&s.quest.free?
     /^(?:i )?(?:search|investigate|rummage|look (?:for (?:clues?|evidence)|under)|(?:inspect|examine|check) (?:the )?(?:room|area|site|surroundings|clues?|evidence))\b/.test(a):
     /\b(search|investigate|inspect|open|unlock|check|examine|use|look for|look under|pick|pry|break into|rummage)\b/.test(a);
   if(action&&investigateSpot&&!/\b(eyes|door|bag|inventory)\b/.test(a))return search(s,random);
   if(action&&/^(?:i )?(?:work(?: (?:a |the |my |another |one )?(?:shift|hour|job|overtime|here)\b| (?:for|at|until)\b|$)|earn (?:some )?gold|help unload)/.test(a)){
     advance(s,59);s.coins+=3;add(s,'event','One hour of work   ·   +'+formatMoney(s.config,3),{literal:true});
     if(s.config.atlas)return add(s,'narrator','An hour of work is done. Your earnings are in your pocket.');
-    return add(s,'narrator',s.place==='docks'?'The last crate lands on the jetty. A deckhand counts three coins into your hand.':s.place==='market'?'A fruit seller pays you for an hour of sorting apples.':'The kitchen pays you for an hour of washing up.');
+    return add(s,'narrator',s.place==='docks'?'The last crate lands on the jetty. A deckhand counts three coins into your hand.':placeKind(s.config,s.place)==='market'?'A fruit seller pays you for an hour of sorting apples.':'The kitchen pays you for an hour of washing up.');
   }
   if(id&&!has)return add(s,'narrator',cast[id].name+' isn’t here. Try asking someone where to find them.');
   if(action&&/\b(steal|pickpocket|punch|attack|hit|swing|fight|kick|slap|strike|stab|throw .* at|draw .*sword)\b/.test(a)&&has){
@@ -171,8 +176,8 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
     if(!success){s.hp=Math.max(0,s.hp-3);add(s,'event','−3 health');}
     say(success?'“Back off!” '+cast[id].name+' stumbles out of reach, watching your hands.':'“What are you doing?” '+cast[id].name+' shoves you hard against a post.');
     if(!s.hp){
-      const lost=Math.min(3,s.coins);s.coins-=lost;advance(s,120,false);s.hp=5;s.place='tavern';delete s.room;observe(s);
-      add(s,'narrator','You come to on a bench in the tavern two hours later. Someone has bandaged your head. The healer took '+formatMoney(s.config,lost)+'.',{literal:true});arrival(s);
+      const lost=Math.min(3,s.coins);s.coins-=lost;advance(s,120,false);s.hp=5;s.place=roleKey(s.config,'tavern')||startKey(s.config);delete s.room;observe(s);
+      add(s,'narrator','You come to at '+spots[s.place].name+' two hours later. Someone has bandaged your head. The healer took '+formatMoney(s.config,lost)+'.',{literal:true});arrival(s);
     }
     return;
   }
@@ -189,7 +194,7 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
     if(!paid&&!s.bag.receipt)return add(s,'event','You haven’t found the receipt yet.');
     return say(settle(s,id,paid));
   }
-  if(s.place==='tavern'&&/\b(drink|whisk[e]?y|beer|ale|wine|cider|mead|water|the usual|pint|glass of|a round)\b/.test(a)&&!/\b(what|why|where|who|don'?t|no|without|trouble|letter|rather|not)\b/.test(a)&&(!id||id==='elara')){
+  if(placeKind(s.config,s.place)==='tavern'&&/\b(drink|whisk[e]?y|beer|ale|wine|cider|mead|water|the usual|pint|glass of|a round)\b/.test(a)&&!/\b(what|why|where|who|don'?t|no|without|trouble|letter|rather|not)\b/.test(a)&&(!id||id==='elara')){
     if(!has)return add(s,'narrator','Nobody is behind the bar just now.');
     const cost=s.bag.token||a.includes('water')?0:1;
     if(s.coins<cost)return say('“Water’s always free.”');
@@ -338,7 +343,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
       const die=1+Math.floor(random()*sides);
       add(s,'roll','d'+sides+'   ·   You rolled '+die,{die,sides,rolledOn:s.turn});return finish();
     }
-    const directed=Object.keys(spots).find(k=>new RegExp('(?:^|\\s)'+k+'(?:$|\\s|[,.!?])').test(a));
+    const directed=(s.config.atlas&&destination(s.config,parsed.actions.join(' '))?.key)||Object.keys(spots).find(k=>!isAddress(s.config,k)&&placeKind(s.config,k)===k&&new RegExp('(?:^|\\s)'+k+'(?:$|\\s|[,.!?])').test(a));
     const ref=homeReference(s.config,parsed.actions.join(' '),targetOf(s,canonical(visible),target));
     if(ref?.unmapped&&/\b(walk|head|return|visit|go|travel|move|run|enter|ride|fly|teleport)\b/.test(a)&&!laterPlan(visible)){
       add(s,'event','Choose a home in Places & scenery and assign the resident. Use their full name if two people share a name.',{literal:true});
@@ -369,7 +374,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
 
   const here=present(s);
   let id=targetOf(s,canonical(visible).replaceAll('*',''),target);
-  if(!target&&s.place==='tavern'&&here.includes('elara')&&/\b(order|ale|whisk[e]?y|beer|cider|mead|drink|wine|the usual)\b/.test(a)&&!ids.some(x=>a.includes(x)))id='elara';
+  if(!target&&placeKind(s.config,s.place)==='tavern'&&here.includes('elara')&&/\b(order|ale|whisk[e]?y|beer|cider|mead|drink|wine|the usual)\b/.test(a)&&!ids.some(x=>a.includes(x)))id='elara';
   if(!target&&/receipt|pay.*debt/.test(a)&&!ids.some(x=>a.includes(x))&&/give|show|present|hand|offer|pay|settle/.test(a))id=here.find(key=>['elara','darius'].includes(key))||id;
   const magicalReply=(speaker,text,quiet=false)=>answer(s,speaker,visible,text,requests,{fixed:true,action,quiet});
   if(useMagic(s,a,id,check,random,action,magicalReply)){
@@ -408,18 +413,19 @@ export function suggestions(s){
   const taker=here.find(id=>['elara','darius'].includes(id));
   if(!q.resolved){
     if(s.bag.receipt&&taker)tip('Show receipt','Show the receipt to '+cast[taker].name,'scroll','do',taker);
-    if(s.place==='docks'&&!s.bag.receipt){
+    const box=storyKey(s.config,'docks'),host=storyKey(s.config,'tavern');
+    if(s.place===box&&!s.bag.receipt){
       if(here.includes('nia')&&!s.bag.key)tip('Ask for the key','Can I have the key to the box?','key','say','nia');
       tip(s.bag.key?'Unlock the box':'Search the box','Open the brass box','search');
     }
     if(here.includes('elara')&&!q.stage)tip('Ask about the letter','What’s in the letter?','chat','say','elara');
     if(here.includes('marcus')&&q.stage===1)tip('Ask '+cast.marcus.name,'What do you know about the receipt?','chat','say','marcus');
-    if(q.stage>=2&&!s.bag.receipt&&s.place!=='docks')tip('Go to the docks','Walk to the docks','map');
-    if(s.bag.receipt&&!taker)tip('Go to the tavern','Walk to the tavern','map');
+    if(q.stage>=2&&!s.bag.receipt&&s.place!==box)tip('Go to '+(s.config.atlas?spots[box].name:'the docks'),'Walk to '+(s.config.atlas?spots[box].name:'the docks'),'map');
+    if(s.bag.receipt&&!taker&&s.place!==host)tip('Go to '+(s.config.atlas?spots[host].name:'the tavern'),'Walk to '+(s.config.atlas?spots[host].name:'the tavern'),'map');
     if(taker&&q.stage>0&&!s.bag.receipt)tip('Pay the debt · '+formatMoney(s.config,8),'Pay the debt','coins','do',taker);
   }
-  if(s.place==='tavern'&&here.includes('elara'))tip('Order a drink','Order a drink','cup','do','elara');
-  if(s.place==='market')tip('Buy a flower · '+formatMoney(s.config,2),'Buy a flower','flower');
+  if(placeKind(s.config,s.place)==='tavern'&&here.includes('elara'))tip('Order a drink','Order a drink','cup','do','elara');
+  if(placeKind(s.config,s.place)==='market')tip('Buy a flower · '+formatMoney(s.config,2),'Buy a flower','flower');
   if(q.free&&here.length){
     const id=here.includes(s.last)?s.last:here[0];
     if(s.people[id].confessed){tip('Accept the date','Yes, I feel the same.','heart','say',id);tip('Stay friends','Let’s stay friends.','chat','say',id);}
@@ -430,12 +436,15 @@ export function suggestions(s){
   if(q.free&&s.usingModel&&here.length)return [...questMoves(s),...tips].slice(0,3);
   if(q.resolved&&here.length)tip('Share a joke','Tell a joke','chat','do',here.includes(s.last)?s.last:here[0]);
   if(q.free&&s.config.atlas){
-    const a=s.config.atlas,home=s.place==='home';
+    const a=s.config.atlas,home=s.place===playerHome(s.config);
     if(!here.length&&canMeet(s)&&(!home||sharesHome(s.config)))tip(home?'Find my housemate':'Meet someone','Meet someone new','group');
     if(s.scene?.kind==='local'&&!s.discovery){
       if(s.place===a.lead.at)tip('Investigate','Look around','search');
       else tip('Visit '+spots[a.lead.at].name,'Go to '+spots[a.lead.at].name,'map');
-    }else if(!here.length&&s.place!=='tavern')tip('Visit '+spots.tavern.name,'Go to '+spots.tavern.name,'map');
+    }else if(!here.length){
+      const tavern=roleKey(s.config,'tavern');
+      if(tavern&&s.place!==tavern)tip('Visit '+spots[tavern].name,'Go to '+spots[tavern].name,'map');
+    }
   }
   if(!here.length)tip('Wait an hour','Wait 1 hour','hourglass');
   tip('Look around','Look around','eye');

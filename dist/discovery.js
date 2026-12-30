@@ -80,7 +80,7 @@ export function offerSite(cfg,n=0){
 export function destination(cfg,visible){
  const plain=String(visible||'').slice(0,2000);
  const text=' '+fold(plain)+' ';
- const labels=Object.entries(cfg.locations||{}).filter(([key])=>key!=='veil'||cfg.magic).sort((a,b)=>b[1].length-a[1].length);
+ const labels=Object.entries(cfg.locations||{}).filter(([key])=>key!=='veil'||cfg.magic||cfg.atlas?.kinds?.veil&&cfg.atlas.kinds.veil!=='veil').sort((a,b)=>b[1].length-a[1].length);
  const match=labels.find(([,name])=>name&&text.includes(' '+fold(name)+' '));
  if(cfg.atlas){
    const candidates=[];

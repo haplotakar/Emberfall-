@@ -58,6 +58,20 @@ export function toast(msg){
   const t=$('#toast');t.textContent=msg;t.hidden=false;
   clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,3800);
 }
+// A modal is in the browser's top layer, above the ordinary page toast.
+export function panelAlert(message){
+  const body=$('#panel[open] .pbody');
+  if(!body)return toast(message);
+  let alert=$('#panel .panelAlert');
+  if(!alert){
+    alert=document.createElement('div');
+    alert.className='panelAlert';
+    alert.setAttribute('role','alert');
+    body.after(alert);
+    body.addEventListener('input',()=>alert.remove(),{once:true});
+  }
+  alert.textContent=message;
+}
 export function panel(title,html,foot='',back='',wide=false,header=''){
   const p=$('#panel');p.className=wide?'wide':'';
   p.innerHTML='<div class="phead">'+(back?ib(back,'back','Back'):'')+'<h2>'+esc(title)+'</h2>'+header+ib('close','close','Close')+'</div><div class="pbody">'+html+'</div>'+(foot?'<div class="pfoot">'+foot+'</div>':'');

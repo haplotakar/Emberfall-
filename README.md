@@ -10,17 +10,26 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
-## Homes and editable rooms in 0.3.11
+## Edit or delete existing places in 0.3.12
+
+Open **Travel → Places & scenery**. The pencil on a card opens the editor. Tap the card itself for **Edit place**, **Delete place**, **Rooms & areas**, residents and scenery. Larger maps can be searched by place or resident.
+
+* Change a generated destination or an old discovery into a home, apartment, shop or another kind of place. Your description guides the characters present, the narrator and future pictures. Your saved artwork and custom rooms stay with the place.
+* Check **I live here** to move in. Select the characters who should live at that address. Former housemates keep their own addresses. Public routines stop sending shoppers or workers to a converted residence.
+* Choose **Delete place** to review affected residents, visits and appointments. If you are there, pick where to continue. Residents lose the address, visits end and outstanding plans there are cancelled. Messages, memories and past meetings keep their history. The clock stays put.
+* **Undo deletion** brings the place back immediately. **+ → Rewind** can reopen a recent map in a separate scene. Keep at least one destination, and finish a trip before deleting one of its stops.
+
+[See the Android screens and a worked example](docs/places/README.md)
+
+## Homes and rooms
 
 1. In **Travel → Places & scenery → Home or apartment**, choose a type and select who lives there. Leave the name blank for a suggestion based on the residents. You can also add an empty place by giving it a name.
 2. Open the new place and choose **Rooms & areas**. Tap any room to change its name or description. **Add an area** creates a new room without moving anyone. Every generated place can have up to 24 extra areas.
 3. Choose **Travel here**. You arrive at the front door. **Knock** takes one game minute. A resident who is home and available can answer. **Ask to come in** can lead to a choice to walk inside with them.
 
-[See the Android screens and a worked example](docs/places/README.md)
+A character can share your home, live at a separate address with other people, or live off the map. Change **Edit character → Daily routine → Home address** to move them. Each character has one primary home. New residents follow their own schedules. Automatic strangers do not appear at added homes. Room controls are available for manual storytelling even when no one answers.
 
-A character can share your home, live at a separate address with other people, or live off the map. Change **Edit character → Daily routine → Home address** to move them. Each character has one primary home. The original player address stays on the map. New residents follow their own schedules. Automatic strangers do not appear at added homes. Room controls are available for manual storytelling even when no one answers.
-
-The map keeps stable identifiers for homes and rooms. Renaming a place, a character or a room preserves its connections. Removing a room moves affected visits and appointments to the arrival area, which you can rename. Built-in rooms can be restored. Custom rooms created in 0.3.10 still work and become part of the map when you edit that place’s rooms. Separate saves keep their own maps.
+The map keeps stable identifiers for homes and rooms. Renaming a place, a character or a room preserves its connections. Removing a room moves affected visits and appointments to the arrival area, which you can rename. Built-in rooms can be restored. Custom rooms created in 0.3.10 become part of the map when you edit that place or its rooms. Separate saves keep their own maps.
 
 ## Dialogue and character editing
 
@@ -128,10 +137,15 @@ Use Node.js 24. No paid API call is required. The browser suites use Playwright 
 node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
 export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
-for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits release; do
+node test/map-stress.mjs
+for suite in home wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
+
+The rollback test interrupts a browser database transaction after the scene and private memories have been written. It checks the editor, the save and the rewind list before retrying the change.
+
+The map stress test runs 1,020 actions across 12 fictional worlds. Each step advances time and round-trips the save through the importer. It checks the active location and room, NPC schedules, appointment history and current objective.
 
 To exercise browser storage compatibility, pass the extracted asset directories from builds 2, 3 and 4 to `node test/upgrade.cjs` in that order. This uses one browser origin for all releases.
 
@@ -141,6 +155,8 @@ Append the 0.3.8 assets as a fifth directory to test loading an old invitation t
 
 The optional seventh directory is the extracted 0.3.10 build. The upgrade test loads a previous custom area, moves its resident to a separate home, and verifies the visit, time, and upcoming appointment after another save and import.
 
+The optional eighth directory contains the extracted 0.3.11 build. It checks an existing apartment, edited room, resident, appointment, deletion and recovery across a real database upgrade.
+
 To inspect model behavior without a network, run `node test/local-dialogue.mjs OUT` with an empty output directory. It writes synthetic call, text and in-room prompts for two character profiles. The host target in `android/CMakeLists.txt` accepts a locally supplied GGUF followed by the generated prompt files. The optional host target `contact-format-test` takes a GGUF path and checks valid and invalid local dialogue formats using its vocabulary only. `test/meeting.cjs` exercises two rejected replies followed by the player’s explicit retry, then verifies that moving to the right room completes the appointment. Set `LOCAL_MEETING_REPLY` to the path of a host call sample to replay that final reply with the local bridge. Save an individual host response under the prompt name with a `.answer` suffix and rerun the command to verify how the app would render it. The Android and browser transport comparison in `test/dialogue-wire.mjs` uses a host JSON implementation and a fake HTTPS connection. No API credentials are required.
 
 `node guide.mjs` refreshes the guide. The geographic lookup table is already bundled. To regenerate it, see [test/build-places.py](test/build-places.py).
@@ -149,6 +165,7 @@ To inspect model behavior without a network, run `node test/local-dialogue.mjs O
 
 * `dist/app.js`, `home.js`, `maker.js` and `screen.js` implement navigation, creation and play.
 * `dist/conversation.js`, `voice.js`, `performance.js`, `perspective.js` and `local-dialogue.js` prepare speaker context, render model output and record the reply source.
+* `dist/map.js`, `map-changes.js`, `residences.js` and `room-editor.js` manage changing addresses, room layouts, historical references and daily destinations.
 * `dist/plans.js`, `plan-language.js`, `agenda.js`, `plans-ui.js` and `rooms.js` handle proposals, appointments, the calendar and room occupancy.
 * `dist/phone.js`, `phone-ui.js` and `phone.css` implement private threads, message sharing, incoming calls and the in-world handset.
 * `dist/finance.js` and `funds-ui.js` calculate and preview starting balances, validate exact local amounts and handle transfers.

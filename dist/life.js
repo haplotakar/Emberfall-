@@ -1,3 +1,4 @@
+import {workKey,roleKey} from './map.js';
 import {startingMoney} from './finance.js';
 import {homeOf} from './residences.js';
 import {seedOf} from './names.js';
@@ -26,10 +27,10 @@ export function planDay(s,cast,only=null){
     ];
     const best=priorities.sort((a,b)=>b[1]-a[1])[0];
     if(s.config?.atlas){
-      if(best[0]==='duty'){best[2]=c.base||'work';best[3]='Finishing work';best[4]='There is work to finish before evening.';}
+      if(best[0]==='duty'){best[2]=workKey(s.config,c.base);best[3]='Finishing work';best[4]='There is work to finish before evening.';}
       if(best[0]==='rest')best[2]=homeOf(s.config,id);
       const pick=(seedOf(id)+dayIndex)%4;
-      const student=campusAt(s.config,c.base||'work')&&/student|classmate|pupil|scholar/i.test(c.role);
+      const student=campusAt(s.config,workKey(s.config,c.base))&&/student|classmate|pupil|scholar/i.test(c.role);
       if(best[0]==='duty'&&student){best[3]='Studying in the library';best[4]='Catching up on coursework.';}
       if(best[0]==='income'&&modernWorld(s.config.preset))best[3]=student?'Working a part-time shift':'Picking up extra work';
       if(best[0]==='social'){
@@ -38,14 +39,15 @@ export function planDay(s,cast,only=null){
         best[4]='Making time to catch up with friends.';
       }
     }
+    if(s.config?.atlas&&['social','income'].includes(best[0]))best[2]=roleKey(s.config,best[2]);
     const index=seedOf(id)+dayIndex;
     const classEnd=/student|classmate|teacher|professor|lecturer|scholar|pupil/i.test(c.role)?900:0;
     const window=s.config?.atlas?[Math.max(classEnd,starts[(index+(best[0]==='rest'?1:0))%4]),ends[(index*3+dayIndex)%4]]:
        id==='nia'&&urgent?[1230,1320]:[900,1020];
     life.plans=[{from:start+window[0],to:start+window[1],goal:best[0],loc:best[2],task:best[3],reason:best[4]}];
-    if(id==='marcus'&&s.quest.resolved&&!s.quest.free)life.plans.push({from:start+1200,to:start+1215,goal:'duty',loc:'docks',task:'Starting patrol early',reason:'The dispute is settled. There is no need to stay.'});
-    if(id==='darius'&&s.quest.resolved&&!s.quest.free)life.plans.push({from:start+1200,to:start+1260,goal:'income',loc:'market',task:'Keeping accounts',reason:'The debt has been settled.'});
-    if(urgent)life.plans.push({from:start+1190,to:start+1230,goal:'duty',loc:'docks',task:'Packing an urgent order',reason:'The courier has to catch the last shipment.'});
+    if(id==='marcus'&&s.quest.resolved&&!s.quest.free)life.plans.push({from:start+1200,to:start+1215,goal:'duty',loc:roleKey(s.config,'docks'),task:'Starting patrol early',reason:'The dispute is settled. There is no need to stay.'});
+    if(id==='darius'&&s.quest.resolved&&!s.quest.free)life.plans.push({from:start+1200,to:start+1260,goal:'income',loc:roleKey(s.config,'market'),task:'Keeping accounts',reason:'The debt has been settled.'});
+    if(urgent)life.plans.push({from:start+1190,to:start+1230,goal:'duty',loc:roleKey(s.config,'docks'),task:'Packing an urgent order',reason:'The courier has to catch the last shipment.'});
   }
 }
 export function interaction(s,cast,activity,memory,add,witness){

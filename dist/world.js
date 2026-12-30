@@ -1,3 +1,4 @@
+import {roleKey,storyKey} from './map.js';
 import {residence,household} from './residences.js';
 import {meetingAt,planTimes,dayTime,clockAt,dayOf} from './agenda.js';
 import {actorRoom,areaKey,areas,createRoom,locationLabel,roomTitle,roomNotes} from './rooms.js';
@@ -61,7 +62,7 @@ export function activity(id,t,s){
   if(meeting)return [0,meeting.place,meeting.task,meeting.reason];
   if(plan)return [0,plan.loc,plan.task,plan.reason];
   if(s?.config?.atlas&&usual[2]==='Having lunch between classes'&&(day(t)+seedOf(id))%2===0)
-    return [usual[0],'tavern','Having lunch near campus','Getting out between classes.'];
+    return [usual[0],roleKey(s.config,'tavern'),'Having lunch near campus','Getting out between classes.'];
   return [...usual,usual[1]?'Following the usual daily routine.':'Off duty at home.'];
 }
 const sameArea=(s,id,t)=>activity(id,t,s)[1]===s.place&&actorRoom(s,id,t,s.place)===areaKey(s);
@@ -103,8 +104,8 @@ export function memory(s,id,text,kind='witnessed',place=s.place) {
   return m;
 }
 export function makePerson(){return {trust:28,affection:0,anger:0,memories:[],important:[],topics:{},seen:false,met:false};}
-export function begin(includeDemo=!!cast.elara) {
-  let s={version:1,calendarVersion:1,time:1182,place:'tavern',coins:12,hp:10,bag:{bread:1,tonic:1},name:'Traveler',
+export function begin(includeDemo=!!cast.elara,place='tavern') {
+  let s={version:1,calendarVersion:1,time:1182,place,coins:12,hp:10,bag:{bread:1,tonic:1},name:'Traveler',
     people:{},last:'elara',quest:{stage:0,visit:false,taken:false,resolved:false,attempts:0},
     log:[],journal:[],turn:0,away:'paused',savedAt:Date.now()};
   for(let id of ids)s.people[id]={...makePerson(),trust:id==='elara'?40:28};
@@ -159,17 +160,17 @@ export function revealDebt(s){
 function eventAt(s,witness) {
   const q=s.quest;
   if(q.resolved||q.free)return;
-  const now=s.time%1440,here=witness&&s.place==='tavern';
+  const now=s.time%1440,tavern=storyKey(s.config,'tavern'),here=witness&&s.place===tavern;
   if(!q.visit&&now===1200){
     q.visit=true;
     const event='Darius lays a contract on the bar. “Eight gold or proof of payment by nine, Elara. Otherwise I take the tavern seal.”';
-    for(let id of ids.filter(k=>activity(k,s.time,s)[1]==='tavern'))memory(s,id,event,'important','tavern');
+    for(let id of ids.filter(k=>activity(k,s.time,s)[1]===tavern))memory(s,id,event,'important',tavern);
     if(here){add(s,'narrator',event);clue(s,1);note(s,'At nine, Darius will take the tavern seal unless he gets 8 gold or a receipt.');}
   }
   if(!q.taken&&q.visit&&now===1260){
     q.taken=true;
     const event='Elara presses the tavern seal into Darius’s palm. “You’ll give it back the moment I prove you wrong.”';
-    for(let id of ids.filter(k=>activity(k,s.time-1,s)[1]==='tavern'))memory(s,id,event,'important','tavern');
+    for(let id of ids.filter(k=>activity(k,s.time-1,s)[1]===tavern))memory(s,id,event,'important',tavern);
     if(here){add(s,'narrator',event);clue(s,1);revealDebt(s);}
   }
 }
@@ -272,7 +273,7 @@ export function travel(s,to,onArrival){
   add(s,'event',spots[to].name+' · '+cost+' min '+travelMode(s.config),{literal:true});
   onArrival?.();
   arrival(s);
-  if(to==='docks'&&!s.quest.resolved)clue(s,2);
+  if(!s.quest.resolved&&to===storyKey(s.config,'docks'))clue(s,2);
 }
 export function parseWait(str,t){
   const a=str.toLowerCase();

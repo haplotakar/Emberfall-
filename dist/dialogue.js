@@ -1,4 +1,5 @@
-import {residence,homeContext} from './residences.js';
+import {placeKind,roleKey,isAddress} from './map.js';
+import {homeContext} from './residences.js';
 import {cast,ids,adjust,clue,grant,add,note,memory,present,revealDebt,bond,day,clock,activity,spots} from './world.js';
 
 import {transfer} from './finance.js';
@@ -279,7 +280,8 @@ export function talk(s,id,raw,requests,action=false){
     if(special){fixed=p.confessed||p.rejected||!eligible(s,id);return special;}
     if(s.config.atlas){
       const t=s.config.atlas,c=cast[id],loc=s.config.locations,at=loc[t.lead.at];
-      if(/where (?:are we|am i)|about (?:this|the) (place|area|city|town|neighbou?rhood)|things to do here/.test(a))return '“We’re at '+loc[s.place]+'. If you’re exploring '+t.city+', I’d try '+loc.landmark+' or '+loc.park+'.”';
+      const options=['landmark','park'].map(role=>loc[roleKey(s.config,role)]).filter(Boolean);
+      if(/where (?:are we|am i)|about (?:this|the) (place|area|city|town|neighbou?rhood)|things to do here/.test(a))return '“We’re at '+loc[s.place]+'.'+(options.length?' If you’re exploring '+t.city+', I’d try '+options.join(' or ')+'.':'')+'”';
       if(/what.*(?:going on|happening|event)|the festival|what.*(?:notice|discover)|any news/.test(a))return '“'+t.lead.message+' Try '+at+'. I’d be curious what you find.”';
       if(c.interest&&/hobb|interests|free time|ambition|dream|goals|about yourself/.test(a))return '“I spend a lot of time '+c.interest+'. What about you?”';
       if(c.history&&/roommate|housemate|childhood|we (?:know|met)|our (?:past|home)/.test(a))return '“'+c.history+'”';
@@ -330,7 +332,7 @@ export function talk(s,id,raw,requests,action=false){
     if(/rain|weather|cold/.test(a))return '“If the river comes up another foot, we’ll be rowing to market by morning.”';
     if(/song|sing|music|play.*lute/.test(a))return '“I know that tune.” A foot taps quietly in time. “My mother used to hum it when the lamps went out.”';
     if(a.includes('?')&&count('question')%2)return line('ask');
-    if(s.config.atlas&&!core.includes(id))return '“'+([cast[id].interest?'I keep coming back to '+cast[id].interest+'. Do you have anything like that?':'How is your day going?', 'There’s a spot at '+s.config.locations.park+' that I’d like to show you sometime.', 'Go on. You have my attention.'][(count('other')-1)%3])+'”';
+    if(s.config.atlas&&!core.includes(id))return '“'+([cast[id].interest?'I keep coming back to '+cast[id].interest+'. Do you have anything like that?':'How is your day going?', roleKey(s.config,'park')?'There’s a spot at '+s.config.locations[roleKey(s.config,'park')]+' that I’d like to show you sometime.':'What would you like to do next?', 'Go on. You have my attention.'][(count('other')-1)%3])+'”';
     return (smallTalk[id]||smallTalk.nia)[(count('other')-1)%(smallTalk[id]||smallTalk.nia).length];
   };
   let result=choose();
@@ -365,7 +367,7 @@ export function dialoguePrompt(s,r){
     {role:'user',content:JSON.stringify({
       characterCard:shieldBackground(s,r.id,identity),voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
       yourHome:homeContext(s.config,r.id),
-      neighborhood:s.config.atlas?Object.fromEntries(Object.entries(s.config.locations).filter(([k])=>k!=='home'&&k!=='veil'&&!residence(s.config,k))):undefined,
+      neighborhood:s.config.atlas?Object.fromEntries(Object.entries(s.config.locations).filter(([k])=>placeKind(s.config,k)!=='veil'&&!isAddress(s.config,k))):undefined,
       magic:s.config.magic,laws:s.config.magic?s.config.laws:null,
       visiblePlayer:remote?undefined:{...seenForm(s,r.id),pronouns:s.config.player.pronouns,age:s.config.player.age},
       sharedHistory:c.history,
@@ -376,6 +378,9 @@ export function dialoguePrompt(s,r){
       day:day(s.time),time:clock(s.time),place:remote?(spots[location[1]]?.name||'Elsewhere'):s.trip?'In transit to '+spots[s.trip.to].name:spots[s.place].name,
       proposedTrip:r.travelRequest?{askedBy:'player',to:r.travelRequest.site.name,when:'now',decision:'Answer in your own voice. You may accept, decline or suggest somewhere else. Neither person has moved.'}:undefined,
       travel:!remote&&s.trip?{from:spots[s.trip.from].name,destination:spots[s.trip.to].name,method:s.trip.mode,flyer:s.trip.flyer==='player'?'The player':s.trip.flyer===r.id?'You':undefined,minutesLeft:s.trip.due-s.time}:undefined,
+      // Use only the speaker's surroundings. A phone call cannot reveal
+      // the player's room or the contents of someone else's private home.
+      placeDetails:!s.trip&&location[1]?s.config.atlas?.descriptions[location[1]]?.slice(0,460):undefined,
       room:s.config.atlas&&!s.trip&&location[1]?roomTitle(s,location[1],actorRoom(s,r.id,s.time,location[1])):undefined,
       roomDetails:!s.trip&&location[1]&&s.config.atlas?.roomEdits?.[location[1]]?roomNotes(s,location[1],actorRoom(s,r.id,s.time,location[1])):undefined,
       activity:location[2],yourDay,

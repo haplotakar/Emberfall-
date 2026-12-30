@@ -1,8 +1,8 @@
+import {kindLabel,playerHome,roleKey,workKey,storyKey,startKey,isAddress} from './map.js';
 import {$,esc,ib,btn,icon,panel,close,toggle,area,field,sel,arr,choice,readFields,pickFile,toast} from './ui.js';
 import {closet} from './closet-ui.js';
-import {homeOf,residence,moveIn} from './residences.js';
+import {homeOf,moveIn} from './residences.js';
 import {locationsPanel} from './environment.js';
-import {titleOf} from './discovery.js';
 import {awarenessModes,witnesses} from './identity.js';
 import {openCharacter,useCharacter,writeCharacter} from './card-file.js';
 import {preferredArt,styleControls,bindStyle,styleProblem} from './art-direction.js';
@@ -15,7 +15,7 @@ import {sexOf,genders,setGender,nameStyles,nameIdeas} from './names.js';
 import {lookupNames,formatMoney,countryInfo} from './regions.js';
 import {fundsPanel,fundsDraft,fundsLabel,readFunds} from './funds-ui.js';
 import {walletAmount,startingMoney} from './finance.js';
-import {placeKeys,placeTitles,encounterModes,generateWorld,fillWorld,travelMode} from './geography.js';
+import {placeKeys,encounterModes,generateWorld,fillWorld,travelMode} from './geography.js';
 import {introduce,nextId} from './encounters.js';
 import {portraitJobs,submitPortrait,showJobs} from './studio.js';
 import {presets,diceModes,blankConfig,defaultConfig,extraPerson,relations,romances,styles,pronouns,skills,core,romantic,portraitKeys,sceneFile} from './settings.js';
@@ -45,7 +45,7 @@ const read=obj=>{
   readFields($('.pbody'),obj);
   if(Object.hasOwn(obj,'livingAt')){
     const key=obj.livingAt;delete obj.livingAt;delete obj.homeKey;
-    Object.assign(obj,moveIn(obj,key));
+    Object.assign(obj,moveIn(obj,key,playerHome(cfg)));
   }
 };
 const getChoices=(source)=>Object.fromEntries(Object.entries(source).map(([k,v])=>[k,Array.isArray(v)?v[0]:v]));
@@ -94,7 +94,7 @@ function settings(){
 function worldCard(){
   if(!cfg.atlas)return '';
   const t=cfg.atlas;
-  return '<div class="worldcard">'+pic(cfg,'home')+'<div><b>'+esc(t.region||cfg.title)+'</b>'+
+  return '<div class="worldcard">'+pic(cfg,startKey(cfg))+'<div><b>'+esc(t.region||cfg.title)+'</b>'+
     desc([t.season,t.job,t.transport].filter(Boolean).join(' · '))+desc(placeKeys(cfg).length+' places')+'</div></div>';
 }
 function rules(){
@@ -102,8 +102,8 @@ function rules(){
   main('World rules',stage(2,4)+worldCard()+field('title','World name',cfg.title,'maxlength="42" placeholder="Name your world"')+go('askWorld','Review world questions','secondary','world')+
     choice('mk:funds','Your starting money',fundsLabel(cfg,pc,true,null),'coins',icon('chev',18))+
     area('lore','What is true about this world?',cfg.lore,'Places, factions, technology, taboos…',1700)+
-    sections('town',cfg.atlas?'Your places · '+placeKeys(cfg).length:'Name the places in town',placeKeys(cfg).map((id,i)=>field(id,cfg.atlas?(placeTitles[id]||titleOf(cfg,id))+(cfg.atlas.known===id?' · Real landmark':''):['Meeting place','Shopping district','Waterfront'][i],titleBy(id),'maxlength="56"')).join('')+(cfg.atlas?desc('Selected landmarks use real names. Other venues, prices and travel times are fictional.') :''))+
-    choice('mk:places','Places & scenery','Generate a place or give it a landscape image.','map',icon('chev',18))+
+    sections('town',cfg.atlas?'Your places · '+placeKeys(cfg).length:'Name the places in town',placeKeys(cfg).map((id,i)=>field(id,cfg.atlas?kindLabel(cfg,id)+(cfg.atlas.known===id?' · Real landmark':''):['Meeting place','Shopping district','Waterfront'][i],titleBy(id),'maxlength="56"')).join('')+(cfg.atlas?desc('Selected landmarks use real names. Other venues, prices and travel times are fictional.') :''))+
+    choice('mk:places','Places & scenery','Add, edit or delete places, rooms and scenery.','map',icon('chev',18))+
     (cfg.atlas?sel('encounters','When to introduce new people',encounterModes,cfg.encounters)+desc('Your starting cast is up to you. New people get their own schedules, memories and relationships.'):'')+
     toggle('magic','Magic exists',cfg.magic,'Enable spells, transformations and magical quests.')+
     (cfg.magic?go('askMagic','Answer magic questions','light','spark')+sel('source','Where does power come from?',sources,l.source)+desc(sources[l.source][1])+columns(sel('cost','Casting cost',costs,l.cost),num('regen','MP per hour (%)',l.regen,0,100))+
@@ -118,7 +118,7 @@ function captureRules(){
   const o={};read(o);
   for(const key of ['title','lore','magic','intimacy','dice','encounters'])if(key in o)cfg[key]=o[key];
   for(const key of Object.keys(cfg.laws))if(key in o)cfg.laws[key]=o[key];
-  if('tavern' in o)cfg.locations=Object.fromEntries(placeKeys(cfg).map((k,i)=>[k,o[k]||cfg.atlas?.names[k]||presets[cfg.preset].names[i]]));
+  if(placeKeys(cfg).some(k=>k in o))cfg.locations=Object.fromEntries(placeKeys(cfg).map((k,i)=>[k,o[k]||cfg.atlas?.names[k]||presets[cfg.preset].names[i]]));
   if(cfg.atlas&&cfg.preset==='arcane'&&cfg.atlas.veil!==cfg.magic)generateWorld(cfg,cfg.answers);
   if(cfg.answers&&cfg.magic===false)cfg.answers.magic='No';
   if(cfg.answers&&cfg.magic===true&&cfg.answers.magic==='No')cfg.answers.magic='Yes';
@@ -158,9 +158,9 @@ function character(){
        desc('A character who doesn’t know can discover clues in play. Other people may know before they do.'):'');
   const lineage=c.species!=='Human'||c.hidden?choice('mk:lineage','Origins & upbringing',c.roots?[c.roots.beginnings,c.roots.guardians].filter(Boolean).join(' · ')||'Edit childhood details':'Adoption, family secrets, memories and clues','journal',icon('chev',18)):'';
   const routine=cfg.atlas?
-    sel('livingAt','Home address',{'':'Off the map',home:'Shares your home · '+cfg.locations.home,...Object.fromEntries(placeKeys(cfg).filter(k=>residence(cfg,k)).map(k=>[k,titleBy(k)]))},homeOf(cfg,editing)||'')+
+    sel('livingAt','Home address',{'':'Off the map',...Object.fromEntries(placeKeys(cfg).filter(k=>isAddress(cfg,k)).map(k=>[k,(k===playerHome(cfg)?'Shares your home · ':'')+titleBy(k)]))},homeOf(cfg,editing)||'')+
     desc('Add a home or apartment in Places & scenery. This is where they go between commitments.')+
-    sel('base','Usual destination',Object.fromEntries(placeKeys(cfg).filter(k=>k!=='home'&&!residence(cfg,k)).map(k=>[k,titleBy(k)])),c.base||'work')+
+    sel('base','Usual destination',{'':'Off the map',...Object.fromEntries(placeKeys(cfg).filter(k=>!isAddress(cfg,k)).map(k=>[k,titleBy(k)]))},workKey(cfg,c.base)||'')+
     sel('routine','Routine',{day:'Day shift',late:'Night shift',traveler:'Traveling',home:'At home'},c.routine||'day'):'';
   let body=(player&&!lock?stage(3,4):'')+profile+go('cardFiles','Import or save a character card','light','journal')+'<div class="gender" role="group" aria-label="Gender">'+genders.map(g=>go('gender:'+g,g,sexOf(c)===g?'selected':'')).join('')+'</div>'+
     field('name',player?'What should people call you?':'Name',c.name,'maxlength=42')+go('names','Generate names','secondary','dice')+
@@ -252,7 +252,7 @@ function saveCardFile(){
 }
 function addPerson(){
   const n=nextId(cfg);editing=n;portraitDraft=null;formArt=false;
-  cfg.cast[n]={...extraPerson(0),name:'',role:'',appearance:'',personality:'',portrait:'',dere:'Natural',base:'work',routine:'day',resides:false};
+  cfg.cast[n]={...extraPerson(0),name:'',role:'',appearance:'',personality:'',portrait:'',dere:'Natural',base:roleKey(cfg,'work')||'',routine:'day',resides:false};
   setGender(cfg.cast[n],'');
   character();
 }
@@ -517,7 +517,7 @@ async function executeAction(key,session,forgetKey){
       case 'wardrobe':saveCharacter();saveSetup();pageId='wardrobe';
         closet(cfg,editing,{save:next=>{cfg=next;pc=cfg.player;character();saveSetup();pageId='wardrobe';},back:character});break;
       case 'places':captureRules();saveSetup();pageId='places';
-        locationsPanel(cfg,{save:next=>{cfg=next;pc=cfg.player;rules();saveSetup();pageId='places';},back:rules});break;
+        locationsPanel(cfg,{save:next=>{cfg=next;pc=cfg.player;if(!placeKeys(cfg).includes(sc.place))sc.place=startKey(cfg);rules();saveSetup();pageId='places';},back:rules});break;
       case 'design':saveCharacter();withGender(()=>askLook(false));break;
       case 'lineage':saveCharacter();askLineage(false);break;
       case 'askSpecies':saveCharacter();withGender(()=>askSpecies(pc));break;
@@ -574,7 +574,7 @@ async function executeAction(key,session,forgetKey){
           chooseOpening(v==='phoneText'?'text':'call',true);break;
         }
         if(selector==='types'){if(who().dere!==v)delete who().answers;who().dere=v;askPersonality();}
-        if(selector==='story'){delete sc.contactFirst;if(sc.kind!==v){delete sc.answers;sc.title='';}sc.kind=v;sc.opening='';if(findMission(v)){sc.tone='adventure';sc.place=findMission(v).first;}askStory();}
+        if(selector==='story'){delete sc.contactFirst;if(sc.kind!==v){delete sc.answers;sc.title='';}sc.kind=v;sc.opening='';if(findMission(v)){sc.tone='adventure';sc.place=storyKey(cfg,findMission(v).first);}askStory();}
         if(selector==='arc'){if(sc.arcs[routeEditor]!==v&&sc.arcAnswers)delete sc.arcAnswers[routeEditor];sc.arcs[routeEditor]=v;askArc();}
         break;
       case 'arc':read(sc);routeEditor=v;genre='All';browse('arc');break;

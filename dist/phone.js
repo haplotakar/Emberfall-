@@ -1,3 +1,4 @@
+import {playerHome,roleKey} from './map.js';
 // An in-world conversation has one remote participant. Physical visits,
 // bystanders and the in-person conversation target remain independent.
 import {homeReference,homeOf} from './residences.js';
@@ -44,7 +45,7 @@ export function refreshText(s,row){
  if(row.peer&&row.who===row.peer&&row.text&&/\b(come over|drop by|stop by|swing by|visit me|come (?:to|by)|meet me|meet (?:at|in)|join me|see you at|come round|want to (?:come|visit)|at (?:my place|mine))\b/i.test(row.text)&&
     !/\b(?:can['’]?t|don['’]?t|cannot|do not|not|never|won['’]?t|didn['’]?t|wish|yesterday|last night|remember when)\b/i.test(row.text)){
    const ref=homeReference(s.config,row.text,row.peer,'npc');
-   if(ref?.key&&homeOf(s.config,row.peer)===ref.key&&ref.key!=='home')row.visitPlace=ref.key;
+   if(ref?.key&&homeOf(s.config,row.peer)===ref.key&&ref.key!==playerHome(s.config))row.visitPlace=ref.key;
  }
  if(!row.phoneKey)return;
  const entry=s.phone?.book.find(e=>e.id===row.peer&&e.who===row.who&&e.key===row.phoneKey);
@@ -68,7 +69,7 @@ function callStatus(s,id,text){
 export function openingIdea(cfg,sc,n=0){
  const c=cfg.cast[sc.contactId];
  if(!c)return '';
- const l=cfg.locations||{},spot=l.landmark||l.park||l.tavern||'our usual spot';
+ const l=cfg.locations||{},spot=l[roleKey(cfg,'landmark')]||l[roleKey(cfg,'park')]||l[roleKey(cfg,'tavern')]||'our usual spot';
  const friend=['friend','partner','ally','family'].includes(c.relation);
  const familiar=c.relation==='stranger'?'It’s '+c.name+'. ':'';
  const first=cfg.preset==='arcane'&&cfg.magic?

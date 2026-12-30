@@ -46,7 +46,10 @@ const assert=require('node:assert/strict');
  await hit('home');await home();assert.equal(await p.locator('.enterWorld').first().getAttribute('data-act'),'saves:three');
  await hit('saves:second');await hit('load:second');await p.locator('#story .message').first().waitFor();assert.equal(await p.evaluate(()=>window.tryBack()),true);await home();
  assert.equal(await p.locator('.enterWorld').first().getAttribute('data-act'),'saves:second');
- await hit('saves:second');await hit('remove:second');await hit('saves:second');assert.equal(await count(),5);
+ await hit('saves:second');await hit('remove:second');
+ // The library card behind the dialog also opens saves:second. Wait for the
+ // confirmation to finish reading saved scenes before choosing its Cancel.
+ await p.locator('#panel').getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await count(),5);
  await hit('remove:second');await hit('delete:second');await p.waitForFunction(()=>document.querySelectorAll('#welcome .enterWorld').length===2);assert.equal(await count(),4);
  for(const [width,height] of [[320,568],[740,360],[1440,900]]){
    await p.setViewportSize({width,height});await snap('Home'+width);

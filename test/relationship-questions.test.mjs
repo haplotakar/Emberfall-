@@ -142,8 +142,11 @@ test('An actual partner takes a first turn with their chosen question. The playe
 test('Private proposals work in person and over a call, including a player asking an eligible person to date',()=>{
  const start=city({guests:[a]});npc(start).affection=29;
  const live=say(start,'Will you be my girlfriend?',true);
- assert.equal(npc(live.s).dating,true);assert.match(context(live).relationshipNow,/start dating/);
+ // A pending model call can fail, be stopped, or return a refusal.
+ assert.equal(npc(live.s).dating,false);assert.match(context(live).outcome,/start dating/);
  const s=answer(live,'“I’d like that.”');
+ assert.equal(npc(s).dating,true);
+ assert.match(context(say(s,'What are we?')).relationshipNow,/start dating/);
  assert.equal(bondMode(saved(s),a),'partner');
  const question=say(s,'Anything you want to ask?');answer(question,'“Would you like to hold hands?”');
  assert.equal(held(question.s).key,'hand');

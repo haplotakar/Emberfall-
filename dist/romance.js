@@ -131,7 +131,7 @@ export function romanceStage(s,id){
   const p=s.people[id];
   if(!eligible(s,id))return 'Platonic';
   if(p.dating)return 'Together';
-  if(p.confessed)return 'Confessed';
+  if(p.confessed||p.loveDeclaredAt!=null)return 'Confessed';
   if(p.anger>=15||p.trust<28)return 'Guarded';
   if(p.affection>=22&&p.trust>=46)return 'Falling for you';
   if(p.affection>=10)return 'Curious';

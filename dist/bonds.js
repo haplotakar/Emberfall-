@@ -26,7 +26,9 @@ export function relationshipChanged(s,id,key){
  if(s.outreach?.id===id)delete s.outreach;
  if(p.life.decisions)delete p.life.decisions.intent;
  if(p.relationshipTalk)delete p.relationshipTalk.open;
+ if(key==='part'||key==='respect')delete p.loveDeclaredAt;
  if(key==='together'){
+   p.affection=Math.max(p.affection,24);
    p.togetherSince=s.time;
    delete p.endedAt;
    delete p.hurts;
@@ -144,6 +146,7 @@ export function bondContext(s,id,privateTurn){
  const p=s.people[id],mode=bondMode(s,id);
  if(mode==='space')return 'They asked for space. Respect that boundary. Answer only what they choose to bring up.';
  if(mode==='ex')return 'You are former partners. Do not speak as if still together or assume reconciliation.';
+ if(privateTurn&&!p.dating&&!p.rejected&&p.loveDeclaredAt!=null)return 'You told them you are in love with them. You have not agreed to start dating. An invitation still needs an answer.';
  if(mode==='waiting')return 'You have expressed interest. Let them decide. They have not agreed to date.';
  if(mode==='partner'){
     if(!privateTurn&&discreet(s,id))return 'Keep your relationship private around others. Speak as a friend and save personal matters for later.';

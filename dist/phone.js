@@ -58,6 +58,7 @@ export function refreshText(s,row){
  const entry=s.phone?.book.find(e=>e.id===row.peer&&e.who===row.who&&e.key===row.phoneKey);
  if(entry){entry.text=row.text;entry.source=row.source;entry.time=row.time;
    if(row.visitPlace)entry.visitPlace=row.visitPlace;else delete entry.visitPlace;
+   if(row.relationshipChange)entry.relationshipChange=row.relationshipChange;else delete entry.relationshipChange;
    if(row.planChange)entry.planChange=row.planChange;else delete entry.planChange;}
 }
 const event=(s,text)=>add(s,'event',text,{literal:true});

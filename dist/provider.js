@@ -197,7 +197,7 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,deliv
       pin.text=speakerMemory(cast[r.id].name,row);pin.literal=true;
     }
     if(rec){p.important=p.important.filter(m=>!(m.text===before&&m.time===rec.time));rec.text=speakerMemory(cast[r.id].name,row);rec.literal=true;}
-    if(rec&&(rec.kind==='private'||/promise|swear|secret|confess|forgiv|love you/i.test(text))){
+    if(rec&&(row.relationshipChange&&id===r.id||rec.kind==='private'||/promise|swear|secret|confess|forgiv|love you/i.test(text))){
       keepImportant(p,rec,s.config.cast[id]);
     }
   }

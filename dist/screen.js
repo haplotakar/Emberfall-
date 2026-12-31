@@ -7,6 +7,7 @@ import {queuedNote,phoneButton,notification,callBar,ringingCard} from './phone-u
 import {roomTitle} from './rooms.js';
 import {currentContact} from './initiative.js';
 import {replyChoices} from './topics-ui.js';
+import {relationshipChip} from './relationship-ui.js';
 import {planChip} from './plans-ui.js';
 import {activePlans,currentProposal} from './agenda.js';
 import {backendName} from './conversation.js';
@@ -55,7 +56,7 @@ export function message(r,s,busy=false,beat=null,index=0){
   const label=first&&r.source?btn('receipt:'+s.log.indexOf(r),backendName(r.source.backend),'','viaModel'):'';
   const metadata=(first?'<time>'+esc(clock(r.time))+'</time>'+label:'')+(last&&s.lastReply&&s.log[s.lastReply.index]===r?ib('regenerate','refresh','Regenerate reply','retry'):'');
   const connection=motion&&first?'<span>'+esc(labelFor(s,r.who))+'</span>':r.channel==='call'?'<span class="callMark">'+icon('phone',14)+' Call</span>':r.unsent?'<span>Only you</span>':'';
-  return visible+'<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(motion?'who:'+r.who:person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+connection+(r.target&&cast[r.target]?'<span>to '+esc(cast[r.target].name)+'</span>':'')+(who==='thought'?icon('lock',14):'')+metadata+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+(last?planChip(r)+placeChip(s,r)+buy:'')+'</div></article>';
+  return visible+'<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(motion?'who:'+r.who:person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+connection+(r.target&&cast[r.target]?'<span>to '+esc(cast[r.target].name)+'</span>':'')+(who==='thought'?icon('lock',14):'')+metadata+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+(last?relationshipChip(s,r)+planChip(r)+placeChip(s,r)+buy:'')+'</div></article>';
 }
 function askRoll(s){
   const q=s.pendingCheck;if(!q)return '';

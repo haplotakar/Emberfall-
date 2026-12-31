@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Relationship updates in 0.3.19
+
+A private confession now appears on the character’s card. A clear acceptance of a dating proposal updates both titles and the next dialogue request. A pending reply leaves the decision open. Regenerating a character’s answer replaces its effect.
+
+Choose **Scan relationships** on the welcome screen to check saved scenes for missed confessions and dating agreements. The scan stays on the device and shows the original lines before you confirm each match. You can also open a character’s card and choose **Review past conversation** or **Record relationship**. A correction creates a Rewind point and leaves the default cast and other scenes alone.
+
 ## Connect characters in 0.3.18
 
 During creation, open **Your cast → Character connections**. For an existing world, open **Edit world → Character connections**. Choose two default characters and one of 22 presets or **Custom connection**. Add their shared history and optionally give each one a different fact about the other. **Has heard of the other** starts with one person recognizing the other from a distance.

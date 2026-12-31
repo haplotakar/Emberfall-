@@ -1,3 +1,4 @@
+import {datingProposal} from './relationship-language.js';
 import {questions,topics} from './relationship-topics.js';
 import {relationshipHealth} from './relationship-health.js';
 import {bondMode} from './bonds.js';
@@ -88,9 +89,19 @@ export function blocker(state,q,ignoreRecord=false){
  if(answered.status==='yes')return 'Agreed';
  if(s.time-answered.at<3*day)return 'Giving you time';
 }
+// Interest scores decide which questions the planner might volunteer.
+// A real, private offer is stronger evidence than a predicted interest
+// score. It cannot override a boundary or an incompatible relationship.
+export function datingAllowed(s,id){
+ const p=s.people[id];
+ return !!p&&!!p.met&&!p.dating&&!p.spaceRequested&&p.endedAt==null&&p.relation!=='ex'&&
+   s.scene?.romance!=='off'&&openToRomance(s,id)&&!(p.relationshipTalk?.waitUntil>s.time)&&
+   !['no','counter'].includes(p.relationshipTalk?.answers?.dating?.status);
+}
 export function pendingQuestion(s,id){
  const p=s.people[id],open=p?.relationshipTalk?.open;
  if(!open||p.spaceRequested||s.time<open.at||s.time-open.at>(open.channel==='text'?day:120))return;
+ if(open.key==='dating'&&open.offered)return datingAllowed(s,id)?open:undefined;
  const q=topics.get(open.key);
  if(!q||blocker(questionState(s,id),q))return;
  return open;
@@ -128,6 +139,7 @@ export function questionPrompt(key,builtin=false){
 const clean=raw=>String(raw).replaceAll('’',"'").replace(/\s+/g,' ').trim().toLowerCase();
 const explicit=/^(?:would |could |will |can |may |shall |are |am |do |does |did |should |is |was |have |how about |want to |ready to |what about |wouldn't )/;
 export function spokenQuestion(s,id,words,expected){
+ if(datingProposal(words,s.people[id]?.knownName||s.name))return datingAllowed(s,id)?topics.get('dating'):undefined;
  const exactExpected=topics.get(expected);
  if(exactExpected&&clean(words)===clean(exactExpected.example)&&!blocker(questionState(s,id),exactExpected))return exactExpected;
  const subject=clean(words).replace(/^[“"']|[”"']$/g,'').trim();
@@ -142,7 +154,7 @@ export function spokenQuestion(s,id,words,expected){
  const state=questionState(s,id);
  const selected=topics.get(expected);
  if(selected&&selected.signal.test(part)&&!blocker(state,selected))return selected;
- const matches=questions.filter(q=>q.signal.test(part)&&!blocker(state,q));
+ const matches=questions.filter(q=>q.key!=='dating'&&q.signal.test(part)&&!blocker(state,q));
  if(!matches.length)return;
  if(matches.length===1)return matches[0];
  const exact=matches.find(q=>clean(q.example)===subject);

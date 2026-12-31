@@ -4,6 +4,8 @@ import {prepareCast,worldKey,initialCards} from './world-cast.js';
 import {roles,playerRole} from './relationship-titles.js';
 import {deviceTest} from './device-test.js';
 import {snapshot} from './snapshot.js';
+import {relationshipControl,relationshipPanel,recordRelationship,reviewHistory,confirmHistory} from './relationship-ui.js';
+import {scanStories,reviewSaved} from './relationship-review.js';
 import {canRecordWedding,recordWedding} from './wedding.js';
 import {activityLink,pastimePanel,controlPastime} from './pastime-ui.js';
 import {residentPanel} from './population-ui.js';
@@ -243,7 +245,7 @@ async function send(turn){
   if(result.waiting){s=result.s;draw();await commit();return;}
   return finishTurn(result);
 }
-async function storyChoice(fn){
+async function storyChoice(fn,reviewName){
   if(!s||s.pendingCheck||busy||navigating)return;
   const next=snapshot(s);
   try{
@@ -251,7 +253,7 @@ async function storyChoice(fn){
     if(fn(next)===false){activate(s.config);return toast('This choice is no longer available.');}
   }catch(e){activate(s.config);return toast(e.message);}
   next.turn++;observe(next);
-  return finishTurn({s:next,requests:[]});
+  return finishTurn({s:next,requests:[],reviewName});
 }
 async function finishTurn(result,manual=false){
   close();
@@ -263,7 +265,7 @@ async function finishTurn(result,manual=false){
   if(result.requests.length){
     // Save each speaker's own prompt. A mixed turn can have a local reply
     // and a private text. Each generation receives only its own prompt.
-    const packed=r=>({id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,contactRequest:r.contactRequest,disclosure:r.disclosure,beside:r.beside,channel:r.channel,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,promiseEdits:r.promiseEdits,contactPromise:r.contactPromise,outreachReason:r.outreachReason,questionTopic:r.questionTopic,questionEdit:r.questionEdit,initiative:r.initiative,travelRequest:r.travelRequest,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
+    const packed=r=>({id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,shown:r.shown,datingRequest:r.datingRequest,relationshipEdit:r.relationshipEdit,contactRequest:r.contactRequest,disclosure:r.disclosure,beside:r.beside,channel:r.channel,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,promiseEdits:r.promiseEdits,contactPromise:r.contactPromise,outreachReason:r.outreachReason,questionTopic:r.questionTopic,questionEdit:r.questionEdit,initiative:r.initiative,travelRequest:r.travelRequest,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
     const first=result.requests[0],second=result.requests.find(r=>r!==first&&r.channel==='text');
     const r=second&&!sessionAI?second:first;
     s.lastReply=packed(r);
@@ -273,7 +275,7 @@ async function finishTurn(result,manual=false){
     }
     s.lastReply.started=true;
   }
-  draw();await commit(undo);
+  draw();await commit(undo,result.reviewName?{reviewName:result.reviewName}:null);
 }
 function nearby(){
   const people=present(s);
@@ -371,7 +373,7 @@ function who(id){
   const info='<section class="connectionInfo">'+minor('Your relationship')+'<b>'+esc(playerStage(p,c))+'</b>'+
     (pair?minor(pair.stage+' · '+playerRole(s,id)):'')+
     (p.met||p.familiarity?'<div><span>'+esc(interest.label)+'</span>'+scale+'</div>'+minor('Romantic interest · Only you see this'):'')+
-    (hasPhone(s.config)?minor(phone?'Numbers exchanged':'No phone number yet'):'')+'</section>';
+    (hasPhone(s.config)?minor(phone?'Numbers exchanged':'No phone number yet'):'')+relationshipControl(s,id)+'</section>';
   panel(name,'<div class="preview">'+portrait(dressed(s,id),'large')+'<span><h3>'+esc(c.role)+'</h3>'+minor(c.age+' · '+(sexOf(c)||'Adult'))+minor(here?activity(id,s.time,s)[2]:p.lastPlace?'Last seen at '+spots[p.lastPlace].name:'Not here')+'</span></div>'+
     info+
     (canRecordWedding(s,id)?choice('ceremony:'+id,'Record your wedding','After you both exchange vows in this scene.','heart',arrow):'')+
@@ -521,7 +523,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.18')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.19')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     choice('deviceTest','Device test','Time a temporary world on this device.','clock',arrow)+
     choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+
     choice('tryOutfit','Try an outfit','Compare full-length illustrations with Liora’s test card.','bag',arrow)+
@@ -629,6 +631,7 @@ async function createScene(id,fresh){
   },null,setup);
 }
 function checkpointLabel(point){
+  if(point.beforeRelationship)return point.beforeRelationship;
   if(point.beforeCastChange)return point.beforeCastChange;
   if(point.beforeMapChange)return point.beforeMapChange;
   const last=point.log.slice().reverse().find(e=>e.who==='you');
@@ -810,6 +813,20 @@ async function route(key){
       if(a==='giveNumber')return send({text:'Here’s my phone number.',target:k});
       return send({text:a==='askName'?'What should I call you?':'Could I have your phone number?',target:k});
     }
+    case 'scanStories':if(!s)return scanStories();break;
+    case 'savedMatch':case 'applyMatch':case 'backMatches':case 'earlierMatches':case 'laterMatches':
+      if(!s)return reviewSaved(a,+k);
+      break;
+    case 'reviewHistory':return reviewHistory(s,k);
+    case 'confirmHistory':{
+      await storyChoice(next=>confirmHistory(next,k),labelFor(s,k));
+      return who(k);
+    }
+    case 'recordRelationship':return relationshipPanel(s,k);
+    case 'recordDating':case 'recordFeelings':{
+      await storyChoice(next=>recordRelationship(next,k,a==='recordDating'?'dating':'feelings'),labelFor(s,k));
+      return who(k);
+    }
     case 'ceremony':return panel('Record your wedding?',minor('Choose this only after you and '+labelFor(s,k)+' both agreed and exchanged vows in this scene.'),
       btn('who:'+k,'Not yet','','secondary')+btn('wed:'+k,'We exchanged vows','check','primary'),'who:'+k);
     case 'wed':return storyChoice(next=>recordWedding(next,k));
@@ -967,7 +984,7 @@ async function route(key){
       panel('Rewind',minor('Opens an earlier turn in a separate saved scene.')+(points.map((r,i)=>choice('recover:'+i,checkpointLabel(r),'Day '+day(r.time)+' · '+clock(r.time)+' · Turn '+r.turn,'journal',arrow)).join('')||'<p>Play a few turns first.</p>'),'','settings');break;
     }
     case 'recover':{
-      const copy=(await checkpoints(s.id))[+k];delete copy.beforeMapChange;delete copy.beforeCastChange;copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
+      const copy=(await checkpoints(s.id))[+k];delete copy.beforeMapChange;delete copy.beforeCastChange;delete copy.beforeRelationship;copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
     }
     case 'untarget':target=null;draw(false);break;
   }

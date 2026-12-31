@@ -53,7 +53,8 @@ export function paintHome(entries,draft,error=false){
  root.innerHTML=hero+'<div class="welcomeBody">'+
     '<div class="worldHeading"><h2>Select world</h2>'+(empty?'':btn(create,'New world','plus','primary'))+'</div>'+
     draftRow+search+(empty?fallback:('<div class="shelf">'+groups.map(card).join('')+'</div><small id="noWorlds" hidden>No worlds match your search.</small>'))+
-    (empty&&!error?btn(create,'New world','plus','primary'):'')+btn('import','Import a save','bag',empty?'secondary':'light')+'</div>';
+    (empty&&!error?btn(create,'New world','plus','primary'):'')+
+    (empty?'':btn('scanStories','Scan relationships','heart','secondary'))+btn('import','Import a save','bag',empty?'secondary':'light')+'</div>';
  if(search){
    const rows=[...root.querySelectorAll('.worldRow')];
    const words=groups.map(group=>group.map(e=>[e.title,e.player,e.scene,presets[e.preset]?.title].join(' ')).join(' ').toLowerCase());

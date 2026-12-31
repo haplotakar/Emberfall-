@@ -80,6 +80,7 @@ let lastFrame;
 const recordRange=id=>IDBKeyRange.bound([id,''],[id,'\uffff']);
 function rewindPoint(prior,s,change){
   const withoutArt={...prior,config:{...prior.config,placeImages:undefined,player:stripCard(prior.config.player),cast:Object.fromEntries(Object.entries(prior.config.cast).map(([k,c])=>[k,stripCard(c)]))}};
+  if(change?.reviewName)withoutArt.beforeRelationship='Before recording a relationship with '+change.reviewName;
   if(change?.castName)withoutArt.beforeCastChange=change.connection?'Before connecting '+change.castName:'Before adding '+change.castName;
   if(change?.key){
     const key=change.key;
@@ -129,6 +130,10 @@ export async function save(s,prior=null,change=null){
   }
   query.onsuccess=()=>{
     const header=query.result;
+    if(change?.reviewName&&(!header||!prior||prior.id!==id||(
+       indexed(header)?versions.get(prior)!==header.token:versions.has(prior)||header.savedAt!==prior.savedAt||header.turn!==prior.turn))){
+      failure=Error('This scene changed. Scan again to review its latest conversation.');tr.abort();return;
+    }
     if(change?.castName&&(!header||versions.get(prior)!==header.token)){
       failure=Error('This scene has changed. Reopen Edit world.');tr.abort();return;
     }
@@ -145,7 +150,7 @@ export async function save(s,prior=null,change=null){
   try{await done(tr);}catch(e){throw failure||e;}
   lastFrame=next;versions.set(s,next.token);
 }
-async function readFrames(id,history=false){
+async function readFrames(id,history=false,dialogueOnly=false){
   const db=await openDB(),tx=db.transaction(['scenes','memories','prefs']);
   const records=tx.objectStore('memories'),head=tx.objectStore('scenes').get(id);
   let value,parts,cache;
@@ -170,6 +175,9 @@ async function readFrames(id,history=false){
     }else{
        cache={id,token:header.token,parts:{}};
        for(const [key,version] of Object.entries(header.head)){
+          // A read-only review needs the timeline and its speakers, never
+          // portrait bytes, town pages, rewinds or other scenes' records.
+          if(dialogueOnly&&key!=='core'&&key!=='config'&&!key.startsWith('actor.'))continue;
           const q=records.get([id,key,version]);
           q.onsuccess=()=>{cache.parts[key]=q.result?.data;};
        }
@@ -182,11 +190,21 @@ async function readFrames(id,history=false){
      const items=new Map(parts.items.map(row=>[row.key+'|'+row.version,row.data]));
      return parts.frames.map(index=>joinFrame(index,(key,version)=>items.get(key+'|'+version)));
   }
+  if(dialogueOnly){
+     const {core,config,...actors}=cache.parts;
+     const {name,world,scene,time,turn,phone,log,pending,pendingCheck,invite,exclusiveWith}=JSON.parse(core);
+     // Keep this deliberately incomplete view out of the live frame cache.
+     // Saving always reopens the complete scene under a revision check.
+     const cards=JSON.parse(config.startsWith('v2:')?config.slice(3):config);
+     const people=Object.fromEntries(Object.entries(actors).map(([key,v])=>[key.slice(6),JSON.parse(v)]));
+     return {id,name,world,scene,time,turn,phone,log,pending,pendingCheck,invite,exclusiveWith,config:cards,people};
+  }
   const result=joinFrame(parts.index,key=>cache.parts[key]);
   lastFrame=cache;versions.set(result,cache.token);
   return result;
 }
 export async function loadStory(id){return readFrames(id);}
+export async function readConversations(id){return readFrames(id,false,true);}
 export async function erase(id){
   const db=await openDB(),tr=db.transaction(['scenes','library','memories','prefs'],'readwrite');
   const prefs=tr.objectStore('prefs'),active=prefs.get('active');

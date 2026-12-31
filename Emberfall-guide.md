@@ -23,6 +23,21 @@ The test builds a temporary town, simulates fourteen days, times twenty one-minu
 5. Send a message like **\*I fold the letter.\* (I recognize that seal.) Did anyone else see this?** Text inside asterisks describes visible action. Parentheses hold private thoughts. The rest is speech. Address someone by tapping their portrait. Use Whisper when only that listener should hear.
 6. The narrator describes the consequences. When the game calls for a check, roll the on-screen die or enter your own result. Watch health and mana on your character sheet. You can also change the roll mode in Settings.
 
+## Give people a shared past
+
+**Updating an older world** works from the welcome screen. Choose the world, then **Edit world → Update saved scene**. If several timelines share the world, use **Selected scene** first. Changes here belong to that scene. **Settings → Recover a checkpoint** opens a separate copy from before a change. Updating the same Android edition keeps its database. Export your important saves before installing and keep the app installed.
+
+1. Choose **Generate family member** here, from a character profile, or from your own profile. In **Your cast** or the main **Edit world** screen, the same tool creates a default for future scenes. Use **Add to scene** to bring a default into an existing story.
+2. Choose whose family you’re building and the role. Everyone who joins the cast is an adult. The suggested name, age and work are editable. Open the saved card to change their appearance, voice, portrait, routines or other details.
+3. Choose an existing address, generate a house or apartment, or decide later. Sharing a home keeps its other residents. A new home appears on that scene’s map when its resident joins.
+4. Open **Years with…** to review the timeline. Use 0 for less than a year, or choose a whole number up to the younger person’s age. You can generate another timeline, edit dates and text, write new memories or remove events. Years are measured back from Day 1. A character who was under three knows an event as a family story.
+5. **Add someone they know** gives each extra person their own history. For instance, give Kaede’s mother 21 years with Kaede, 12 as your neighbor and four working with a friend. She can be a parent to two different people. Nothing gives you her phone number automatically.
+6. **Shared past** on a character card or in **Character memory** reviews that person’s connections. **Character connections** also lets you give other pairs a history. The player can inspect these as director. Each speaker can draw only on their own links and knowledge. A private note is withheld in group conversations. Memories and notes stay out of standalone character cards.
+
+A saved scene keeps its ongoing relationships. Changing a default does not rewrite that scene. To bring a new timeline with the player into a scene where the two already know each other, use **Update saved scene → Use default history**. For a pair of other characters, use **Character connections → Update in this scene**. To reuse a scene relative in new scenes, choose **Edit world → Choose from this scene**. You can include family ties to other defaults without copying private notes.
+
+Generated history is a local, editable suggestion. It makes no model request and spends no credits. Events from before the story stay separate from conversations that actually happened in play. They cannot confirm a proposal, trigger a visit or advance time.
+
 ## Add default characters to a world
 
 From the welcome screen, choose your world and tap **Edit world** on the scene picker. During play, tap the **globe → Edit world**. On a save from before 0.3.17, start with the scene whose cast you want to reuse.

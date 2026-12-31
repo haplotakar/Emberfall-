@@ -40,6 +40,7 @@ export function friendship(p){
  return 'Acquaintance';
 }
 export function playerStage(p,card){
+ if(p.relation==='family'&&card?.playerFamily)return card.playerFamily;
  const partner=commitmentStage(p);
  if(partner)return card?titleFor(partner,card):partner;
  if(!p.noRomance&&!p.rejected&&p.endedAt==null){

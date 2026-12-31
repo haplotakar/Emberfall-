@@ -10,6 +10,10 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Families and earlier memories in 0.3.20
+
+Choose **Generate family member** on a character card to create an adult relative, an optional home and several independent connections. **Shared past** holds editable, dated events from before Day 1. They remain available to that pair outside the rolling conversation log. An existing world can use **Edit world → Update saved scene**. Pick the timeline first and use Rewind to undo a change. [How to add family and history](Emberfall-guide.md#give-people-a-shared-past)
+
 ## Relationship updates in 0.3.19
 
 A private confession now appears on the character’s card. A clear acceptance of a dating proposal updates both titles and the next dialogue request. A pending reply leaves the decision open. Regenerating a character’s answer replaces its effect.

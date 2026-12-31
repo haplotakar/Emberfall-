@@ -3,6 +3,7 @@ export {worldKey};
 // A world shares starting cards. A scene owns its people, their knowledge,
 // money, decisions, phone, visits and current relationships. guest0 is a
 // local seat and may refer to entirely different people on two branches.
+import {homePlan,houseMember,validHomePlan} from './family-homes.js';
 import {weeks} from './weekly.js';
 import {validWallet} from './finance.js';
 import {dere} from './romance.js';
@@ -38,6 +39,8 @@ export function initialCards(cfg){
 }
 export function defaultCard(cfg,card){
  const c={...card};
+ const plan=homePlan(cfg,c.homeKey);
+ if(plan)c.homePlan=plan;
  // Additional places are local to a branch. If their slot is reused,
  // don't silently put a character in somebody else's home.
  const sites={};
@@ -76,19 +79,24 @@ export function matchCard(cfg,card){
 }
 export function prepareCast(cfg,cards,fresh){
  const cast=fresh?Object.fromEntries(fixed(cfg)):{...cfg.cast};
- const config={...cfg,cast},skipped=[],added=[];
+ let config={...cfg,cast};
+ const skipped=[],added=[];
  for(const design of cards){
-   const card=inWorld(cfg,design),{id,reason}=matchCard(config,card);
+   let card=inWorld(config,design);
+   const {id,reason}=matchCard(config,card);
    if(id)continue; // Keep the living character, even when their design changed.
    if(reason){skipped.push({name:card.name,reason});continue;}
+   try{
+     ({config,card}=houseMember(config,card));
+   }catch(e){skipped.push({name:card.name,reason:e.message});continue;}
    const key=nextId(config);
-   cast[key]=card;
+   config.cast[key]=card;
    added.push(key);
  }
  // Only connections between characters that joined can become active.
  if(fresh){
-    const keys=new Set(Object.entries(cast).map(([id,c])=>worldKey(id,c)));
-    for(const c of Object.values(cast))if(c.castLinks)c.castLinks=c.castLinks.filter(x=>keys.has(x.to));
+    const keys=new Set(Object.entries(config.cast).map(([id,c])=>worldKey(id,c)));
+    for(const [id,c] of Object.entries(config.cast))if(c.castLinks)config.cast[id]={...c,castLinks:c.castLinks.filter(x=>keys.has(x.to))};
  }
  return {config,added,skipped,connections:linksOf(cards)};
 }
@@ -104,12 +112,14 @@ export function registerDefault(s,card){
  return id;
 }
 export function addToScene(original,design,defaults=[design]){
- const card=inWorld(original.config,design),{id,reason}=matchCard(original.config,card);
+ let card=inWorld(original.config,design);
+ const {id,reason}=matchCard(original.config,card);
  if(id||reason)throw Error(reason||'This character is already in the scene.');
  if(original.pending||original.pendingCheck||original.invite||original.trip||original.phone?.active)
     throw Error('Finish the pending turn, call or journey before adding a character here.');
  const next=snapshot(original);
  try{
+    ({config:next.config,card}=houseMember(next.config,card));
     delete card.castLinks;
     const added=registerDefault(next,card);
     seedConnections(next,linksOf(defaults),[added]);
@@ -148,20 +158,20 @@ export function validateDefaultCast(s,valid,checkPic){
   const identities=new Set();
   for(const id of keys){
     const card=c.cast[id];
-    valid(card&&typeof card.name==='string');
+    valid(card&&typeof card.name==='string'&&validHomePlan(card.homePlan));
     if(card.worldKey!=null)valid(identity(card));
     const key=worldKey(id,card);
     valid(!identities.has(key));identities.add(key);
     if(card.sceneOnly!=null)valid(typeof card.sceneOnly==='boolean');
   }
-  try{validateLinks(keys.map(id=>({...c.cast[id],worldKey:worldKey(id,c.cast[id])})));}catch{valid(false);}
+  try{validateLinks(keys.map(id=>({...c.cast[id],worldKey:worldKey(id,c.cast[id])})),c.player);}catch{valid(false);}
   validateSceneLinks(s,valid);
   if(s.defaultCast!=null){
     valid(Array.isArray(s.defaultCast)&&s.defaultCast.length<=defaultLimit(c));
-    try{validateLinks(s.defaultCast);}catch{valid(false);}
+    try{validateLinks(s.defaultCast,c.player);}catch{valid(false);}
     const ids=new Set(),names=new Set();
     for(const card of s.defaultCast){
-      valid(card&&identity(card)&&!ids.has(card.worldKey)&&core.includes(card.route));
+      valid(card&&validHomePlan(card.homePlan)&&identity(card)&&!ids.has(card.worldKey)&&core.includes(card.route));
       ids.add(card.worldKey);
       valid(typeof card.name==='string'&&card.name.trim()&&card.name.length<80&&!names.has(normal(card.name)));
       names.add(normal(card.name));

@@ -1,6 +1,6 @@
 // A prior APK can supply an actual pre-editor database on the same origin.
 // No real saves, keys, network requests or paid generation are required.
-const {webview,shot,errors}=require('./mobile.cjs');
+const {webview,untilSaved,shot,errors}=require('./mobile.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 (async()=>{
  const {page:p,browser}=await webview(null,false,true);
@@ -86,14 +86,14 @@ const assert=require('node:assert/strict'),path=require('node:path');
    await hit('worlds');await hit('selectScene');await hit('startScene:evening');await hit('fresh:evening');
    await match('Mio Ito');await snap('DefaultGuests');assert.equal(await p.locator('.castchips button').count(),2);
    await field('title').fill('A different summer');await hit('mk:playDefault');
-   await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.list()).length===4;});
+   await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.list()).length===4;});
    const fresh=await active();assert.equal(fresh.world,'town');assert.equal(fresh.scene.follow,false);
    assert.deepEqual(Object.values(fresh.config.cast).map(c=>c.name),['Kaede Kuroda','Mio Ito']);
    assert.ok(!JSON.stringify(fresh.people).includes('Our private promise'));assert.equal(fresh.scene.guests.length,0);
-   await hit('worlds');await hit('selectScene');await hit('load:morning');await p.waitForFunction(async()=>await (await import('./store.js')).getPref('active')==='morning');
+   await hit('worlds');await hit('selectScene');await hit('load:morning');await untilSaved(p,async()=>await (await import('./store.js')).getPref('active')==='morning');
    await hit('worlds');await hit('selectScene');await hit('startScene:morning');await hit('scene:morning');
    await match('Kaede Kuroda');await field('title').fill('One more cup');await hit('mk:playDefault');
-   await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.list()).length===5;});
+   await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.list()).length===5;});
    const follow=await active();assert.equal(follow.scene.follow,true);
    assert.deepEqual(Object.values(follow.config.cast).map(c=>c.name),['Aoi Sato','Haru Mori','Mio Tachibana','Kaede Kuroda']);
    assert.ok(follow.people.guest0.dating);assert.ok(follow.people.guest0.memories.some(m=>m.text==='Our private promise morning'));

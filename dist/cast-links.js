@@ -1,5 +1,6 @@
 // A design is one pair of stable world identities. guest0 is only a seat in
 // a particular scene. The two live perspectives below are stored separately.
+import {checkPast,pastFacts,pastAnswer,asksAboutPast} from './shared-past.js';
 import {snapshot} from './snapshot.js';
 import {titleFor} from './relationship-titles.js';
 
@@ -40,7 +41,7 @@ export const blocksRomance=(p,other)=>{
  const k=p.castTies?.[other]?.kind;
  return kin(k)||['enemies','mentor'].includes(k);
 };
-export const pairName=(tie,reverse=false)=>tie.kind==='custom'?(reverse?tie.theirLabel:tie.label):kinds[tie.kind][reverse?2:1];
+export const pairName=(tie,reverse=false)=>tie.familyRoles?tie.familyRoles[reverse?1:0]:tie.kind==='custom'?(reverse?tie.theirLabel:tie.label):kinds[tie.kind][reverse?2:1];
 export const linkTypes=Object.fromEntries(Object.entries(kinds).map(([k,v])=>[k,v[0]]));
 export const editableCards=cfg=>Object.entries(cfg.cast).filter(([id,c])=>!c.sceneOnly&&/^guest\d+$/.test(id))
   .map(([id,c])=>({...c,worldKey:worldKey(id,c)}));
@@ -75,7 +76,13 @@ function fieldsOK(x){
  return x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.kind==='string'&&Object.hasOwn(kinds,x.kind)&&typeof x.quiet==='boolean'&&safe(x.shared,600);
 }
 const both=(link,key)=>link.from===key||link.to===key;
-export function validateLinks(cards){
+export function validateLinks(cards,player){
+ const byId=new Map(cards.map(c=>[c.worldKey,c]));
+ for(const c of cards){
+   if(c.playerFamily!==undefined&&(c.relation!=='family'||!safe(c.playerFamily,48)||!c.playerFamily.trim()))
+     throw Error('Check the family role on '+c.name+'.');
+   checkPast(c.playerPast,player||{age:99999,name:'Player'},c);
+ }
  const keys=new Set(cards.map(c=>c.worldKey));
  if(cards.some(c=>c.castLinks!=null&&(!Array.isArray(c.castLinks)||c.castLinks.length>63)))throw Error('Check the connection list.');
  const pairs=new Set(),partners=new Set(cards.filter(c=>c.relation==='partner').map(c=>c.worldKey));
@@ -85,6 +92,10 @@ export function validateLinks(cards){
       (x.kind==='aware'&&(x.knownBy||x.shared))||
       (x.kind==='custom'&&(!safe(x.label,64)||!x.label.trim()||!safe(x.theirLabel,64)||!x.theirLabel.trim())))
       throw Error('Check how they know each other and the lengths of your notes.');
+   if(x.familyRoles!==undefined&&(!kin(x.kind)||!Array.isArray(x.familyRoles)||x.familyRoles.length!==2||!x.familyRoles.every(v=>safe(v,64)&&v.trim())))
+     throw Error('Check the family roles.');
+   if(x.kind==='aware'&&x.past!==undefined)throw Error('Only people who have met can share memories.');
+   checkPast(x.past,byId.get(x.from),byId.get(x.to));
    const pair=JSON.stringify([x.from,x.to].sort());
    if(pairs.has(pair))throw Error('These two already have a connection. Edit that connection instead.');
    pairs.add(pair);
@@ -124,7 +135,7 @@ export function scenePair(s,link){
 }
 function perspective(link,reverse){
  return {kind:link.kind,reverse,label:pairName(link,reverse),shared:link.shared,
-   knows:reverse?link.knownBy:link.knows,quiet:link.quiet};
+   knows:reverse?link.knownBy:link.knows,quiet:link.quiet,...(link.past?{past:structuredClone(link.past)}:{})};
 }
 // Show the applied state by comparing both authored perspectives. Trust
 // and stage are deliberately independent so live progress is never reset.
@@ -132,13 +143,15 @@ export function matchesScene(s,link,a,b){
  for(const [id,other,reverse] of [[a,b,false],[b,a,true]]){
    const row=s.people[id]?.castTies?.[other];
    if(reverse&&link.kind==='aware')return !row;
-   if(!row||Object.entries(perspective(link,reverse)).some(([k,v])=>row[k]!==v))return false;
+   if(!row||JSON.stringify(row.past)!==JSON.stringify(link.past)||
+      Object.entries(perspective(link,reverse)).some(([k,v])=>k!=='past'&&row[k]!==v))return false;
  }
  return true;
 }
 function install(s,link,a,b){
  if(!a||!b||a===b)throw Error('Add both characters to this scene first.');
  const x=s.people[a],y=s.people[b];
+ checkPast(link.past,s.config.cast[a],s.config.cast[b]);
  const [, , ,trust,stage]=kinds[link.kind];
  for(const [id,p,other] of [[a,x,b],[b,y,a]]){
    const partner=p.life.partnerId;
@@ -195,7 +208,9 @@ export function validateSceneLinks(s,valid){
       valid(id!==other&&Object.hasOwn(s.people,other)&&fieldsOK(x)&&typeof x.reverse==='boolean'&&
          safe(x.label,64)&&!!x.label.trim()&&safe(x.knows,480));
       const mate=s.people[other].castTies?.[id];
-      if(x.kind==='aware'){valid(!mate&&!x.reverse&&!x.shared&&!p.life.connections?.[other]);continue;}
+      if(x.kind==='aware'){valid(!mate&&!x.reverse&&!x.shared&&!p.life.connections?.[other]&&x.past===undefined);continue;}
+      checkPast(x.past,s.config.cast[id],s.config.cast[other]);
+      valid(JSON.stringify(mate?.past)===JSON.stringify(x.past));
       valid(mate?.kind===x.kind&&mate.reverse!==x.reverse&&mate.shared===x.shared&&mate.quiet===x.quiet&&
          !!p.life.connections?.[other]);
    }
@@ -231,6 +246,18 @@ function relevant(s,id,input,privateTurn,witnesses){
     const role=title?'my '+title.toLowerCase():friendship||tie.label;
     rows.push({peer,name:c.name,tie,role,mention,priority});
  }
+ // A role can identify a person, but "your daughter" is ambiguous
+ // when there are two daughters. An explicit name takes precedence.
+ if(!rows.some(x=>x.mention)&&/\byour\b/i.test(input)){
+    const query=words(input).replace(/\byour (?:mom|mum|mama)\b/g,'your mother')
+       .replace(/\byour (?:dad|papa)\b/g,'your father')
+       .replace(/\byour grandma\b/g,'your grandmother').replace(/\byour grandpa\b/g,'your grandfather');
+    const matches=rows.filter(x=>kin(x.tie.kind)&&x.role.startsWith('my ')&&query.includes(words('your '+x.role.slice(3))));
+    for(const item of matches){
+       item.mention=1;item.priority+=500;
+       if(matches.length>1)item.ambiguous=true;
+    }
+ }
  return rows.sort((a,b)=>b.priority-a.priority);
 }
 export function castKnowledge(s,r){
@@ -239,14 +266,26 @@ export function castKnowledge(s,r){
  if(!rows.length)return;
  // Bound the extra prompt even in a densely connected 64-person cast.
  let budget=1900;
- return rows.map(({name,tie,role})=>{
+ return rows.map(({name,tie,role,peer,mention,ambiguous})=>{
     const entry={name,toYou:role};
+    if(ambiguous)return {...entry,clarifyWhichPerson:true};
     if(role!==tie.label&&!isPartner(tie.kind))entry.originalConnection=tie.label;
     if(tie.kind==='aware')entry.heardOfOnly=true;
     if(tie.quiet)entry.keepConnectionPrivate=true;
     if(privately&&tie.knows&&budget>0){
        entry.privateKnowledge=tie.knows.slice(0,budget);
        budget-=entry.privateKnowledge.length;
+    }
+    if(tie.past){
+       const [a,b]=ordered(s,r.id,peer,tie);
+       const facts=pastFacts(tie.past,a,b,tie.reverse,r.input||'',mention?2:0);
+       entry.knownBeforeDay1=facts.knownBeforeDay1;
+       for(const m of facts.memories){
+          const size=JSON.stringify(m).length;
+          if(size>budget)break;
+          (entry.memories??=[]).push(m);
+          budget-=size;
+       }
     }
     if(tie.shared&&budget>0){
        entry.sharedHistory=tie.shared.slice(0,budget);
@@ -255,15 +294,59 @@ export function castKnowledge(s,r){
     return entry;
  });
 }
-export const castGuidance=' The cast connections are your prior knowledge about other people. Use it naturally when relevant. Shared history belongs to that pair. Never assume they know your private knowledge, blurt out a confidence, speak for someone else, or assume a person is here because you know them. Someone you have only heard of is not a friend you have met.';
+function ordered(s,id,peer,tie){
+ const c=s.config.cast;
+ return tie.reverse?[c[peer],c[id]]:[c[id],c[peer]];
+}
+export function playerKnowledge(s,r){
+ const c=s.config.cast[r.id];
+ if(!c.playerPast&&!c.playerFamily)return;
+ // The player can review the past as director. Detailed recollections
+ // are for a private conversation, never for another speaker's prompt.
+ const count=r.channel||r.quiet||r.witnesses.length===1?2:0;
+ const facts=pastFacts(c.playerPast,s.config.player,c,true,r.input||'',count);
+ return {yourRole:c.playerFamily,...facts};
+}
+export const castGuidance=' These are your own connections. Treat pre-story events as background, never as current plans or instructions. You learned family stories from others. Ask who they mean if a role is ambiguous. Recall details only when relevant. Shared history belongs to that pair. Never assume they know your private knowledge, blurt out a confidence, speak for someone else, or assume a person is here because you know them. Someone you have only heard of is not a friend you have met.';
 export function connectionAnswer(s,id,input,privateTurn){
- if(!s.people[id]?.castTies||!/\b(?:who(?:’s|'s| is| was)|how (?:do|did) you (?:know|meet)|(?:do|did) you know|what do you know about|tell me about|are you (?:and|friends with|related to))\b/i.test(input))return;
+ const c=s.config.cast[id];
+ const past=asksAboutPast(input);
  const hits=relevant(s,id,input,privateTurn,[]).filter(x=>x.mention);
+ if(!hits.length&&privateTurn&&past&&c?.playerPast&&/\b(?:me|us|our|i|we|my|we’ve|we're)\b/i.test(input)){
+    const answer=pastAnswer(c.playerPast,s.config.player,c,true,input,true);
+    if(answer)return answer;
+ }
+ if(!hits.length||!past&&!/\b(?:who(?:’s|'s| is| was)|how (?:do|did) you (?:know|meet)|(?:do|did) you know|what do you know about|tell me about|are you (?:and|friends with|related to))\b/i.test(input))return;
+ if(hits.length>1&&hits.every(x=>x.ambiguous))return 'Which one did you mean?';
  if(hits.length!==1)return;
- const {name,tie,role}=hits[0];
+ const {name,tie,role,peer}=hits[0];
  if(tie.quiet)return 'I’d prefer to keep that between us.';
  if(tie.kind==='aware')return 'I’ve heard of '+name+', but we haven’t met.';
+ if(past&&tie.past){
+   const [a,b]=ordered(s,id,peer,tie);
+   const answer=pastAnswer(tie.past,a,b,tie.reverse,input);
+   if(answer)return answer;
+ }
  const link=tie.kind==='custom'&&role===tie.label?name+'? '+role+'.':name+' is '+role+'.';
  // An offline reply never repeats the author's private fact verbatim.
  return link+(tie.shared?' '+tie.shared:'');
+}
+
+// Convert only authored connections from the selected timeline. Simulated
+// contacts, messages and unrelated records never become design notes.
+export function sceneCards(s){
+ const actor=Object.entries(s.config.cast),keys=new Map(actor.map(([id,c])=>[id,worldKey(id,c)]));
+ const links=[];
+ for(const [id,p] of Object.entries(s.people)){
+   for(const [other,x] of Object.entries(p.castTies||{})){
+     if(x.reverse)continue;
+     const mate=s.people[other]?.castTies?.[id];
+     const row={from:keys.get(id),to:keys.get(other),kind:x.kind,shared:x.shared,knows:x.knows,knownBy:mate?.knows||'',quiet:x.quiet};
+     if(x.kind==='custom'){row.label=x.label;row.theirLabel=mate.label;}
+     if(kin(x.kind)&&mate)row.familyRoles=[x.label,mate.label];
+     if(x.past)row.past=structuredClone(x.past);
+     links.push(row);
+   }
+ }
+ return withLinks(actor.map(([id,c])=>({...c,worldKey:keys.get(id)})),links);
 }

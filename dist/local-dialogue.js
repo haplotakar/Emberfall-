@@ -43,7 +43,7 @@ export function localDialogue(ctx,limit){
    ctx.kind==='whisper'||ctx.kind==='shown text'?'A private exchange.':!remote?'Keep private matters to yourself.':null,
    ctx.departure?'Allow the goodbye.':null,ctx.travel?'Stay in transit.':null,
    ctx.romance==='Platonic'?'Stay platonic.':'Respect boundaries.',
-   ctx.castConnections?'Connections describe what you know of others. Protect confidences. Do not assume they are here or know the same things.':null,
+   ctx.castConnections||ctx.pastWithPlayer?'Connections describe what you know of others. Protect confidences. Do not assume they are here or know the same things.':null,
    limit,'All participants are adults.'].filter(Boolean).join(' ');
  const record={
    acquaintance:ctx.acquaintance,
@@ -101,9 +101,11 @@ export function localDialogue(ctx,limit){
  add('unresolved',trim(ctx.unresolved,245));
  // Keep the same speaker and privacy filtering used online. In a small
  // context, fit the named connection before less relevant background.
+ const past=t=>t.knownBeforeDay1?{knownBeforeDay1:t.knownBeforeDay1,earlier:t.memories?.[0]}:{};
+ if(ctx.pastWithPlayer)add('pastWithPlayer',{yourRole:ctx.pastWithPlayer.yourRole,...past(ctx.pastWithPlayer)});
  if(ctx.castConnections?.length){
     const facts=ctx.castConnections.slice(0,3).map(t=>({
-      name:t.name,toYou:t.toYou,heardOfOnly:t.heardOfOnly,keepConnectionPrivate:t.keepConnectionPrivate,
+      name:t.name,toYou:t.toYou,clarifyWhichPerson:t.clarifyWhichPerson,...past(t),heardOfOnly:t.heardOfOnly,keepConnectionPrivate:t.keepConnectionPrivate,
       sharedHistory:trim(t.sharedHistory,195),privateKnowledge:trim(t.privateKnowledge,195)
     }));
     while(facts.length&&!record.castConnections){

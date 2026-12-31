@@ -1,6 +1,6 @@
 // Optional argument: extracted assets of the last version, for a true
 // old-build save. Everything after the first reload runs the new release.
-const {webview,selectLatest,errors,shot}=require('./mobile.cjs');
+const {webview,untilSaved,selectLatest,errors,shot}=require('./mobile.cjs');
 const {bridge,controls}=require('./held-replies.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 (async()=>{
@@ -103,8 +103,12 @@ const assert=require('node:assert/strict'),path=require('node:path');
    await hit('actions');await hit('checkpoint');
    const rewind=p.locator('#panel [data-act^="recover:"]').filter({hasText:'Turn '+(original.turn+1)}).first();
    await rewind.click();
-   await p.waitForFunction(async()=>{const db=await import('./store.js'),id=await db.getPref('active');return id&&id!=='coffee';});
-   assert.equal((await state()).people[id].dating,false);
+   await untilSaved(p,async()=>{const db=await import('./store.js'),id=await db.getPref('active');return id&&id!=='coffee';});
+   const branch=await state();
+   assert.notEqual(branch.id,original.id);
+   assert.equal(branch.turn,original.turn+1);
+   assert.equal(branch.people[id].dating,false);
+   assert.ok(branch.people[id].loveDeclaredAt!=null);
    await card();assert.match(await info(),/Confessed feelings/);await hit('close');
    await queue(id,'Can we make it official?');await submit('');await wait(6);
    assert.equal((await jobs())[5].context.kind,'text');

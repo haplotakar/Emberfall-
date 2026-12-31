@@ -1,6 +1,6 @@
 // Deliver the actual IndexedDB completion event late. In older builds the
 // story was visible during that interval but navigation swallowed input.
-const {webview,errors,shot}=require('./mobile.cjs');
+const {webview,untilSaved,errors,shot}=require('./mobile.cjs');
 const assert=require('node:assert/strict');
 (async()=>{
  const {page:p,browser}=await webview(null,false,true);
@@ -39,7 +39,7 @@ const assert=require('node:assert/strict');
    await open();assert.equal(await p.evaluate(()=>window.tryBack()),true);await home();
    await open();await hit('worlds');await p.locator('#panel [data-act="home"]').waitFor();await hit('close');
    await p.locator('#input').fill('I remember this morning.');await p.locator('#send').click();
-   await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.loadStory('morning')).log.filter(m=>m.who==='you'&&m.text==='I remember this morning.').length===1;});
+   await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.loadStory('morning')).log.filter(m=>m.who==='you'&&m.text==='I remember this morning.').length===1;});
    await p.reload();await open();
    assert.equal(await p.locator('#story .message.self').getByText('I remember this morning.',{exact:true}).count(),1);
    assert.deepEqual(errors,[]);

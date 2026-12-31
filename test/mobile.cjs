@@ -43,7 +43,18 @@ async function shot(page,name){
  await page.waitForTimeout(210);
  await page.screenshot({animations:'disabled',path:out+'/'+name+'.png'});
 }
-module.exports={webview,shot,errors,seedLegacy,selectLatest,out};
+// An async predicate passed to waitForFunction can return a truthy
+// Promise before the IndexedDB request has actually succeeded. Evaluate
+// it to completion on every sample and wait for the resolved value.
+async function untilSaved(page,predicate){
+ const deadline=Date.now()+45000;
+ do{
+    if(await page.evaluate(predicate))return;
+    await page.waitForTimeout(50);
+ }while(Date.now()<deadline);
+ throw Error('Timed out waiting for the saved state: '+String(predicate).slice(0,200));
+}
+module.exports={webview,shot,errors,seedLegacy,selectLatest,out,untilSaved};
 if(require.main===module)(async()=>{
  const {page,browser}=await webview();await shot(page,'Story');
  await page.setViewportSize({width:1440,height:900});await shot(page,'Wide');await browser.close();assert.deepEqual(errors,[]);

@@ -2,7 +2,7 @@ import {memoryText,playerName} from './memory-names.js';
 import {titleFor} from './relationship-titles.js';
 import {labelFor,displayFor,playerStage} from './connections.js';
 import {peerStages} from './population.js';
-import {$,esc,panel,icon,toast} from './ui.js';
+import {$,esc,panel,icon,toast,choice} from './ui.js';
 import {day,clock,spots,cast,activity} from './world.js';
 import {portrait} from './screen.js';
 import {fold,formatMoney} from './regions.js';
@@ -25,14 +25,14 @@ export function memoryPanel(s,id,commit){
     '<small>'+esc([c.dere,c.style,playerStage(p,c)].join(' · '))+'</small>'+
     heartDetails(s,id)+
     '<small>Energy '+esc(l.energy)+' · Savings '+esc(formatMoney(s.config,l.money))+'</small>'+
-    (lines.length?'<h3>Connections</h3>'+lines.map(([k,n])=>'<small>'+esc(labelFor(s,k))+' · '+esc(titleFor(peerStages[n.stage],s.config.cast[k])||peerStages[n.stage])+'</small>').join(''):'')+'</details>';
+    (lines.length?'<h3>Connections</h3>'+lines.map(([k,n])=>'<small>'+esc(labelFor(s,k))+' · '+esc(n.stage<5&&p.castTies?.[k]?.label||titleFor(peerStages[n.stage],s.config.cast[k])||peerStages[n.stage])+'</small>').join(''):'')+'</details>';
  const filters={any:'All',pinned:'Pinned',important:'Important',private:'Private',overheard:'Overheard',archived:'Older'};
  panel(labelFor(s,id)+' · Memory',heading+
     '<small class="memoryCapacity">'+(c.mainCharacter?'Main character':'Supporting character')+' · '+limits.recent+' recent · '+limits.important.toLocaleString('en-US')+' important · '+limits.older.toLocaleString('en-US')+' older</small>'+
     (p.lastRecall?'<small>Last AI memory search · '+(p.lastRecall.matches?p.lastRecall.matches+' possible matches':'no match')+' · Day '+day(p.lastRecall.time)+'</small>':'')+
     '<small>Director view. Your character won’t learn these details by reading them here.</small>'+
     (commitments.length?'<div class="hint"><b>Plans and promises</b>'+commitments.map(line=>'<div>'+esc(line)+'</div>').join('')+'</div>':'')+
-    details+knowledgeDetails(s,id)+decisionLink(s,id)+promiseLink(s,id)+'<div class="recallTools"><h3>Recollections</h3><small>Pins keep a memory in this person’s dialogue, including requests sent to a connected model.</small>'+
+    details+choice('background:'+id+':memory','Shared past','Years known and memories from before Day 1.','hourglass',icon('chev',17))+knowledgeDetails(s,id)+decisionLink(s,id)+promiseLink(s,id)+'<div class="recallTools"><h3>Recollections</h3><small>Pins keep a memory in this person’s dialogue, including requests sent to a connected model.</small>'+
     '<input id="findRecall" class="searchbox" type="search" autocomplete="off" placeholder="Search memories and places" aria-label="Search memories and places">'+
     '<div class="pills" id="recallFilters">'+Object.entries(filters).map(([k,label])=>'<button type="button" data-scope="'+k+'">'+label+'</button>').join('')+'</div></div>'+
     '<small id="recallCount" role="status"></small><div id="recallNotes"></div>','','who:'+id);

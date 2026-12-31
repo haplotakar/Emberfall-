@@ -1,6 +1,6 @@
 // Edit a pre-connections world, then use the same editor inside the character
 // wizard. No model, real-world data, app account or network access is used.
-const {webview,errors,shot}=require('./mobile.cjs');
+const {webview,untilSaved,errors,shot}=require('./mobile.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 (async()=>{
@@ -93,7 +93,7 @@ const path=require('node:path');
    await p.locator('#story .message').first().waitFor();await hit('actions');await hit('checkpoint');
    const restore=p.locator('#panel [data-act^="recover:"]').filter({hasText:'Before connecting'}).first();
    await restore.click();
-   await p.waitForFunction(async()=>{const db=await import('./store.js'),id=await db.getPref('active');return id&&id!=='old';});
+   await untilSaved(p,async()=>{const db=await import('./store.js'),id=await db.getPref('active');return id&&id!=='old';});
    const restored=await p.evaluate(async()=>{const db=await import('./store.js');return db.loadStory(await db.getPref('active'));});
    assert.ok(!restored.people.guest0.castTies&&!restored.people.guest2);
    assert.equal(restored.time,oldStory.time);

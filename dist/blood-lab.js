@@ -3,7 +3,7 @@ import {backend,checkNative,nativeIssue,selectBackend} from './blood-town.js';
 import {compiler,engineBuild} from './blood.js';
 import {districts,samples,compareTowns} from './blood-trial.js';
 
-const names={js:'Original · 0.3.19',wasm:'Blood · WebAssembly',native:'Blood · ARM64'};
+const names={js:'Original · 0.3.20',wasm:'Blood · WebAssembly',native:'Blood · ARM64'};
 
 const scenes={campus:'campus',market:'japanmarket',harbor:'citystation',guild:'isekaimarket'};
 const grouped=n=>n.toLocaleString('en-US');
@@ -25,7 +25,7 @@ function setup(note=''){
  const opt=Object.fromEntries(samples.map(n=>[n,grouped(n)]));
  panel('Blood lab','<div class="labStack">'+banner('Local test','Compare town engines')+
     (note?'<p class="labError" role="status">'+esc(note)+'</p>':'')+
-    '<p>Run the same town in Emberfall 0.3.19 and Blood. Compare turn times and check that every resident ends up in the same state.</p>'+
+    '<p>Run the same town in Emberfall 0.3.20 and Blood. Compare turn times and check that every resident ends up in the same state.</p>'+
     '<div class="labInputs">'+sel('labDistrict','District',districts,selected.kind)+sel('labSize','Residents',opt,String(selected.target))+'</div>'+
     picker()+'<small>This temporary town stays on your device. Your stories, API keys and credits are untouched.</small>'+
     (last?choice('bl:last','Last comparison',grouped(last.target)+' residents · '+districts[last.kind],'clock',icon('chev',16)):'')+

@@ -1,6 +1,6 @@
 // Reuse a real prior release on the same origin to exercise a pre-upgrade
 // save, not a product migration that replaces or edits old memories.
-const {webview,selectLatest,shot,errors}=require('./mobile.cjs');
+const {webview,untilSaved,selectLatest,shot,errors}=require('./mobile.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 (async()=>{
  const {page:p,browser}=await webview(null,false,true);
@@ -46,10 +46,10 @@ const assert=require('node:assert/strict'),path=require('node:path');
    await find('Ren Aoki said');assert.equal(await list.count(),2);
    await find('The Traveler');assert.equal(await list.count(),1);
    await find('Which café');await p.locator('[data-remember]').first().click();
-   await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).people.guest0.pins?.length===1;});
+   await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).people.guest0.pins?.length===1;});
    await hit('close');await hit('player');await hit('playerEdit');
    await p.locator('[data-field=name]').fill('Kai Mori');await hit('mk:savePlayer');
-   await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).name==='Kai Mori';});
+   await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).name==='Kai Mori';});
    await p.reload();await selectLatest(p);
    assert.equal(await p.evaluate(async()=>{
      const db=await import('./store.js'),{present}=await import('./world.js');
@@ -57,7 +57,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
      return present(s).includes('guest0')&&s.name==='Kai Mori';
    }),true);
    await p.locator('#input').fill('I found the green awning. (quiet421)');await p.locator('#send').click();
-   await p.waitForFunction(async()=>{
+   await untilSaved(p,async()=>{
      const db=await import('./store.js'),s=await db.loadStory(await db.getPref('active'));
      return s.people.guest0.memories.some(m=>m.text.startsWith('Kai Mori said: I found the green awning.'));
    });

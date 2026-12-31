@@ -46,7 +46,7 @@ export async function worldCast(s){
   return saved||{revision:null,cards:initialCards(s.config)};
 }
 export async function saveWorldCast(s,revision,cards){
-  validateLinks(cards);
+  validateLinks(cards,s.config.player);
   const db=await openDB(),tx=db.transaction(['prefs','library'],'readwrite');
   const prefs=tx.objectStore('prefs'),key=castKey(worldId(s));
   const entry=tx.objectStore('library').get(s.id),current=prefs.get(key);
@@ -134,13 +134,17 @@ export async function save(s,prior=null,change=null){
        indexed(header)?versions.get(prior)!==header.token:versions.has(prior)||header.savedAt!==prior.savedAt||header.turn!==prior.turn))){
       failure=Error('This scene changed. Scan again to review its latest conversation.');tr.abort();return;
     }
-    if(change?.castName&&(!header||versions.get(prior)!==header.token)){
+    if(change?.castName&&(!header||!prior||prior.id!==id||(
+       indexed(header)?versions.get(prior)!==header.token:versions.has(prior)||header.savedAt!==prior.savedAt||header.turn!==prior.turn))){
       failure=Error('This scene has changed. Reopen Edit world.');tr.abort();return;
     }
     if(change?.castName){
       const current=prefs.get(castKey(s.world));
       current.onsuccess=()=>{
-        if((current.result?.revision??null)!==change.revision){failure=Error('The defaults changed. Reopen Edit world.');tr.abort();}
+        if((current.result?.revision??null)!==change.revision){failure=Error('The defaults changed. Reopen Edit world.');tr.abort();return;}
+        // Before shared casts existed, defaults were derived from a scene
+        // at read time. Freeze those originals before a scene-only edit.
+        if(!current.result)prefs.put({revision:null,cards:initialCards(prior.config)},castKey(s.world));
       };
     }
     if(!header||indexed(header))return write(header);

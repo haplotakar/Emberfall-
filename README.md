@@ -1,6 +1,6 @@
 # Emberfall Blood
 
-**Experimental Android edition · 0.3.19-blood.1** · [Engine and test guide](docs/blood.md) · [Regular source](https://github.com/haplotakar/Emberfall-)
+**Experimental Android edition · 0.3.20-blood.1** · [Engine and test guide](docs/blood.md) · [Regular source](https://github.com/haplotakar/Emberfall-)
 
 Install this edition alongside regular Emberfall. Open **Blood lab → Run comparison** to compare the two town simulations on your device, with no model or API key. The experiment uses [Blood](https://github.com/anomalyco/blood) 0.0.28 for simulation and role-playing rules. It shares the existing story, interface and Android service architecture.
 
@@ -15,6 +15,10 @@ A single-player anime role-playing prototype for Android and modern browsers. Yo
 Choose **New world**, answer the setting and character questions, then start a scene. There are no preloaded stories or mandatory characters. Returning players choose a world and then a scene. In play, tap the globe for **Select scene**, **Edit world** or **Exit world**. Branch from a scene to carry its history forward, or start a fresh timeline under the same world rules.
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
+
+## Families and earlier memories in 0.3.20
+
+Choose **Generate family member** on a character card to create an adult relative, an optional home and several independent connections. **Shared past** holds editable, dated events from before Day 1. They remain available to that pair outside the rolling conversation log. An existing world can use **Edit world → Update saved scene**. Pick the timeline first and use Rewind to undo a change. [How to add family and history](Emberfall-guide.md#give-people-a-shared-past)
 
 ## Relationship updates in 0.3.19
 

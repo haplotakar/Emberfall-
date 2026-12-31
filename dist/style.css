@@ -845,3 +845,40 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
  .pfoot:has([data-act^="cl:"]) button{padding-inline:8px;font-size:.9rem;gap:5px}
  .pfoot:has([data-act^="cl:"]) button svg{display:none}
 }
+
+/* Pre-story ties use the same sheet and tap targets as the cast editor. */
+.familySteps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;line-height:1.4}
+.familySteps b{font-size:.84rem;color:var(--dim);border-bottom:3px solid var(--line);padding:0 0 8px;text-align:center;font-weight:560;white-space:nowrap}
+.familySteps .done{border-color:#86684d}
+.familySteps .current{color:var(--gold);border-color:var(--gold)}
+.familyName,.familySummary,.pastRow>div,.pastShortcuts{display:flex;align-items:center;gap:11px;min-width:0}
+.familyName{align-items:flex-end}
+.familyName .field{flex:1}
+.familyName .ib{border:1px solid #564439;background:#332e2e;color:var(--gold);border-radius:12px;width:48px;height:48px}
+.familyFields{display:grid;grid-template-columns:minmax(70px,28%) 1fr;gap:12px}
+.familySummary,.familyCard,.pastRow{background:linear-gradient(106deg,#242938,#1c222f);border:1px solid #3a4252;border-radius:14px;padding:13px 15px}
+.familySummary b{font:560 1.12rem/1.42 var(--text)}
+.familySummary small{margin-top:3px}
+.familyCard p,.pastRow p{margin:7px 0}
+.familyCard q{color:#ffdda9;font:1rem/1.44 var(--text)}
+.familyForm .field,.familyForm input,.familyForm select,.pastEditor .field{min-width:0;max-width:100%}
+.familyForm .field,.pastEditor .field{gap:6px}
+.familyForm button,.pastEditor button{min-height:44px;overflow-wrap:anywhere}
+.familyForm .familySummary+.field{margin-top:0}
+.pastShortcuts{justify-content:space-between;margin-top:-7px;gap:6px}
+.pastShortcuts button{flex:1;color:var(--gold);padding:6px 3px;background:#f6cb8c09;border:1px solid #f6cb8c22;font-size:.88rem}
+.pastRow{position:relative;padding:9px 11px 11px 15px;border-left:3px solid #bc8a58}
+.pastRow>div{justify-content:space-between;color:#ffdfa7}
+.pastRow>div b{line-height:1.35}
+.pastRow .ib{color:var(--gold);flex:none}
+.pastRow p{font:1.04rem/1.55 var(--text);color:#f0eee9}
+.pastEditor .tieFaces small{margin-top:-6px}
+@media(max-width:370px){
+ .familySteps{gap:4px}.familySteps b{font-size:.75rem}
+ #panel:has(.familyForm,.pastEditor) .pfoot{gap:8px;padding:12px}
+ #panel:has(.familyForm,.pastEditor) .pfoot button{padding-inline:10px;min-width:0}
+ .familyFields{grid-template-columns:80px minmax(0,1fr)}
+ .familyCard,.familySummary,.pastRow{padding:11px}
+}
+.sceneHistoryRow{display:flex;flex-direction:column;gap:7px;min-width:0}
+.sceneHistoryRow>.secondary{font-size:.88rem;color:var(--gold)}

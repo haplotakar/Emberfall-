@@ -58,7 +58,7 @@ export const relations={
   friend:['Close friend',70,6,'You have seen each other through hard times.'],
   rival:['Rival',22,0,'You always seem to want the same prize.'],
   ally:['Trusted ally',66,2,'You once protected each other.'],
-  family:['Family',78,0,'You are family and grew up together.'],
+  family:['Family',78,0,'You are family.'],
   crush:['Mutual crush',54,18,'Neither of you has quite said how you feel.'],
   ex:['Former partner',38,8,'You were together once and have unresolved feelings.'],
   partner:['Partner',82,50,'You are in an established relationship.'],

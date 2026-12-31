@@ -1,10 +1,13 @@
+import {openFamily,familyButton} from './family-ui.js';
+import {openPast,pastButton} from './past-ui.js';
+import {checkPast} from './shared-past.js';
 import {registerDefault} from './world-cast.js';
 import {openLinks,linkButton} from './links-ui.js';
 import {linksOf,keepLinks,withLinks,copyLinks,editableCards,worldKey,seedConnections,validateLinks} from './cast-links.js';
 import {titleAndStage} from './relationship-titles.js';
 import {weeks} from './weekly.js';
 import {snapshot} from './snapshot.js';
-import {startingCommitments} from './connections.js';
+import {startingCommitments,knownToPlayer} from './connections.js';
 import {currentTown,local} from './locality.js';
 import {populationTarget,populationLimit,validTarget} from './population.js';
 import {kindLabel,playerHome,roleKey,workKey,storyKey,startKey,isAddress} from './map.js';
@@ -146,12 +149,27 @@ function saveCharacter(){
   if(c.hidden&&(!c.form||speciesOf(c).toLowerCase()===String(c.form).toLowerCase()))c.form=c.species==='Human'?'Disguised traveler':'Human';
   if(!c.hidden)c.form=speciesOf(c);
   if(c.hidden&&c.roots?.belief&&lineageQuestions()[3].options.includes(c.roots.belief))c.roots.belief=c.awareness==='aware'?'They know exactly what they are':c.awareness==='suspects'?'They have doubts':c.form==='Human'?'They believe they are human':'They believe their everyday form is real';
-  if(editing!=='player'){c.custom=true;if(c.relation!=='family')delete c.guardian;if(c.relation!=='partner')delete c.commitment;}
+  if(editing!=='player'){
+    c.custom=true;
+    if(c.relation!=='family'){delete c.guardian;delete c.playerFamily;}
+    if(c.relation==='stranger'&&!(context.startsWith('change:')&&original.config.cast[editing].relation==='stranger'&&knownToPlayer(original.people[editing])))delete c.playerPast;
+    if(c.relation!=='partner')delete c.commitment;
+  }
 }
 function validChar(){
   const c=who();
   if(editing!=='player'&&!c.role)c.role='Resident';
   if(!sexOf(c)){err('Choose Male or Female.');return false;}
+  try{
+    if(editing==='player'){
+       for(const x of Object.values(cfg.cast))checkPast(x.playerPast,pc,x);
+    }else{
+       checkPast(c.playerPast,pc,c);
+       if(context.startsWith('change:')){
+          for(const [peer,tie] of Object.entries(original.people[editing].castTies||{}))checkPast(tie.past,c,cfg.cast[peer]);
+       }
+    }
+  }catch(e){err(e.message+' Edit Shared past before decreasing their age.');return false;}
   if(c.species==='Custom'&&!c.customSpecies?.trim()){err('Give this race a name.');return false;}
   if(!c.name.trim()){err('Give this character a name.');return false;}
   if(Object.entries({player:pc,...cfg.cast}).some(([k,x])=>k!==editing&&x.name.toLowerCase()===c.name.toLowerCase())){err('Choose a distinct name so the others know who you mean.');return false;}
@@ -201,10 +219,12 @@ function character(){
       (hasPhone(cfg)?toggle('sharedNumber','Already exchanged numbers',!!c.sharedNumber,'Add this person to your phone from the start. Otherwise you can exchange numbers in the story.'):'')+
       toggle('mainCharacter','Main character',!!c.mainCharacter,'Remember 500 recent and 2,000 important moments, plus 20 pins and a longer searchable history.')+go('askCast','Explore their background','secondary','journal')+lineage+formFields+appearance+
       (c.species!=='Human'||c.hidden?area('trueLook','True form',c.trueLook,'Their natural features…',3000):'')+
-      sel('relation','How do you know each other?',getChoices(relations),c.relation)+desc(relations[c.relation][3])+
+      sel('relation','How do you know each other?',getChoices(relations),c.relation)+desc(c.playerFamily?'Your '+c.playerFamily.toLowerCase():relations[c.relation][3])+
       (c.relation==='partner'?sel('commitment','Starting relationship',Object.fromEntries(Object.entries(startingCommitments).map(([key,stage])=>[key,sexOf(c)?titleAndStage(stage,c):stage])),c.commitment||'dating'):'')+
       (pc.roots&&c.relation==='family'?toggle('guardian','Helped raise you',!!c.guardian,'Uses your childhood answers about what your caregivers knew.'):'')+
       go('askHistory','Answer relationship questions','light')+area('history','Your shared history',c.history,'A memory you both have, a favor or an old grudge…')+
+      (c.relation!=='stranger'||context.startsWith('change:')&&knownToPlayer(original.people[editing])?
+        pastButton('mk:past',c.playerPast,'Your shared past'):'')+
       choice('mk:types','Personality · '+c.dere,dere[c.dere][0],'heart',icon('chev',18))+
       area('personality','Personality and motives',c.personality,'What do they want? What do they hide?')+
       sel('style','Speaking style',arr(styles),c.style)+area('sample','Example dialogue',c.sample,'A line in their voice. The AI uses it for style.')+
@@ -294,6 +314,7 @@ function castPage(){
   main('Your cast',stage(4,4)+'<h3>Who’s in your world?</h3>'+desc(pc.name+' · '+formatMoney(cfg,startingMoney(cfg,pc,true)))+
     (people.length?desc('Tap a character to edit their appearance, voice, schedule or history.'):noteText('You can begin on your own. Add anyone you already know, or meet new people as you play.'))+
     (editableCards(cfg).length>=2?linkButton('mk:network',editableCards(cfg)):'')+
+    (people.length<64?familyButton('mk:family'):'')+
     people.map(([key,c])=>'<div class="linepair"><button type="button" data-act="mk:edit:'+key+'" class="row">'+portrait(c)+'<span><b>'+esc(c.name)+'</b> · '+esc(c.role)+'<small>'+esc(c.relation==='partner'?titleAndStage(startingCommitments[c.commitment||'dating'],c):relations[c.relation][0])+' · '+esc(c.dere)+' · '+esc(formatMoney(cfg,startingMoney(cfg,c,false)))+'</small></span>'+icon('edit',17)+'</button>'+(!core.includes(key)?topbutton('remove:'+key,'close','Remove character'):'')+'</div>').join('')+
     (people.length<64?go('add','Add a character','secondary','plus'):'')+
     (cfg.atlas?desc('New people · '+encounterModes[cfg.encounters]):desc('These characters belong to the optional example.')),'sceneSetup',people.length?'Choose a scene':'Continue solo','heroBack');
@@ -412,7 +433,7 @@ function sceneWithContacts(viaModel){
   if(!added.length)return buildScene(cfg,sc,original,viaModel);
   // Register a remote contact on the new branch only. No greeting, visit,
   // elapsed turn or "met here" memory belongs to the previous scene.
-  const base=snapshot(original);
+  const base=snapshot(original,{...cfg,cast:original.config.cast});
   for(const id of added){
     const design={...cfg.cast[id]};delete design.castLinks;
     if(registerDefault(base,design)!==id)throw Error('Unable to add this character.');
@@ -579,6 +600,25 @@ async function executeAction(key,session,forgetKey){
         if(pageId==='character')saveCharacter();castPage();break;
       case 'addContact':makeContact();break;
       case 'add':addPerson();break;
+      case 'family':{
+        openFamily(cfg,{scope:'New world · This relative will be part of your default cast.',cancel:castPage,
+          save:result=>{
+            const id=nextId(cfg);
+            cfg={...result.config,cast:{...result.config.cast,[id]:result.card}};
+            pc=cfg.player;copyLinks(cfg,result.cards);
+            castPage();saveSetup();
+          }});
+        break;
+      }
+      case 'past':{
+        saveCharacter();
+        const c=who(),scroll=$('.pbody').scrollTop;
+        if(!c.name.trim())return err('Give this person a name first.');
+        const done=()=>{character();$('.pbody').scrollTop=scroll;saveSetup();};
+        openPast({cfg,a:pc,b:c,kind:c.relation,past:c.playerPast,cancel:done,
+          save:past=>{if(past)c.playerPast=past;else delete c.playerPast;done();}});
+        break;
+      }
       case 'links':case 'network':{
         const individual=a==='links';
         if(individual){
@@ -588,7 +628,7 @@ async function executeAction(key,session,forgetKey){
         const list=editableCards(cfg),focus=individual?worldKey(editing,who()):null;
         copyLinks(cfg,list);
         const scroll=$('.pbody').scrollTop;
-        openLinks(list,{focus,design:context==='default',
+        openLinks(list,{cfg,focus,design:context==='default',
           save:async cards=>{copyLinks(cfg,cards);saveSetup(true);},
           done:()=>{if(individual)character();else castPage();$('.pbody').scrollTop=scroll;saveSetup();}
         });
@@ -615,7 +655,7 @@ async function executeAction(key,session,forgetKey){
         const names=[pc,...Object.values(cfg.cast)].map(c=>c.name.trim().toLowerCase());
         if(names.some(n=>!n)||names.length!==new Set(names).size)return err('Each character needs a unique name.');
         if(Object.values(cfg.cast).some(c=>!sexOf(c)&&cfg.atlas))return err('Pick a gender for each character first.');
-        validateLinks(editableCards(cfg));
+        validateLinks(editableCards(cfg),pc);
         sc=sceneDefaults(cfg);if(sc.kind==='letter')sc.kind='daily';trimFocus();scenes();break;
       }
       case 'sceneBack':if(pageId==='romance')read(sc);scenes();break;

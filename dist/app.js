@@ -1,6 +1,8 @@
 import {editWorld,worldAction} from './world-editor.js';
 import {linkAction} from './links-ui.js';
-import {prepareCast,worldKey,initialCards} from './world-cast.js';
+import {familyButton,openFamily,familyAction} from './family-ui.js';
+import {sceneHistory,pastAction} from './past-ui.js';
+import {prepareCast,worldKey,initialCards,addToScene} from './world-cast.js';
 import {roles,playerRole} from './relationship-titles.js';
 import {bloodAction} from './blood-lab.js';
 import {deviceTest} from './device-test.js';
@@ -365,6 +367,33 @@ function natureChoice(id){
   if(!mine&&!visibleToPlayer(s,id))return choice('nature:'+id,'Ask in private','Whether '+labelFor(s,id)+' opens up depends on trust.','lock',arrow);
   return '';
 }
+// Keep director actions atomic. In particular a failed family save cannot
+// leave an empty house, a half-connection or somebody in the current room.
+async function saveBackground(before,next,name,connection=false){
+ if(s!==before||busy||navigating)throw Error('Reopen the character to edit the current scene.');
+ navigating=true;
+ try{
+   const {revision}=await worldCast(before);
+   if(s!==before)throw Error('This scene has changed. Open the character again.');
+   next.savedAt=Date.now();
+   await save(next,before,{castName:name,revision,connection});
+   s=next;stored=true;undo=null;activate(s.config);close();draw(false);
+   toast(connection?'Shared past saved.':'Added '+name+' to this scene.');
+ }finally{navigating=false;}
+}
+function familyFor(id){
+ const before=s;
+ openFamily(s.config,{anchor:id==='player'?'player':worldKey(id,s.config.cast[id]),
+    scope:'This scene only. You can make them a default later in Edit world.',
+    cancel:()=>id==='player'?player():who(id),
+    save:async({design,cards})=>{
+      const next=addToScene(before,{...design,sceneOnly:true},cards);
+      await saveBackground(before,next,design.name);
+      const key=Object.keys(next.config.cast).find(k=>next.config.cast[k].worldKey===design.worldKey);
+      if(key)who(key);
+    }
+ });
+}
 function who(id){
   const c=inCostume(dressed(s,id),garment(s,id)),p=s.people[id],here=present(s).includes(id);
   const known=knownToPlayer(p),phone=hasNumber(s,id),name=labelFor(s,id),interest=interestLevel(s,id);
@@ -396,6 +425,8 @@ function who(id){
       (!s.trip&&selfAware(s,id)&&mayCast(s.config,c)&&c.maxMana?choice('healer:'+id,'Ask for healing','Costs '+name+' 15 MP.','drop',arrow):'')+
       (!s.trip&&selfAware(s)&&s.config.player.hidden&&!p.knowsForm?choice('confide:'+id,'Reveal your secret','Tell only '+name+' your true identity.','eye',arrow):''):'')+
     choice('planEdit:'+id,'Make a plan','Set a time, location and activity.','hourglass',arrow)+
+    (Object.keys(s.config.cast).length<64?familyButton('family:'+id):'')+
+    (known||p.castTies?choice('background:'+id,'Shared past','Years known and memories from before Day 1.','hourglass',arrow):'')+
     choice('change:'+id,'Edit character','Portrait, personality and voice.','edit',arrow)+choice('mind:'+id,'Character memory','Director view · Savings '+formatMoney(s.config,p.life.money),'journal',arrow),
     here?foot('to:'+id,'Talk to '+name,'chat'):'','nearby');
 }
@@ -412,6 +443,7 @@ function player(){
     (c.appearance?'<p>'+esc(s.transformed&&c.trueLook?c.trueLook:c.appearance)+'</p>':'')+(selfAware(s)?minor(c.bio):'')+
     (c.goal?'<b>Your goal</b><p>'+esc(c.goal)+'</p>':'')+
     (s.config.magic?choice('magic','Abilities & mana',s.config.laws.regen+'% recovery per game hour.','drop',arrow):'')+
+    (ids.length<64?familyButton('family:player'):'')+
     '<h3>Relationships</h3>'+ids.map(id=>choice('who:'+id,labelFor(s,id),playerStage(s.people[id],s.config.cast[id]),'',portrait(dressed(s,id)))).join(''),
     foot('playerEdit','Edit character','edit'));
 }
@@ -524,7 +556,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall Blood · 0.3.19-blood.1')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall Blood · 0.3.20-blood.1')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     choice('bl:settings','Blood lab','Compare town engines and choose the one to use.','flask',arrow)+
     choice('deviceTest','Device test','Time a temporary world on this device.','clock',arrow)+
     choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+
@@ -700,6 +732,16 @@ async function route(key){
     case 'editWorld':return openWorldEditor(k);
     case 'wc':return worldAction(key);
     case 'cl':return linkAction(key);
+    case 'family':return familyFor(k);
+    case 'fm':return familyAction(key);
+    case 'past':return pastAction(key);
+    case 'background':{
+      const before=s;
+      return sceneHistory(before,k,async(next,name)=>{
+         await saveBackground(before,next,name,true);
+         who(k);
+      },key.split(':')[2]==='memory');
+    }
     case 'selectScene':return pickScene(s.id);
     case 'saves':return pickScene(k);
     case 'startScene':{

@@ -1,4 +1,6 @@
 import {$,esc,btn,icon,panel,choice,field,sel,area,toggle,panelAlert,readFields} from './ui.js';
+import {openPast,pastButton} from './past-ui.js';
+import {duration} from './shared-past.js';
 import {portrait} from './screen.js';
 import {linkTypes,linksOf,withLinks,validateLinks,scenePair,touching,matchesScene} from './cast-links.js';
 
@@ -18,6 +20,7 @@ function heading(t){
  const [a,b]=rowNames(t);
  if(t.kind==='aware')return a+' has heard of '+b;
  if(t.kind==='mentor')return a+' mentors '+b;
+ if(t.familyRoles)return t.familyRoles[1].replace(/^my /,'')+' · '+t.familyRoles[0].replace(/^my /,'');
  if(t.kind==='parent')return a+' is a parent of '+b;
  if(t.kind==='custom')return t.label+' · '+t.theirLabel;
  return linkTypes[t.kind];
@@ -41,7 +44,7 @@ function list(message=''){
  const visible=links.map((link,index)=>({link,index})).filter(({link:t})=>!focus||t.from===focus||t.to===focus);
  const row=({link:t,index})=>{
     const a=byKey(t.from),b=byKey(t.to);
-    const sub=t.quiet?'Private connection':t.knows||t.knownBy?'Includes personal knowledge':'';
+    const sub=[t.past?duration(t.past.years):'',t.quiet?'Private connection':t.knows||t.knownBy?'Includes personal knowledge':''].filter(Boolean).join(' · ');
     let scene='';
     if(apply&&active){
        const [i,j]=scenePair(active,t),existing=active.people[i]?.castTies?.[j]||active.people[j]?.castTies?.[i];
@@ -56,7 +59,7 @@ function list(message=''){
  const title=focus?'People connected to '+name(byKey(focus)):'Who knows whom?';
  const help=cards.length<2?'You need at least two characters. Return to your cast to create someone else.':
     'Give two characters a history together or let one know about the other from a distance.';
- const hint=apply?'These defaults start in new scenes. To change “'+active.scene.title+'”, use the button under a connection.':
+ const hint=owner.live?'Saving a connection changes this scene. The previous version stays in Rewind.':apply?'These defaults start in new scenes. To change “'+active.scene.title+'”, use the button under a connection.':
     owner.design?'Save the character to keep these connections.':'These connections will be part of your new world.';
  panel('Connections','<div class="tieStack"><h3>'+esc(title)+'</h3>'+note(help)+
    (message?'<div class="castNotice" role="status">'+icon('check',17)+esc(message)+'</div>':'')+
@@ -95,7 +98,7 @@ function start(index=-1){
  const t=linksOf(owner.cards)[index],first=t?indexOf(t.from):owner.focus?indexOf(owner.focus):0;
  const second=t?indexOf(t.to):owner.cards.findIndex((_,i)=>i!==first);
  owner.index=index;
- owner.draft={first:String(first),second:String(second),kind:t?.kind||'',shared:t?.shared||'',knows:t?.knows||'',
+ owner.draft={past:t?.past,familyRoles:t?.familyRoles,first:String(first),second:String(second),kind:t?.kind||'',shared:t?.shared||'',knows:t?.knows||'',
    knownBy:t?.knownBy||'',quiet:t?.quiet||false,label:t?.label||'',theirLabel:t?.theirLabel||''};
  form();
 }
@@ -119,7 +122,7 @@ function form(){
  const detail=d.kind?'<div class="tieNote">'+icon(one?'eye':'group',18)+note(subtitle)+'</div>'+
     (custom?field('tie_label',b+' is… (from '+a+'’s point of view)',d.label,'maxlength=64 placeholder="My former dance teacher"')+
        field('tie_theirLabel',a+' is… (from '+b+'’s point of view)',d.theirLabel,'maxlength=64 placeholder="My former student"'):'')+
-    (one?'':area('tie_shared','Shared history',d.shared,'They met at a pottery class. Both remember breaking the kiln.',600))+
+    (one?'':pastButton('cl:past',d.past)+area('tie_shared','Shared history',d.shared,'They met at a pottery class. Both remember breaking the kiln.',600))+
     '<div class="tiePrivacy">'+icon('lock',17)+'<b>Personal knowledge</b></div>'+
     note('Each note goes only to the named character in a private conversation. It gives them background without making them say it.')+
     area('tie_knows',noteA,d.knows,'A fact, a confidence or something they noticed…',480)+
@@ -127,7 +130,7 @@ function form(){
     toggle('tie_quiet','Keep the connection private',d.quiet,'Also hide their relationship and shared history when others are listening.'):'';
  panel(editing?'Edit connection':'New connection','<div class="tieStack">'+faces(first,second)+pickers+
    sel('tie_kind','How are they connected?',{'':'Choose a connection',...linkTypes},d.kind)+detail+
-   (editing?btn('cl:remove','Remove connection','trash','light tieRemove'):'')+'</div>',
+   (editing&&!owner.live?btn('cl:remove','Remove connection','trash','light tieRemove'):'')+'</div>',
    btn(back,'Cancel','','secondary')+btn('cl:save','Save connection','check','primary',!d.kind?'disabled':''),back);
  for(const k of ['first','second','kind']){
    const el=$('[data-field="tie_'+k+'"]');
@@ -135,6 +138,8 @@ function form(){
    el.onchange=()=>{
       const prev=d[k],scroll=$('.pbody').scrollTop;
       capture();
+      if(k!=='kind'||d.kind==='aware')delete d.past;
+      if(k==='kind'&&d.kind!==prev)delete d.familyRoles;
       if(d.first===d.second){
          d[k==='first'?'second':'first']=prev;
          // Swapping the pair keeps both people's notes attached to the
@@ -148,12 +153,12 @@ function form(){
    };
  }
 }
-async function commit(ties,msg){
+async function commit(ties,msg,changed){
  const state=owner;
  const next=validateLinks(withLinks(state.cards,ties));
  state.busy=true;
  try{
-   await state.save(next);
+   await state.save(next,changed);
    if(owner!==state)return;
    state.cards=next;
    if(state.index<0){state.query='';state.page=0;}
@@ -167,13 +172,15 @@ async function save(){
     throw Error('Choose '+name(byKey(focus))+' on one side of this connection.');
  const row={from:cards[d.first].worldKey,to:cards[d.second].worldKey,kind:d.kind,quiet:d.quiet,
    shared:d.kind==='aware'?'':d.shared,knows:d.knows,knownBy:d.kind==='aware'?'':d.knownBy};
+ if(d.past&&d.kind!=='aware')row.past=d.past;
+ if(d.familyRoles)row.familyRoles=d.familyRoles;
  if(d.kind==='custom'){
    if(!d.label||!d.theirLabel)throw Error('Describe the connection from both viewpoints.');
    row.label=d.label;row.theirLabel=d.theirLabel;
  }
  const ties=linksOf(cards);
  ties[index<0?ties.length:index]=row;
- await commit(ties,owner.design?'Connection ready. Save the character to keep it.':'Connection saved.');
+ await commit(ties,owner.design?'Connection ready. Save the character to keep it.':'Connection saved.',row);
 }
 export async function linkAction(key){
  if(!owner||owner.busy)return;
@@ -184,6 +191,12 @@ export async function linkAction(key){
     if(action==='prev'||action==='next')return state.navigate(action==='prev'?-1:1);
     if(action==='new')return start();
     if(action==='edit')return start(i);
+    if(action==='past'){
+       capture();
+       const d=state.draft;
+       return openPast({cfg:state.cfg,a:state.cards[d.first],b:state.cards[d.second],kind:d.kind,past:d.past,
+         cancel:form,save:past=>{d.past=past;form();}});
+    }
     if(action==='save')return await save();
     if(action==='form')return form();
     if(action==='remove')return panel('Remove connection?',

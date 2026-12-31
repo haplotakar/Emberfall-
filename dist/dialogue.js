@@ -2,7 +2,7 @@ import {asRemembered,playerLine} from './memory-names.js';
 import {roleNote} from './relationship-titles.js';
 import {activityContext as currentPastime} from './pastimes.js';
 import {peerContext} from './peer-bonds.js';
-import {castKnowledge,castGuidance,connectionAnswer} from './cast-links.js';
+import {castKnowledge,castGuidance,connectionAnswer,playerKnowledge} from './cast-links.js';
 import {townAt,currentTown,townInfo,townOf,localLocations} from './locality.js';
 import {contactRequest,contactAnswer,knownToPlayer} from './connections.js';
 import {placeKind,roleKey,isAddress} from './map.js';
@@ -309,7 +309,7 @@ export function talk(s,id,raw,requests,action=false){
       return '“'+(fact?cast[fact.from].name+' told me this. '+fact.fact:latest?.outcome||'It’s been quiet. I haven’t heard anything yet.')+'”';
     }
     if(/who am i to|how do (?:we|you) know|our history|how did we meet/.test(a)){
-      return '“'+(cast[id].history||relations[p.relation][3]||'We’re writing that story as we go.')+'”';
+      return '“'+(cast[id].history||(cast[id].playerFamily?'I’m your '+cast[id].playerFamily.toLowerCase()+'.':'')||relations[p.relation][3]||'We’re writing that story as we go.')+'”';
     }
     if(/remember|childhood|when we were|growing up/.test(a)&&s.scene?.arcAnswers?.[id]?.shared&&eligible(s,id)){
       const shared=s.scene.arcAnswers[id].shared;
@@ -384,7 +384,7 @@ export function talk(s,id,raw,requests,action=false){
 export function dialoguePrompt(s,r){
   const hiddenCouple=!r.quiet&&r.witnesses.length>1&&discreet(s,r.id);
   const c=shieldBackground(s,r.id,inCostume(cast[r.id],garment(s,r.id))),p=s.people[r.id],romantic=!hiddenCouple&&eligible(s,r.id);
-  const connections=castKnowledge(s,r);
+  const connections=castKnowledge(s,r),withPlayer=playerKnowledge(s,r);
   const identity={
     name:c.name,age:c.age,role:c.role,gender:c.gender,pronouns:c.pronouns,
     personality:c.voice,style:c.style,archetype:c.dere,traits:vibeOf(s,r.id)[0],
@@ -409,9 +409,9 @@ export function dialoguePrompt(s,r){
   const instructions=actorInstructions({actor:c.name,channel:remote,nearbyPhone,privateTurn:r.quiet||r.witnesses.length===1,shown:r.shown,initiative:r.initiative,
     goodbye:!remote&&farewell(r.input),romantic,fixed:r.fixed,lookup:!!plans,meeting,trip:!!s.trip});
   if(!remote&&!farewell(r.input)&&!r.enRoute)holdConversation(s,r.id);
-  return [{role:'system',content:instructions+(connections?castGuidance:'')},
+  return [{role:'system',content:instructions+(connections||withPlayer?castGuidance:'')},
     {role:'user',content:JSON.stringify({
-      characterCard:shieldBackground(s,r.id,identity),castConnections:connections,voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
+      characterCard:shieldBackground(s,r.id,identity),castConnections:connections,pastWithPlayer:withPlayer,voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
       yourHome:homeContext(s.config,r.id),
       town:onReturn?'In transit':townInfo(s.config,ownTown)?.city,
       neighborhood:!onReturn&&s.config.atlas?Object.fromEntries(localLocations(s.config,ownTown).filter(([k])=>placeKind(s.config,k)!=='veil'&&!isAddress(s.config,k))):undefined,

@@ -5,7 +5,10 @@ import {core,sceneFile,relations,presets} from './settings.js';
 import {startingCommitments,knownToPlayer} from './connections.js';
 import {titleFor} from './relationship-titles.js';
 import {wizard} from './maker.js';
-import {linksOf,keepLinks,withLinks,applyConnection,touching} from './cast-links.js';
+import {linksOf,keepLinks,withLinks,applyConnection,touching,sceneCards,scenePair} from './cast-links.js';
+import {sceneHistory,withScenePast} from './past-ui.js';
+import {duration} from './shared-past.js';
+import {familyButton,openFamily} from './family-ui.js';
 import {openLinks,linkButton} from './links-ui.js';
 import {list,loadStory,worldCast,saveWorldCast} from './store.js';
 import {worldId,worldKey,defaultLimit,startingCard,defaultCard,inWorld,matchCard,prepareCast,addToScene} from './world-cast.js';
@@ -59,9 +62,11 @@ function render(message='',focus=-1){
        '<div class="defaultStatus">'+status+'</div></div>';
  }).join('');
  panel('Edit world',banner+picker+
+   choice('wc:sceneTools','Update saved scene','Add family and shared memories to “'+scene+'”.','hourglass',icon('chev',16),'tieDoor')+
    '<div class="castHeading"><h3>Default characters</h3><span>'+cards.length+' / '+limit+'</span></div>'+
    secondary(subtitle)+(message?'<div class="castNotice" role="status">'+icon('check',17)+esc(message)+'</div>':'')+
    (cards.length?linkButton('wc:links',cards):'')+
+   (canAdd?familyButton('wc:family'):'')+
    (cards.length>5?searchBox:'')+
    (cards.length?'<div class="defaultList">'+rows+'</div><small id="noDefaults" hidden>No matches.</small>':
      '<div class="castEmpty">'+icon('group',28)+'<b>No default characters yet</b>'+secondary('Create someone or import a character card. You can also start a scene alone.')+'</div>')+
@@ -99,13 +104,34 @@ async function persist(owner,cards){
     return owner===editor;
  }finally{owner.locked=false;}
 }
-function design(index,existing){
+function promote(existing){
+ const {source,record:{cards}}=editor;
+ const who=source.config.cast[existing],key=worldKey(existing,who);
+ const defaults=new Set(cards.map(c=>c.worldKey));
+ const relatives=touching(sceneCards(source),key).filter(t=>t.familyRoles&&defaults.has(t.from===key?t.to:t.from));
+ if(!relatives.length)return design(-1,existing);
+ const people=relatives.map(t=>cards.find(c=>c.worldKey===(t.from===key?t.to:t.from)).name);
+ panel('Keep family connections?', '<p>'+esc(who.name)+' has family in the starting cast.</p>'+
+    secondary(people.join(' · '))+secondary('Include their family roles and shared past in new scenes? Private notes and events from play stay here. Review the connections before saving the card.'),
+    btn('wc:alone:'+existing,'Card only','','secondary')+btn('wc:kin:'+existing,'Include family','group','primary'),'wc:choose');
+}
+function design(index,existing,includeFamily=false){
  const owner=editor,{record:{cards},source}=owner;
  const cfg=source.config,old=cards[index];
  if(!old&&cards.length>=defaultLimit(cfg))return panelAlert('Your default cast is full.');
- const basis=old?inWorld(cfg,old):existing?startingCard(cfg,existing):null;
+ const setup=prepareCast(cfg,cards,true).config;
+ const oldId=old&&matchCard(setup,old).id;
+ const basis=old?oldId?setup.cast[oldId]:inWorld(cfg,old):existing?startingCard(cfg,existing):null;
  // Give the normal wizard a private copy of only the other starting designs.
- const {config}=prepareCast(cfg,cards.filter((_,i)=>i!==index),true);
+ const config=setup;
+ if(oldId)delete config.cast[oldId];
+ const connections=linksOf(cards);
+ if(existing&&includeFamily){
+    const defaults=new Set(cards.map(c=>c.worldKey));
+    for(const t of touching(sceneCards(source),basis.worldKey)){
+       if(t.familyRoles&&defaults.has(t.from===basis.worldKey?t.to:t.from))connections.push({...t,knows:'',knownBy:''});
+    }
+ }
  wizard('default',source,async(_,card,balance,links)=>{
     if(owner!==editor)return;
     const issue=matchCard(config,card);
@@ -113,9 +139,9 @@ function design(index,existing){
     if(!old&&!existing&&matchCard(cfg,card).reason==='Name already in use')
       throw Error('This name is already in the scene. Choose that character from the scene or enter a different name.');
     const next=cards.slice(),at=old?index:cards.length;
-    next[at]=defaultCard(cfg,card);
+    next[at]=defaultCard(config,card);
     if(await persist(owner,withLinks(next,links)))render(card.name+' saved as a default.',at);
- },null,{config,card:basis,connections:linksOf(cards)});
+ },null,{config,card:basis,connections});
 }
 export async function editWorld(source,active,onApply,done){
  const [record,rows]=await Promise.all([worldCast(source),list()]);
@@ -132,8 +158,56 @@ export async function worldAction(key){
  try{
    if(action==='done'){editor=null;return owner.done(source);}
    if(action==='main')return render();
+   if(action==='sceneTools')return sceneTools();
+   if(action==='liveFamily')return openFamily(source.config,{
+     scope:'Adds a relative only to “'+source.scene.title+'”. Rewind keeps the previous version.',
+     cancel:()=>sceneTools(),
+     save:async({design,cards})=>{
+       const next=addToScene(source,{...design,sceneOnly:true},cards);
+       await applyHere(owner,source,next,design.name,false);
+       if(owner===editor)sceneTools(design.name+' joined this scene.');
+     }});
+   if(action==='liveLinks')return openLinks(sceneCards(source),{
+     cfg:source.config,live:true,
+     save:async(_,tie)=>{
+        const before=owner.source,[a,b]=scenePair(before,tie);
+        const name=[a,b].map(id=>before.config.cast[id].name).join(' & ');
+        await applyHere(owner,before,applyConnection(before,tie),name);
+     },done:()=>sceneTools()});
+   if(action==='scenePast'&&Object.hasOwn(source.people,value)){
+      return sceneHistory(source,value,async(next,name)=>{
+         await applyHere(owner,source,next,name);
+         if(owner===editor)sceneTools('Shared past saved.');
+      },'wc:sceneTools');
+   }
+   if(action==='usePast'&&card?.playerPast){
+      const id=matchCard(source.config,card).id,c=source.config.cast[id];
+      if(!knownToPlayer(source.people[id]))throw Error('Meet this character first.');
+      return panel('Use default history?','<p>'+esc(c.name)+' and '+esc(source.config.player.name)+' · '+esc(duration(card.playerPast.years))+'</p>'+
+         secondary('Replace only their pre-story timeline in “'+source.scene.title+'”? Their current relationship, trust and conversations stay the same. Rewind keeps the previous version.'),
+         btn('wc:sceneTools','Cancel','','secondary')+btn('wc:applyPast:'+index,'Use history','check','primary'),'wc:sceneTools');
+   }
+   if(action==='applyPast'&&card?.playerPast){
+      const id=matchCard(source.config,card).id;
+      const next=withScenePast(source,id,'player',card.playerPast);
+      await applyHere(owner,source,next,card.name+' & '+source.config.player.name);
+      if(owner===editor)sceneTools('Shared past applied to '+source.scene.title+'.');
+      return;
+   }
+   if(action==='family'){
+      const setup=prepareCast(source.config,cards,true);
+      if(setup.skipped.length)throw Error('Resolve the skipped defaults before adding relatives.');
+      return openFamily(setup.config,{allowed:new Set(cards.map(c=>c.worldKey)),scope:'Default for new scenes. Use Add to scene to include them here too.',
+         cancel:()=>render(),
+         save:async result=>{
+           if(matchCard(source.config,result.design).reason==='Name already in use')throw Error('That name is already in this scene.');
+           const next=withLinks([...cards,result.design],[...linksOf(cards),...result.links]);
+           if(!await persist(owner,next))throw Error('Reopen Edit world to see the latest defaults.');
+           render(result.design.name+' saved as a default.',cards.length);
+         }});
+   }
    if(action==='links')return openLinks(cards,{
-      active:source,
+      cfg:source.config,active:source,
       async save(next){
         if(!await persist(owner,next))throw Error('Reopen Edit world to see the latest changes.');
       },
@@ -150,7 +224,8 @@ export async function worldAction(key){
    });
    if(action==='new')return design(-1);
    if(action==='choose')return chooseFromScene();
-   if(action==='use'&&available().some(([id])=>id===value))return design(-1,value);
+   if(['use','alone','kin'].includes(action)&&available().some(([id])=>id===value))
+     return action==='use'?promote(value):design(-1,value,action==='kin');
    if(!card)return;
    if(action==='edit')return design(index);
    if(action==='remove')return panel('Remove default?', '<p>Remove '+esc(card.name)+' from the starting cast of '+esc(source.config.title)+'?</p>'+
@@ -172,4 +247,37 @@ export async function worldAction(key){
       }finally{owner.locked=false;}
    }
  }catch(e){panelAlert(e.message);}
+}
+
+// Older saves may have no default cast, or only actors in a live scene.
+// Offer the exact same editors there without silently creating defaults.
+function sceneTools(message=''){
+ const {record:{cards},source}=editor,cfg=source.config;
+ const people=Object.entries(cfg.cast);
+ const rows=people.map(([id,c])=>{
+   const known=knownToPlayer(source.people[id]);
+   const n=Object.values(source.people[id].castTies||{}).filter(x=>x.kind!=='aware').length;
+   if(!known&&!n)return '';
+   const i=cards.findIndex(d=>d.worldKey===worldKey(id,c));
+   const design=cards[i],changed=known&&design?.playerPast&&JSON.stringify(design.playerPast)!==JSON.stringify(c.playerPast);
+   const notes=[known?c.playerPast?duration(c.playerPast.years)+' with you':'Add your shared past':'',
+     n?n+' other connection'+(n===1?'':'s'):''].filter(Boolean).join(' · ');
+   return '<div class="sceneHistoryRow">'+choice('wc:scenePast:'+id,c.name,notes,'',portrait(c))+
+      (changed?btn('wc:usePast:'+i,'Use default history · '+duration(design.playerPast.years),'hourglass','secondary'):'')+'</div>';
+ }).join('');
+ panel('Update saved scene','<div class="tieStack"><h3>'+esc(source.scene.title)+'</h3>'+
+   secondary('Director view · Updates this scene only. Your other scenes and the starting cast stay as they were. Each change can be undone in Rewind.')+
+   (message?'<div class="castNotice" role="status">'+icon('check',17)+esc(message)+'</div>':'')+
+   (people.length<64?familyButton('wc:liveFamily'):'')+
+   (people.length>=2?linkButton('wc:liveLinks',sceneCards(source)):'')+
+   '<h3>Shared past</h3>'+(rows||secondary('Meet someone or add a connection first.'))+'</div>',
+   btn(back,'Done','check','primary'),back);
+}
+async function applyHere(owner,source,next,name,connection=true){
+ if(!owner||owner!==editor||source!==owner.source||owner.locked)throw Error('Reopen Edit world to use the updated scene.');
+ owner.locked=true;
+ try{
+   await owner.onApply(next,source,name,owner.record.revision,connection);
+   if(owner===editor)owner.source=next;
+ }finally{owner.locked=false;}
 }

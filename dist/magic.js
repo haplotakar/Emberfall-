@@ -1,9 +1,10 @@
+import {health,payForSpell,spellRule} from './blood-play.js';
 import {inCostume,garment} from './wardrobe.js';
 import {learnNature} from './knowledge.js';
 import {selfAware,familiarWith,guardianKnowledge} from './identity.js';
-import {add,adjust,advance,cast,memory,note,present,clamp} from './world.js';
+import {add,adjust,advance,cast,memory,note,present} from './world.js';
 export const pools={Human:100,Dragon:5000,Elf:300,'Half-elf':200,Demon:1500,Angel:2500,Spirit:700,Vampire:800,Werewolf:200,Kitsune:900,Fae:650,Beastfolk:150,Merfolk:350,Shapeshifter:450,Android:0,Celestial:10000,'Reincarnated hero':1000,Custom:100};
-export const spellCost=(a,species)=>/transform|shapeshift|shift into|true form|spread my wings|become a dragon/.test(a)?species==='Dragon'?100:30:/breath(?:e)? fire|dragon breath/.test(a)?150:/fireball/.test(a)?25:/heal|mend|cure/.test(a)?15:5;
+export const spellCost=(a,species)=>spellRule(a,species).expense;
 export const origins=['Human','Dragon','Elf','Half-elf','Demon','Angel','Spirit','Vampire','Werewolf','Kitsune','Fae','Beastfolk','Merfolk','Shapeshifter','Android','Celestial','Reincarnated hero','Custom'];
 export const sources={
   innate:['Innate gifts','Power is part of your nature. True form grants an extra +2.'],
@@ -42,10 +43,9 @@ export function useMagic(s,a,id,check,random,action=true,reply=(speaker,text)=>a
     if(!mayCast(s.config,c)||!c.maxMana){reply(id,'“I can’t use magic.”');return true;}
     if(who.anger>=15){reply(id,'“You’ve got some nerve asking me for a favor.”');return true;}
     const cost=spellCost(a,c.species);
-    if(who.mana<cost){reply(id,'“I need '+cost+' mana. Give me some time to recover.”');return true;}
-    who.mana-=cost;
+    if(payForSpell(who,'mana',cost)){reply(id,'“I need '+cost+' mana. Give me some time to recover.”');return true;}
     const healing=/heal|mend|restore/.test(a);
-    if(healing)s.hp=clamp(s.hp+4,0,10);
+    if(healing)s.hp=health(s.hp,4);
     const line=healing?'“Hold still.” A warm light runs over your skin and the pain fades.':'“Watch this.” Tiny constellations gather in the air, then scatter like fireflies.';
     reply(id,line);add(s,'event',c.name+'   ·   −'+cost+' mana   ·   '+who.mana+'/'+c.maxMana);
     for(const k of here)memory(s,k,c.name+' cast '+(healing?'a healing spell':'a light spell')+' at the traveler’s request.');
@@ -76,18 +76,14 @@ export function useMagic(s,a,id,check,random,action=true,reply=(speaker,text)=>a
   if(shift&&s.transformed)return end('Your true form is already visible.');
   if(shift&&speciesOf(pc)==='Human'&&!pc.trueLook)return end('Add a second form to your player description in World rules first.');
   const cost=l.cost;
-  const expense=spellCost(shift?'transform':a,speciesOf(pc));
-  if(cost==='mana'&&s.mana<expense)return end('You need '+expense+' mana. Rest or wait for your mana to recover.');
-  if(cost==='fatigue'&&s.hp<2)return end('Casting would exhaust you. Eat or rest first.');
-  if(cost==='coin'&&s.coins<1)return end('You need one coin to cast. Work for an hour to earn more.');
-  if(cost==='mana')s.mana-=expense;
-  if(cost==='fatigue')s.hp--;
-  if(cost==='coin')s.coins--;
+  const {expense,delay,bonus,always}=spellRule(shift?'transform':a,speciesOf(pc),l.source,s.transformed,shift);
+  const failure=payForSpell(s,cost,expense);
+  if(failure===1)return end('You need '+expense+' mana. Rest or wait for your mana to recover.');
+  if(failure===2)return end('Casting would exhaust you. Eat or rest first.');
+  if(failure===3)return end('You need one coin to cast. Work for an hour to earn more.');
   if(cost!=='free')add(s,'event',cost==='mana'?'−'+expense+' mana   ·   '+s.mana+' left':cost==='coin'?'−1 coin':'−1 health');
   const heal=/heal|mend|cure/.test(a);
-  const delay=l.source==='runes'?5:1;
-  const bonus=l.source==='study'?4:l.source==='pact'?5:l.source==='innate'&&s.transformed?4:2;
-  if(!shift&&l.source!=='runes'&&!(heal&&l.source==='divine')&&!check(s,'Magic',bonus,10,random)){
+  if(!always&&!check(s,'Magic',bonus,10,random)){
     if(l.source==='pact'){s.hp=Math.max(1,s.hp-1);add(s,'event','The pact takes 1 health.');}
     return end('A spark catches, then sputters out.',delay);
   }
@@ -96,7 +92,7 @@ export function useMagic(s,a,id,check,random,action=true,reply=(speaker,text)=>a
     show(fact);note(s,'You revealed your true form to '+(here.map(k=>cast[k].name).join(', ')||'no one')+'.');
     const detail=pc.trueLook||({Dragon:'Scales catch the light. Vast wings unfold and the air shivers with the heat of your breath.',Kitsune:'A fan of shimmering tails sweeps the ground.'}[speciesOf(pc)]||'Your disguise falls away.');
     add(s,'narrator',detail,{literal:true});
-  }else if(heal){const was=s.hp;s.hp=clamp(s.hp+5,0,10);add(s,'event','Restoration   ·   +'+(s.hp-was)+' health');}
+  }else if(heal){const was=s.hp;s.hp=health(s.hp,5);add(s,'event','Restoration   ·   +'+(s.hp-was)+' health');}
   else if(/breathe fire|fireball|flame/.test(a))add(s,'narrator','A ribbon of fire curls through the air, leaving a sharp scent of smoke.');
   else add(s,'narrator','A thread of blue light curls from your fingers. For a moment everything around you casts two shadows.');
   if(here.length){

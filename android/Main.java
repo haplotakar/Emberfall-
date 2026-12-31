@@ -107,7 +107,7 @@ public class Main extends Activity {
                             WebResourceResponse local=new WebResourceResponse(mime,"utf-8",getAssets().open(path));
                             java.util.HashMap<String,String> headers=new java.util.HashMap<>();
                             headers.put("Cache-Control","no-store");
-                            headers.put("Content-Security-Policy","default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src https://generativelanguage.googleapis.com https://openrouter.ai https://api.openai.com; frame-src 'none'; object-src 'none'; base-uri 'none'");
+                            headers.put("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src https://generativelanguage.googleapis.com https://openrouter.ai https://api.openai.com; frame-src 'none'; object-src 'none'; base-uri 'none'");
                             local.setResponseHeaders(headers);return local;
                         }catch(IOException ignored){}
                     }
@@ -125,6 +125,7 @@ public class Main extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(),"EmberNative");
+        web.addJavascriptInterface(new BloodEngine(),"EmberBlood");
         receive(getIntent());web.loadUrl(ORIGIN+"index.html");
     }
     private void notifyUser(String text){runOnUiThread(()->Toast.makeText(Main.this,text,Toast.LENGTH_LONG).show());}
@@ -139,7 +140,7 @@ public class Main extends Activity {
     }
     @Override protected void onNewIntent(Intent i){super.onNewIntent(i);receive(i);}
     private void receive(Intent i){
-        if("app.fableweave.PORTRAITS".equals(i.getAction())){studio=true;if(ready)js("window.showStudio?.()");}
+        if("app.emberfall.blood.PORTRAITS".equals(i.getAction())){studio=true;if(ready)js("window.showStudio?.()");}
         if(Intent.ACTION_SEND.equals(i.getAction())&&i.getType()!=null&&i.getType().startsWith("image/")){
             Parcelable value=i.getParcelableExtra(Intent.EXTRA_STREAM);
             if(value instanceof Uri&&"content".equals(((Uri)value).getScheme())){pending=(Uri)value;deliverImage();}
@@ -172,7 +173,7 @@ public class Main extends Activity {
         if(req==EXPORT){
             final BackupFile stage=takeSave();
             if(doc==null){if(stage!=null)stage.close();}
-            else if(stage==null)notifyUser("Export interrupted. Open Emberfall and export again.");
+            else if(stage==null)notifyUser("Export interrupted. Open Emberfall Blood and export again.");
             else io.execute(()->{
                 try(BackupFile file=stage;OutputStream out=getContentResolver().openOutputStream(doc,"wt")){
                     file.copyTo(out);
@@ -201,7 +202,7 @@ public class Main extends Activity {
         if(req==MODEL&&doc!=null)installModel(doc);
     }
     private void installModel(Uri doc){
-        importing=true;notifyUser("Copying the model into Emberfall. Keep the app open.");
+        importing=true;notifyUser("Copying the model into Emberfall Blood. Keep the app open.");
         js("window.importProgress?.(0)");
         modelThread.execute(()->{
             File temp=new File(getFilesDir(),"incoming.gguf");
@@ -312,7 +313,7 @@ public class Main extends Activity {
             backup=data;
             runOnUiThread(()->startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
-                .putExtra(Intent.EXTRA_TITLE,"Emberfall-character.json"),CARD));
+                .putExtra(Intent.EXTRA_TITLE,"Emberfall-Blood-character.json"),CARD));
         }
         @JavascriptInterface public boolean beginSave(int count){
             synchronized(Main.this){
@@ -338,7 +339,7 @@ public class Main extends Activity {
                 try{
                     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
-                        .putExtra(Intent.EXTRA_TITLE,"Emberfall-save.json"),EXPORT);
+                        .putExtra(Intent.EXTRA_TITLE,"Emberfall-Blood-save.json"),EXPORT);
                 }catch(ActivityNotFoundException e){discardSave();notifyUser("No file picker available.");}
             });
             return true;

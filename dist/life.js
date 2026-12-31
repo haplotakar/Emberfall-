@@ -1,3 +1,4 @@
+import {planFor} from './blood-calendar.js';
 import {freeDay} from './weekly.js';
 import {townOf} from './locality.js';
 import {planInfluence} from './decisions.js';
@@ -24,38 +25,30 @@ export function planDay(s,cast,only=null){
     if(only&&id!==only)continue;
     const n=s.people[id];n.life||=citizen(id,Object.keys(cast),s.config?startingMoney(s.config,c,false):8);
     const life=n.life,dayIndex=start/1440,urgent=id==='nia'&&dayIndex%3===1;
-    const priorities=[
-      ['duty',urgent?140:35+(c.goal==='duty'?22:0),'docks','Finishing a delivery',urgent?'An urgent package must leave before nightfall.':'There is work waiting by the water.'],
-      ['income',Math.max(5,60-life.money*3)+(c.goal==='income'?32:0)+(life.loan?52:0),'market','Trading supplies',life.loan?'Earning enough to pay back a loan.':'Building up savings for the coming week.'],
-      ['social',30+(dayIndex%3)*12+(c.goal==='social'?35:0),'tavern','Catching up with friends','Keeping in touch with neighbors.'],
-      ['rest',100-life.energy+(c.goal==='rest'?28:0),null,'Resting at home','Recovering energy after a long shift.']
-    ];
-    if(s.config?.atlas)for(const choice of priorities)choice[1]+=planInfluence(s,id,choice[0]);
-    if(freeDay(c,s.time)){
-       priorities[0][1]-=75;
-       if(life.money>=6&&!life.loan)priorities[1][1]-=35;
-       priorities[3][1]+=12;
-    }
-    const best=priorities.sort((a,b)=>b[1]-a[1])[0];
+    const plan=planFor(id,c,life,dayIndex,urgent,freeDay(c,s.time),!!s.config?.atlas,goal=>planInfluence(s,id,goal));
+    // Place names and the task description stay in the story adapter.
+    const best={
+      duty:['duty','docks','Finishing a delivery',urgent?'An urgent package must leave before nightfall.':'There is work waiting by the water.'],
+      income:['income','market','Trading supplies',life.loan?'Earning enough to pay back a loan.':'Building up savings for the coming week.'],
+      social:['social','tavern','Catching up with friends','Keeping in touch with neighbors.'],
+      rest:['rest',null,'Resting at home','Recovering energy after a long shift.']
+    }[plan.goal];
     if(s.config?.atlas){
-      if(best[0]==='duty'){best[2]=workKey(s.config,c.base,townOf(s.config,c));best[3]='Finishing work';best[4]='There is work to finish before evening.';}
-      if(best[0]==='rest')best[2]=homeOf(s.config,id);
+      if(best[0]==='duty'){best[1]=workKey(s.config,c.base,townOf(s.config,c));best[2]='Finishing work';best[3]='There is work to finish before evening.';}
+      if(best[0]==='rest')best[1]=homeOf(s.config,id);
       const pick=(seedOf(id)+dayIndex)%4;
       const student=campusAt(s.config,workKey(s.config,c.base,townOf(s.config,c)))&&/student|classmate|pupil|scholar/i.test(c.role);
-      if(best[0]==='duty'&&student){best[3]='Studying in the library';best[4]='Catching up on coursework.';}
-      if(best[0]==='income'&&modernWorld(s.config.preset))best[3]=student?'Working a part-time shift':'Picking up extra work';
+      if(best[0]==='duty'&&student){best[2]='Studying in the library';best[3]='Catching up on coursework.';}
+      if(best[0]==='income'&&modernWorld(s.config.preset))best[2]=student?'Working a part-time shift':'Picking up extra work';
       if(best[0]==='social'){
-        best[2]=pick===1?'park':pick===2?'landmark':'tavern';
-        best[3]=best[2]==='park'?'Taking a walk':best[2]==='landmark'?(student?'Taking a break after class':'Making time for a visit'):'Taking a break over a drink';
-        best[4]='Making time to catch up with friends.';
+        best[1]=pick===1?'park':pick===2?'landmark':'tavern';
+        best[2]=best[1]==='park'?'Taking a walk':best[1]==='landmark'?(student?'Taking a break after class':'Making time for a visit'):'Taking a break over a drink';
+        best[3]='Making time to catch up with friends.';
       }
     }
-    if(s.config?.atlas&&['social','income'].includes(best[0]))best[2]=roleKey(s.config,best[2],townOf(s.config,c));
-    const index=seedOf(id)+dayIndex;
-    const classEnd=/student|classmate|teacher|professor|lecturer|scholar|pupil/i.test(c.role)?900:0;
-    const window=s.config?.atlas?[Math.max(classEnd,starts[(index+(best[0]==='rest'?1:0))%4]),ends[(index*3+dayIndex)%4]]:
-       id==='nia'&&urgent?[1230,1320]:[900,1020];
-    life.plans=[{from:start+window[0],to:start+window[1],goal:best[0],loc:best[2],task:best[3],reason:best[4]}];
+    if(s.config?.atlas&&['social','income'].includes(best[0]))best[1]=roleKey(s.config,best[1],townOf(s.config,c));
+    const [goal,loc,task,reason]=best;
+    life.plans=[{from:start+plan.start,to:start+plan.end,goal,loc,task,reason}];
     if(id==='marcus'&&s.quest.resolved&&!s.quest.free)life.plans.push({from:start+1200,to:start+1215,goal:'duty',loc:roleKey(s.config,'docks'),task:'Starting patrol early',reason:'The dispute is settled. There is no need to stay.'});
     if(id==='darius'&&s.quest.resolved&&!s.quest.free)life.plans.push({from:start+1200,to:start+1260,goal:'income',loc:roleKey(s.config,'market'),task:'Keeping accounts',reason:'The debt has been settled.'});
     if(urgent)life.plans.push({from:start+1190,to:start+1230,goal:'duty',loc:roleKey(s.config,'docks'),task:'Packing an urgent order',reason:'The courier has to catch the last shipment.'});

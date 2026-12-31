@@ -1,10 +1,11 @@
+import {core,reserve} from './blood.js';
 // Relationship-specific affordances. Recompute these from the current
 // timeline on every decision and at delivery. A stale invitation never
 // survives a breakup, a new boundary, a change of route or a rejection.
 import {eligible} from './romance.js';
 import {relationshipHealth} from './relationship-health.js';
 import {feelings} from './feelings.js';
-import {everyday,actions,recordDecision} from './decision-log.js';
+import {everyday,actions,recordDecision,reasons} from './decision-log.js';
 
 export function bondMode(s,id){
  const p=s.people[id];
@@ -54,50 +55,29 @@ export function contactBoundary(s,id,spoken){
     relationshipChanged(s,id,'resume');return 'resume';
  }
 }
+const offers=reserve(21*4);
+const modes=['space','ex','waiting','partner','family','friend','rival','acquaintance'];
 export function relationshipOptions(s,id,state){
  const p=s.people[id],mode=bondMode(s,id);
  if(!p.met||mode==='space')return [];
- const d=p.life.decisions;
- const items=[];
- const offer=(key,weight,why)=>items.push({code:everyday[key].code,weight,why});
+ const d=p.life.decisions,t=s.time,date=p.relationshipTalk?.answers?.date;
  const {meters:m,moods}=state||feelings(s,id);
  const health=relationshipHealth(s,id);
- const strain=health.discuss||m.resentment>=8||p.anger>=12||moods.some(e=>['missed','ownBroken','broken','slight'].includes(e.kind));
+ const strained=moods.some(e=>['missed','ownBroken','broken','slight'].includes(e.kind));
  const tender=moods.some(e=>e.kind==='vulnerability');
- if(p.promises?.some(a=>a.status==='open'&&a.kind==='confidence'))offer('confidence',15,'private');
- if(p.promises?.some(a=>a.status==='open'&&a.by==='npc'&&a.kind==='promise'&&a.revisit!=null))offer('prepare',53,'promise');
- if(mode==='ex'){
-    if(p.endedAt==null||s.time-p.endedAt<7*1440)offer('past',24,'fresh');
-    if(p.relationshipTalk?.reopen)offer('interest',53,'personal');
-    return items;
+ const confidential=p.promises?.some(a=>a.status==='open'&&a.kind==='confidence');
+ const upcoming=p.promises?.some(a=>a.status==='open'&&a.by==='npc'&&a.kind==='promise'&&a.revisit!=null);
+ const dateAllowed=!['later','no','counter'].includes(date?.status)||date.status==='later'&&t-date.at>=3*1440;
+ const flags=(health.discuss?1:0)|(strained?2:0)|(tender?4:0)|(confidential?8:0)|(upcoming?16:0)|
+    (p.endedAt==null||t-p.endedAt<7*1440?32:0)|(p.relationshipTalk?.reopen?64:0)|
+    (p.togetherSince!=null&&t-p.togetherSince<2*1440?128:0)|(dateAllowed?256:0)|(s.scene?.dynamic==='poly'?512:0)|
+    (t-(p.lastContact??t)>1440?1024:0)|(d?.latest&&t-d.completedAt<1440?2048:0);
+ if(core.ember_bonds(offers,21,modes.indexOf(mode),flags,m.trust,p.trust,p.anger,m.resentment,m.curiosity))
+   throw Error('Unable to weigh relationship options.');
+ const data=new Uint32Array(core.memory.buffer,offers,21),items=[];
+ for(let i=1;i<=data[0];i++){
+   const v=data[i];items.push({code:v&255,weight:(v>>>8)&255,why:reasons[v>>>16]});
  }
- if(mode==='waiting'){offer('space',36,'patience');return items;}
- if(mode==='partner'){
-   if(strain){
-     offer('repair',87,'tension');
-     if(health.discuss)offer('checkBoundaries',57,'tension');
-   }else{
-     const fresh=p.togetherSince!=null&&s.time-p.togetherSince<2*1440;
-     if(!['later','no','counter'].includes(p.relationshipTalk?.answers?.date?.status)||
-        p.relationshipTalk.answers.date.status==='later'&&s.time-p.relationshipTalk.answers.date.at>=3*1440)
-       offer('date',fresh?78:57,fresh?'fresh':'close');
-     offer('ritual',48,'close');
-     offer('thoughtful',45,'close');
-     if(m.trust>=60&&!fresh)offer('future',41,'trust');
-     if(s.scene?.dynamic==='poly'||fresh)offer('checkBoundaries',45,'close');
-     if(s.time-(p.lastContact??s.time)>1440)offer('stayClose',63,'time');
-   }
-   if(tender)offer('reassure',89,'worry');
- }else if(mode==='family'){
-   offer('family',43,'personal');
-   if(tender)offer('reassure',67,'worry');
- }else if(mode==='friend'){
-   offer('friend',35,'personal');
-   if(m.trust>=45)offer('buddy',32,'trust');
-   if(tender)offer('reassure',68,'worry');
- }else if(mode==='rival'&&p.anger<10)offer('rival',38,'personal');
- else if(m.curiosity>=40&&p.trust>=30)offer('interest',23,'personal');
- if(!strain&&m.trust>=48&&d?.latest&&s.time-d.completedAt<1440)offer('celebrate',45,'success');
  return items;
 }
 // Intent hints describe the choice. They never supply a roleplay line to

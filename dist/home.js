@@ -13,7 +13,7 @@ export function groupWorlds(entries){
  }
  return [...worlds.values()];
 }
-const hero='<div class="welcomeArt">'+ib('settings','settings','Settings','homeSettings')+'<div><img src="./mark.svg" alt=""><h1>Emberfall</h1><p>Your world, one scene at a time.</p></div></div>';
+const hero='<div class="welcomeArt">'+ib('settings','settings','Settings','homeSettings')+'<div><img src="./mark.svg" alt=""><h1>Emberfall</h1><span class="bloodEdition">Blood edition</span></div></div>';
 const when=e=>'Day '+day(e.time)+' · '+clock(e.time);
 function task(e){
  if(e.pendingCheck)return 'Roll waiting';
@@ -53,7 +53,8 @@ export function paintHome(entries,draft,error=false){
  root.innerHTML=hero+'<div class="welcomeBody">'+
     '<div class="worldHeading"><h2>Select world</h2>'+(empty?'':btn(create,'New world','plus','primary'))+'</div>'+
     draftRow+search+(empty?fallback:('<div class="shelf">'+groups.map(card).join('')+'</div><small id="noWorlds" hidden>No worlds match your search.</small>'))+
-    (empty&&!error?btn(create,'New world','plus','primary'):'')+btn('import','Import a save','bag',empty?'secondary':'light')+'</div>';
+    (empty&&!error?btn(create,'New world','plus','primary'):'')+btn('import','Import a save','bag',empty?'secondary':'light')+
+    choice('bl:home','Blood lab','Compare town engines on this device.','flask',icon('chev',16),'bloodDoor')+'</div>';
  if(search){
    const rows=[...root.querySelectorAll('.worldRow')];
    const words=groups.map(group=>group.map(e=>[e.title,e.player,e.scene,presets[e.preset]?.title].join(' ')).join(' ').toLowerCase());

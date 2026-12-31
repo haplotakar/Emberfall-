@@ -1,0 +1,43 @@
+Package {
+    name: "ember"
+    version: "0.1.0"
+    toolchain: "0.0.28"
+    ffi: Ffi { symbols: [
+        "ember_abi",
+        "ember_adjust",
+        "ember_age",
+        "ember_assist",
+        "ember_bonds",
+        "ember_cast",
+        "ember_change_feeling",
+        "ember_channels",
+        "ember_charge",
+        "ember_connection",
+        "ember_connection_priority",
+        "ember_connection_role",
+        "ember_conversation",
+        "ember_day_off",
+        "ember_decide",
+        "ember_elapsed",
+        "ember_exchange",
+        "ember_health",
+        "ember_heart",
+        "ember_job",
+        "ember_leg",
+        "ember_modifier",
+        "ember_participating",
+        "ember_peer",
+        "ember_plan",
+        "ember_progress",
+        "ember_queue",
+        "ember_recover",
+        "ember_roll",
+        "ember_route",
+        "ember_scatter",
+        "ember_seed",
+        "ember_shift",
+        "ember_strain",
+        "ember_timeline",
+        "ember_town",
+    ] }
+}

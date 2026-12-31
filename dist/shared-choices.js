@@ -2,7 +2,8 @@
 // being in the same room. Either person can take the lead. No private notes,
 // secrets or background dialogue requests go through the selector.
 import {projectById,projectOptions} from './activities.js';
-import {everyday,logFor,recordDecision} from './decision-log.js';
+import {core,reserve} from './blood.js';
+import {actions,everyday,logFor,recordDecision} from './decision-log.js';
 import {gainSkill} from './decisions.js';
 import {pursue} from './pursuits.js';
 
@@ -38,42 +39,43 @@ export function recordExchange(s,e,place){
       skill,energy:change,money:money[e.topic]?.[i]||0,available:e.available||1,alternative:e.alternative||0});
  }
 }
+// Two sets of up to 250 active projects, plus the venue and completion data.
+const capacity=16+4*2*250,packet=reserve(capacity*4);
 export function chooseExchange(s,a,b,seed,usual,topics){
  const x=s.people[a].life,y=s.people[b].life;
  const trust=Math.min(x.contacts[b]??38,y.contacts[a]??38);
- const recent=[...x.encounters.slice(0,3),...y.encounters.slice(0,2)].map(e=>e.topic);
- const choices=[];
- // The venue still informs small talk. Experiences and what the other
- // person can contribute can supersede it, with a strong repetition cost.
- const offer=(topic,score,one=a,two=b,subject)=>{
-   const random=((Math.imul(seed^everyday[topic].code,2654435761)>>>0)%25);
-   choices.push({a:one,b:two,topic,subject,score:score+random-(recent.includes(topic)?70:0)});
- };
- for(const [j,[topic]] of topics.entries())offer(topic,j===usual?33:13);
- if(trust>=45)for(const [one,two] of [[a,b],[b,a]]){
-    const l=s.people[one].life,d=l.decisions,other=s.people[two].life;
-    if(l.energy<42&&other.energy>=38)offer('vent',42,one,two);
+ const data=new Uint32Array(core.memory.buffer,packet,capacity);
+ data[0]=seed;data[1]=0;data[2]=usual;data[3]=topics.length;
+ for(const e of [...x.encounters.slice(0,3),...y.encounters.slice(0,2)]){
+    const code=everyday[e.topic]?.code;
+    if(code>=24&&code<=37)data[1]|=1<<(code-24);
+ }
+ for(const [j,[topic]] of topics.entries())data[4+j]=everyday[topic].code;
+ const allowed=k=>projectOptions.get(k*10)?.world!=='magic';
+ let i=10;
+ if(trust>=45)for(const [l,other] of [[x,y],[y,x]]){
+    const d=l.decisions;
+    data[i++]=Math.min(1440,s.time-(d?.completedAt??-1440));
+    data[i++]=d?.latest&&allowed(d.latest)?d.latest:0;
+    const active=i++;data[active]=0;
     if(!d)continue;
-    const allowed=k=>projectOptions.get(k*10)?.world!=='magic';
-    if(d.latest&&s.time-d.completedAt<1440&&allowed(d.latest))offer('show',61,one,two,d.latest);
     for(const [key,step] of Object.entries(d.active)){
-       const code=+key;
+       const code=+key,field=Math.floor(code/10);
        if(!allowed(code)||s.time-step.time>3*1440)continue;
-       const field=Math.floor(code/10);
-       const experience=other.decisions?.skills[field]||0;
-       const focus=d.goal?.field===field;
-       if(step.snag||experience>(d.skills[field]||0))offer('advice',(step.snag?73:31)+(focus?11:0),one,two,code);
-       if(experience>0){
-         offer('practice',focus?49:39,one,two,code);
-         if([10,11,12,23].includes(field)&&Math.min(l.energy,other.energy)>55)offer('challenge',43,one,two,code);
-       }
+       if(i+4>capacity)throw Error('Unexpected number of active projects.');
+       data[active]++;
+       data[i++]=code;
+       data[i++]=(step.snag?1:0)|(d.goal?.field===field?2:0);
+       data[i++]=d.skills[field]||0;
+       data[i++]=other.decisions?.skills[field]||0;
     }
  }
- choices.sort((a,b)=>b.score-a.score);
- const {topic,subject,a:first,b:second}=choices[0];
+ const available=core.ember_conversation(packet,Math.max(16,i),trust,x.energy,y.energy);
+ if(available<1)throw Error('Blood rejected a shared activity.');
+ const topic=actions.get(data[0]).key,first=data[1]?b:a,second=data[1]?a:b;
+ const subject=data[2]||undefined,alternative=data[3]||undefined;
  const A=s.config.cast[first].name,B=s.config.cast[second].name;
  const about=projectById.get(subject)?.topic;
- const available=choices.length,alternative=everyday[choices.find(c=>c.topic!==topic)?.topic]?.code;
  const event=(q,r,text,one,two,delta=3)=>({a:first,b:second,topic,subject,q,r,text,one,two,delta,available,alternative});
  switch(topic){
    case 'show':return event('Remember that project I was working on? I finished it.','You did? Tell me how the last part went.',

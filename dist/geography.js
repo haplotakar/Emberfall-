@@ -80,17 +80,17 @@ const transport={
 };
 export const transportModes=Object.keys(transport);
 export const travelMode=(cfg,mode=cfg?.atlas?.transport)=>(own(transport,mode)||[1,mode||'on foot'])[1];
+import {core} from './blood.js';
 export function travelTime(cfg,from,to,mode=cfg?.atlas?.transport){
  if(from===to)return 0;
  const rate=own(transport,mode)?.[0]||1;
- if(!cfg?.atlas)return Math.max(1,Math.round((from!=='market'&&to!=='market'?12:6)*rate));
+ if(!cfg?.atlas)return core.ember_route(from!=='market'&&to!=='market'?12:6,rate,0,false,0,0);
  const distance=townDistance(cfg,from,to);
- if(distance)return Math.max(5,Math.round(distance*rate/(own(transport,cfg.atlas.transport)?.[0]||1)));
+ if(distance)return core.ember_route(distance,rate,own(transport,cfg.atlas.transport)?.[0]||1,false,0,0);
  const grid={home:[1,2],tavern:[2,1],market:[3,1],work:[6,5],park:[2,4],docks:[4,1],landmark:[6,3],veil:[4,4]};
  for(const key of siteKeys(cfg)){const {x,y}=cfg.atlas.extra[key];grid[key]=[x,y];}
  const [x,y]=grid[from]||grid.home,[tx,ty]=grid[to]||grid.tavern;
- const scale=townInfo(cfg,townAt(cfg,from)).rural?8:5;
- return Math.max(1,Math.round(Math.hypot(tx-x,ty-y)*scale*rate));
+ return core.ember_route(0,rate,0,!!townInfo(cfg,townAt(cfg,from)).rural,tx-x,ty-y);
 }
 export function fillWorld(type,answers){
  const result={...answers},rng=diceFor(JSON.stringify([type,answers]));

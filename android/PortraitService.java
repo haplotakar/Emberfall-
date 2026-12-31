@@ -113,10 +113,10 @@ public final class PortraitService extends Service {
         }catch(IOException ex){return "";}
     }
     private Notification notice(String text,boolean working,int done,int steps){
-        Intent tap=new Intent(this,Main.class).setAction("app.fableweave.PORTRAITS").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent tap=new Intent(this,Main.class).setAction("app.emberfall.blood.PORTRAITS").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent open=PendingIntent.getActivity(this,21,tap,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_gallery)
-            .setContentTitle("Emberfall · Portrait studio").setContentText(text).setContentIntent(open)
+            .setContentTitle("Emberfall Blood · Portrait studio").setContentText(text).setContentIntent(open)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(working).setAutoCancel(!working).setOnlyAlertOnce(true);
         if(working)b.setProgress(steps,done,done<=0);
         return b.build();

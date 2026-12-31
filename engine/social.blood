@@ -1,0 +1,144 @@
+namespace ember
+
+// One bond, two independent memories. Friendship can advance from repeated
+// good encounters. Romance needs availability and willingness in BOTH
+// directions. Age, affinity, time apart and energy are separate gates.
+priv fn next_bond(stage: u32, elapsed: f64, turns: f64, days: f64, trust: f64, stamina: f64, gap: f64, flags: u32) -> u32 {
+    if stage < 1 || stage >= 7 || (flags & 1) == 0 { return stage }
+    let minimum_days: [f64; 7] = [0.0,1.0,4.0,14.0,12.0,90.0,45.0]
+    if elapsed < minimum_days[stage.to_u64()] * 1440.0 { return stage }
+    if stage == 1 { return if turns >= 3.0 && trust >= 42.0 { 2 } else { 1 } }
+    if stage == 2 { return if days >= 5.0 && turns >= 9.0 && trust >= 62.0 { 3 } else { 2 } }
+    // The host supplies the two seeded identity rolls and the two daily
+    // rolls. Stable attraction is separate from readiness today.
+    if (flags & 6) != 6 || trust < 70.0 || stamina < 20.0 { return stage }
+    if stage == 3 && (gap > 12.0 || ((flags >> 4) & 15) >= 3 || ((flags >> 8) & 15) >= 3) { return stage }
+    if ((flags >> 12) & 15) >= 4 || ((flags >> 16) & 15) >= 4 { return stage }
+    stage + 1
+}
+
+@export("ember_peer")
+pub fn peer_relationship(stage: u32, elapsed: f64, turns: f64, days: f64, trust: f64, stamina: f64, gap: f64, flags: u32) -> u32 {
+    next_bond(stage, elapsed, turns, days, trust, stamina, gap, flags)
+}
+
+test "a close friendship can stay platonic even with high trust" {
+    assert next_bond(1, 1440.0, 3.0, 2.0, 42.0, 15.0, 22.0, 1) == 2
+    assert next_bond(3, 25000.0, 24.0, 15.0, 90.0, 80.0, 2.0, 3) == 3
+    assert next_bond(3, 25000.0, 24.0, 15.0, 90.0, 80.0, 2.0, 0x307) == 3
+    assert next_bond(3, 25000.0, 24.0, 15.0, 90.0, 80.0, 2.0, 0x207) == 4
+    assert next_bond(5, 89.0 * 1440.0, 120.0, 88.0, 95.0, 65.0, 4.0, 7) == 5
+    assert next_bond(5, 90.0 * 1440.0, 120.0, 88.0, 95.0, 65.0, 4.0, 7) == 6
+}
+
+// Settlement, short loans and help have priority over casual conversation.
+// The host supplies calendar availability only when the pair can make plans.
+@export("ember_assist")
+pub fn help_or_chat(own_cash: f64, cash: f64, energy: f64, other: f64, trust: f64, mutual: f64, state: u32, seed: u32) -> u32 {
+    if (state & 1) != 0 { return 15 }
+    if own_cash < 3.0 && cash >= 6.0 && trust >= 45.0 && (state & 2) == 0 { return 13 }
+    if energy < 46.0 && other >= 55.0 { return 18 }
+    if mutual >= 42.0 && (state & 4) == 0 && ((state & 8) != 0 || seed % 4 == 0) { return 19 }
+    0
+}
+
+@derive(Copy)
+priv struct Exchange {
+    seed: u32
+    recent: u32
+    top: i32 = -500
+    second: i32 = -500
+    selected: u32 = 0
+    other: u32 = 0
+    who: u32 = 0
+    project: u32 = 0
+    count: u32 = 0
+}
+
+priv fn topic(mut r: Exchange, id: u32, base: i32, who: u32, project: u32) {
+    let random = ((r.seed ^ id).wrapping_mul(2654435761) % 25).to_i32()
+    let repeat: i32 = if (r.recent & (1 << (id - 24))) != 0 { 70 } else { 0 }
+    let score = base + random - repeat
+    r.count += 1
+    // Keep the best runner-up with a different topic, even if both people
+    // suggested the same topic. Ties preserve the original candidate order.
+    if score > r.top {
+        if id != r.selected {
+            r.other = r.selected
+            r.second = r.top
+        }
+        r.selected = id
+        r.top = score
+        r.who = who
+        r.project = project
+    } else if id != r.selected && score > r.second {
+        r.second = score
+        r.other = id
+    }
+}
+
+// 0 seed, 1 recent topics, 2 venue favorite, 3 count, 4..9 small talk IDs.
+// Then one block per person: age of last completion, project, number of projects,
+// followed by tuples of project ID, focus/snag flags, own skill, peer skill.
+priv fn shared(mut packet: [u32], trust: f64, a: f64, b: f64) -> i32 {
+    if packet.len() < 16 || packet[3] == 0 || packet[3] > 6 { return -1 }
+    let r = Exchange { seed: packet[0], recent: packet[1] }
+    for j in 0..packet[3].to_u64() {
+        let id = packet[4 + j]
+        if id < 24 || id > 29 { return -2 }
+        topic(mut r, id, if j == packet[2].to_u64() { 33 } else { 13 }, 0, 0)
+    }
+    if trust >= 45.0 {
+        let index: u64 = 10
+        for j in 0..2 {
+            if index + 3 > packet.len() { return -3 }
+            let own = if j == 0 { a } else { b }
+            let other = if j == 0 { b } else { a }
+            let who = j.to_u32()
+            if own < 42.0 && other >= 38.0 { topic(mut r, 37, 42, who, 0) }
+            let latest = packet[index + 1]
+            if latest > 0 && packet[index] < 1440 { topic(mut r, 32, 61, who, latest) }
+            let n = packet[index + 2].to_u64()
+            index += 3
+            if index + n * 4 > packet.len() { return -4 }
+            for _ in 0..n {
+                let code = packet[index]
+                let snag = (packet[index + 1] & 1) != 0
+                let focus = (packet[index + 1] & 2) != 0
+                let known = packet[index + 2]
+                let skill = packet[index + 3]
+                let field = code / 10
+                index += 4
+                if snag || skill > known {
+                    let base: i32 = if snag { 73 } else { 31 }
+                    topic(mut r, 30, base + (if focus { 11 } else { 0 }), who, code)
+                }
+                if skill > 0 {
+                    topic(mut r, 34, if focus { 49 } else { 39 }, who, code)
+                    if (field == 10 || field == 11 || field == 12 || field == 23) && own > 55.0 && other > 55.0 {
+                        topic(mut r, 35, 43, who, code)
+                    }
+                }
+            }
+        }
+    }
+    packet[0] = r.selected
+    packet[1] = r.who
+    packet[2] = r.project
+    packet[3] = r.other
+    r.count.to_i32()
+}
+
+@export("ember_conversation")
+pub fn conversation(mut packet: [u32], trust: f64, a: f64, b: f64) -> i32 {
+    shared(mut packet, trust, a, b)
+}
+
+test "ask a skilled friend for help without steering strangers" {
+    let small: [u32; 20] = [41,0,1,3,27,25,24,0,0,0,0,0,1,24,1,0,2,0,0,0]
+    let close = small
+    assert shared(mut small, 38.0, 55.0, 60.0) == 3
+    assert small[0] < 30
+    assert shared(mut close, 60.0, 55.0, 60.0) == 5
+    assert close[0] == 30 && close[2] == 24 && close[3] != 30
+}

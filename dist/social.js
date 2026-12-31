@@ -1,3 +1,4 @@
+import {core} from './blood.js';
 import {participating} from './pastimes.js';
 import {peerExchange} from './peer-bonds.js';
 import {peerStages} from './population.js';
@@ -122,28 +123,30 @@ function exchange(s,cast,a,b,place){
  const day=Math.floor(s.time/1440),seed=stable(a+'|'+b,s.time+day);
  const amount=formatMoney(s.config,2);
  const act=(topic,q,r,text,one,two,delta=2)=>({a,b,topic,q,r,text,one,two,delta});
- if(canRepay(s,a,b)){
+ const state=(canRepay(s,a,b)?1:0)|(x.loan||y.loan?2:0)|
+    (x.encounters.slice(0,2).some(r=>r.topic==='plans'||r.topic==='meeting')?4:0)|
+    (cast[a].goal==='social'||cast[b].goal==='social'?8:0);
+ const option=core.ember_assist(x.money,y.money,x.energy,y.energy,trust(s,b,a),both(s,a,b),state,seed);
+ if(option===15){
    x.money-=x.loan.amount;y.money+=x.loan.amount;delete x.loan;
    return act('repayment','Here, before I forget. Thanks for trusting me.','You remembered. I appreciate it.',
      A+' paid '+B+' back '+amount+'.','I paid '+B+' back. It’s a relief.',A+' paid me back without being asked.',6);
  }
- if(x.money<3&&y.money>=6&&trust(s,b,a)>=45&&!x.loan&&!y.loan){
+ if(option===13){
    y.money-=2;x.money+=2;x.loan={other:b,amount:2,time:s.time};
    return act('loan','I came up a little short this week. Could you lend me '+amount+'?','Of course. Pay me back after work.',
      B+' lent '+A+' '+amount+'.',B+' helped me out when I was short.','I lent '+A+' a little money.',4);
  }
- if(x.energy<46&&y.energy>=55){
+ if(option===18){
    x.energy+=10;y.energy-=6;
    return act('rest','Would you mind taking over for a minute?','I can manage. Go sit down.',
      B+' took over a task so '+A+' could rest.',B+' gave me a break when I needed it.',A+' looked worn out. I took over for a bit.',4);
  }
- const at=both(s,a,b)>=42&&socialTimeFor(s,a,b);
+ const at=option===19&&socialTimeFor(s,a,b);
  // Late shifts and existing arrangements take priority over a new invitation.
  const town=townOf(s.config,cast[a]);
  const destination=town===townOf(s.config,cast[b])&&(roleKey(s.config,seed%2?'park':'tavern',town)||roleKey(s.config,seed%2?'tavern':'park',town));
- if(destination&&at&&
-    !x.encounters.slice(0,2).some(r=>r.topic==='plans'||r.topic==='meeting')&&
-    (cast[a].goal==='social'||cast[b].goal==='social'||seed%4===0)){
+ if(destination&&at){
    const spot=placeName(s,destination);
    const subject=sharedSubject(s,a,b);
    const details={place:destination,time:at,status:'planned',...(subject?{subject}:{})};

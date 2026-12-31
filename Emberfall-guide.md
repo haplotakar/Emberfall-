@@ -1,4 +1,10 @@
-# Emberfall player guide
+# Emberfall Blood player guide
+
+## Testing the Blood edition
+
+Emberfall Blood installs alongside the regular app. Select **Install** on first use. Each app keeps its own database, keys and downloads. Use **Settings → Export current save** in regular Emberfall, then **Import a save** in Blood to try a copy of an existing scene. Your two copies progress independently.
+
+On the welcome screen, choose **Blood lab → Run comparison**. Start with 12,000 residents in a university district. The lab tests a temporary town, checks for matching outcomes and shows the median processing time per simulated day and minute. Shorter bars are faster. The test stays on your phone and uses no AI credits. If both ARM64 and WebAssembly are available, the picker controls which version of the town simulation you play with.
 
 ## Updating on Android
 

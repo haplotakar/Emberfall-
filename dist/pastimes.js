@@ -1,5 +1,6 @@
 // One authoritative game clock. The activity stores an anchor and any
 // previously watched minutes, so elapsed world time never gets counted twice.
+import {core} from './blood.js';
 import {modernWorld} from './regions.js';
 import {meetingAt,openPlan} from './agenda.js';
 
@@ -16,13 +17,13 @@ export const activities={
 };
 export const activityOptions=cfg=>Object.fromEntries(Object.entries(activities)
  .filter(([k])=>modernWorld(cfg.preset)||!['movie','show'].includes(k)).map(([k,v])=>[k,v.label]));
-export const elapsed=(q,time)=>Math.min(q.duration,q.elapsed+(q.paused?0:Math.max(0,time-q.since)));
+export const elapsed=(q,time)=>core.ember_elapsed(q.duration,q.elapsed,time-q.since,q.paused);
 export const endsAt=q=>!q||q.paused?Infinity:q.since+q.duration-q.elapsed;
 export const remaining=s=>s.pastime?s.pastime.duration-elapsed(s.pastime,s.time):0;
 const location=s=>s.room||'main';
 export function participating(s,id,t=s.time){
  const q=s?.pastime;
- return !!q&&Object.hasOwn(q.companions,id)&&t>=q.started&&t<q.companions[id]&&t<endsAt(q)&&(!q.paused||t<q.since+15);
+ return !!q&&Object.hasOwn(q.companions,id)&&!!core.ember_participating(t,q.started,q.companions[id],endsAt(q),q.paused,q.since);
 }
 export function participantTask(s,id,t){
  if(!participating(s,id,t))return;
@@ -83,7 +84,7 @@ export function exchangeMinutes(s,line=''){
  if(!q||q.paused)return 1;
  const pace=activities[q.kind].pace;
  const quick=/\b(?:briefly|quickly|whisper(?:s|ing)?|quick aside|for (?:a )?second|nod(?:s)?|glance(?:s)?|shh+)\b/i.test(line);
- return Math.max(1,Math.min(remaining(s),quick?1:pace));
+ return core.ember_exchange(remaining(s),pace,quick);
 }
 const names={movie:/\b(?:movie|film)\b/,show:/\b(?:episode|tv show)\b/,play:/\b(?:concert|play|performance)\b/,
  meal:/\b(?:meal|lunch|dinner|breakfast|supper)\b/,cooking:/\b(?:cook(?:ing)?|prepare|make|making)\b/,

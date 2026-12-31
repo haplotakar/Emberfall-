@@ -72,7 +72,7 @@ public final class ReplyService extends Service {
         Intent i=new Intent(this,Main.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi=PendingIntent.getActivity(this,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_email)
-            .setContentTitle("Emberfall").setContentText(text).setContentIntent(pi)
+            .setContentTitle("Emberfall Blood").setContentText(text).setContentIntent(pi)
             .setOngoing(ongoing).setAutoCancel(!ongoing).setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE).build();
     }

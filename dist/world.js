@@ -1,3 +1,5 @@
+import {core as rules,reserve} from './blood.js';
+import {timeline,recoverMana} from './blood-calendar.js';
 import {heardName} from './memory-names.js';
 import {weeklyAt,freeDay} from './weekly.js';
 import {returnActivity,returnStops} from './return-travel.js';
@@ -153,9 +155,13 @@ export function begin(includeDemo=!!cast.elara,place='tavern') {
   note(s,'Elara hid a sealed letter under the bar. Marcus was watching.');
   return s;
 }
+const bondBuffer=reserve(3*8);
 export function adjust(s,id,trust=0,affection=0,anger=0) {
-  const p=s.people[id];
-  p.trust=clamp(p.trust+trust);p.affection=p.noRomance||p.rejected?0:clamp(p.affection+Math.round(affection*({slow:.5,natural:1,bold:1.6,off:0}[s.config?.romance]??1)));p.anger=clamp(p.anger+anger);
+  const p=s.people[id],meters=new Float64Array(rules.memory.buffer,bondBuffer,3);
+  meters.set([p.trust,p.affection,p.anger]);
+  const pace={slow:.5,natural:1,bold:1.6,off:0}[s.config?.romance]??1;
+  rules.ember_adjust(bondBuffer,3,trust,affection,anger,pace,!!(p.noRomance||p.rejected));
+  [p.trust,p.affection,p.anger]=meters;
 }
 export function bond(p) {
   return p.anger>=15?'Wary':p.trust<25?'Guarded':p.affection>=24&&p.trust>=50?'Fond of you':p.trust>=65?'Trusted friend':p.trust>=45?'Friendly':p.met?'Acquainted':'Just met';
@@ -230,13 +236,12 @@ export function advance(s,minutes,witness=true){
       }
     }
     const decisions=s.config?.atlas?decisionQueue(cast,ids,d,start,end):new Map();
-    for(const m of [...new Set([...ticks,...decisions.keys()])].sort((a,b)=>a-b)){
-      let t=d*1440+m;
-      if(t<=start||t>end)continue;
+    for(const event of timeline(ticks,decisions,d,start,end)){
+      const m=event&2047,t=d*1440+m;
       s.time=t;
       // At a personal decision boundary, only visit the people who are
       // due. Shared deadlines, encounters and appointments run first.
-      if(!ticks.has(m)){discretionaryStep(s,decisions.get(m),activity,notice);continue;}
+      if(event&2048){discretionaryStep(s,decisions.get(m),activity,notice);continue;}
       if(m===0) for(let p of Object.values(s.people))p.anger=Math.max(0,p.anger-5);
       const before=s.trip?[s.trip.id]:ids.filter(id=>sameArea(s,id,t-1));
       if(s.pastime){
@@ -296,10 +301,10 @@ export function advance(s,minutes,witness=true){
   }
   if(s.config?.magic){
     const hours=Math.floor(((s.recovery||0)+end-start)/60);
-    const gain=cap=>Math.ceil(cap*s.config.laws.regen/100)*hours;
+    const recover=(now,cap)=>recoverMana(now,cap,s.config.laws.regen,hours);
     s.recovery=((s.recovery||0)+end-start)%60;
-    s.mana=Math.min(s.config.player.maxMana,s.mana+gain(s.config.player.maxMana));
-    for(const id of ids)s.people[id].mana=Math.min(cast[id].maxMana,s.people[id].mana+gain(cast[id].maxMana));
+    s.mana=recover(s.mana,s.config.player.maxMana);
+    for(const id of ids)s.people[id].mana=recover(s.people[id].mana,cast[id].maxMana);
   }
   s.time=end;pruneStrangers(s);
   if(witness&&changes.length)add(s,'event',present(s).length?names(present(s))+' '+(present(s).length>1?'are':'is')+' here now.':'The place is quiet now.');

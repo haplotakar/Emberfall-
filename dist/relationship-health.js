@@ -1,3 +1,4 @@
+import {core} from './blood.js';
 // Mood is not evidence of a pattern. One long argument, a bad workday,
 // jealousy, a missed connection and ordinary silence cannot add up to a
 // reason to question the relationship.
@@ -76,11 +77,9 @@ export function relationshipHealth(s,id){
  const recent=list.at(-1);
  if(!recent)return {discuss:false,serious:false};
  const span=recent.at-list[0].at,load=list.reduce((n,x)=>n+x.units,0);
- const cooled=t-recent.at>=90;
- const current=t-recent.at<3*day;
  const repairing=p.lastCare!=null&&p.lastCare>=recent.at&&t-p.lastCare<day;
- const discuss=current&&cooled&&!repairing&&span>=day&&list.length>=2&&load>=5;
- const serious=discuss&&span>=7*day&&list.length>=4&&load>=11;
+ const level=core.ember_strain(t-recent.at,span,load,list.length,repairing);
+ const discuss=level>0,serious=level>1;
  const broken=list.some(e=>e.kind==='broken'),hurt=list.some(e=>e.kind==='slight');
  return {discuss,serious,repairing,span,events:list.length,last:recent.at,
     cause:broken&&hurt?'personal insults and broken promises':broken?'broken promises':'personal insults'};

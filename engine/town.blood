@@ -1,0 +1,198 @@
+namespace ember
+
+// Words 0..12 describe a transaction. 13..15 return count, turns and
+// meetings. Next are eight occupation cutoffs, up to 64 promoted IDs,
+// and one row count per requested page. Each page is 24 * ceil(target/120)
+// bytes. Both Android and WebAssembly use these little-endian buffers.
+priv const HEADER: u64 = 208
+priv const LINKS: u64 = 24
+priv const LENGTHS: u64 = 88
+priv const SAFE_MINUTE: i64 = 9007199254740991
+
+@derive(Copy)
+priv struct Town {
+    seed: u32
+    target: u32
+    flags: u32
+    start: i64
+    before: i64
+    end: i64
+}
+
+priv fn opening(target: u32) -> u32 { target * 9 / 10 }
+
+priv fn periods(flags: u32) -> u32 {
+    if (flags & FAST_ARRIVALS) != 0 { 168 } else { 336 }
+}
+
+priv fn count_at(town: Town, at: i64) -> u32 {
+    let first = opening(town.target)
+    let span = periods(town.flags)
+    let hours = std.num.clamp((at - town.start) / 60, 0, span.to_i64()).to_u32()
+    first + (town.target - first) * hours / span
+}
+
+priv fn arrival(town: Town, id: u32) -> i64 {
+    let first = opening(town.target)
+    if id < first { return town.start }
+    let change = town.target - first
+    let hours = ((id - first + 1) * periods(town.flags) + change - 1) / change
+    town.start + hours.to_i64() * 60
+}
+
+priv fn rows(count: u32, group: u32) -> u64 {
+    ((count - group + 119) / 120).to_u64()
+}
+
+priv fn first_state(mut p: [u8], i: u64, bits: u32, job: u8, town: Town, id: u32, group: u32) {
+    let state = scatter(bits ^ 0xe5f10349)
+    let student = job == STUDENT
+    let cash = if student { 4 + (state >> 8) % 19 } else { 9 + (state >> 8) % 54 }
+    let energy = (48 + state % 45).to_u8()
+    let morale = (36 + (state >> 16) % 52).to_u8()
+    let arrived = arrival(town, id)
+    let tick = arrived - (arrived - group.to_i64() + 120) % 120
+    p[i + ENERGY] = energy
+    pay(mut p, i, cash.to_i32())
+    p[i + MORALE] = morale
+    p[i + SKILL] = ((state >> 12) % 36).to_u8()
+    p[i + BOND] = (15 + (state >> 21) % 48).to_u8()
+    p[i + TASK] = activity(bits, job, tick, energy, cash.to_i32(), morale, 0, town.flags)
+    // The host reuses the buffer. Never leave a previous person's history here.
+    for k in 7..ROW { p[i + k] = 0 }
+}
+
+priv fn advance_page(mut page: [u8], town: Town, group: u32, first: i64, old: u64,
+                     count: u64, links: [u32], limits: [u32]) -> (u32, u32) {
+    let skip: [bool; 417] = [false; 417]
+    for id in links {
+        if id % 120 == group { skip[(id / 120).to_u64()] = true }
+    }
+    let seeds: [u32; 417] = [0; 417]
+    let jobs: [u8; 417] = [0; 417]
+    for row in 0..count {
+        let id = group + row.to_u32() * 120
+        if skip[row] && row < old { continue }
+        let bits = resident_seed(town.seed, id)
+        let job = occupation(bits, limits)
+        seeds[row] = bits
+        jobs[row] = job
+        if row >= old { first_state(mut page, row * ROW, bits, job, town, id, group) }
+    }
+    let turns: u32 = 0
+    let meetings: u32 = 0
+    let t = first
+    while t <= town.end {
+        let phase = (t / 120 % 12).to_u8()
+        let slot = JOURNAL + (t / 1440 % 8).to_u64()
+        let present = rows(count_at(town, t - 1), group)
+        for row in 0..present {
+            if skip[row] { continue }
+            let i = row * ROW
+            let bits = seeds[row]
+            let job = jobs[row]
+            finish_activity(mut page, i, job, town.flags)
+            let next = activity(bits, job, t, page[i + ENERGY], funds(page, i), page[i + MORALE], page[i + TASK], town.flags)
+            page[i + TASK] = next
+            turns += 1
+            if phase == 0 { page[i + slot] = 0 }
+            remember(mut page, i + slot, phase, significance(next))
+            if row % 2 == 0 || !social_time(next) || skip[row - 1] || !social_time(page[i - ROW + TASK]) { continue }
+            // IDs arrive in ascending order. This row is always the later arrival.
+            let age = t - arrival(town, group + row.to_u32() * 120)
+            if meet_pair(mut page, i, bits, seeds[row - 1], age, t, phase, slot, limits, town.flags) { meetings += 1 }
+        }
+        t += 120
+    }
+    (turns, meetings)
+}
+
+priv fn read_minute(words: [u32], at: u64) -> i64 {
+    // Reject high bits outside JS's safe integer domain before doing arithmetic.
+    if words[at + 1] > 0x1fffff { return -1 }
+    words[at].to_i64() + (words[at + 1].to_i64() << 32)
+}
+
+priv fn simulate(mut meta: [u32], mut pages: [u8]) -> i32 {
+    if meta.len() < HEADER { return 1 }
+    let town = Town {
+        seed: meta[0], target: meta[1], flags: meta[8],
+        start: read_minute(meta, 2), before: read_minute(meta, 4), end: read_minute(meta, 6)
+    }
+    if town.target < 1000 || town.target > 50000 || town.start < 0 || town.start > town.before ||
+        town.before > town.end || town.end > SAFE_MINUTE || town.end - town.before > 10080 { return 2 }
+    let n = meta[9].to_u64()
+    let preview = meta[10] == 1
+    let size = meta[11].to_u64()
+    let initial = meta[12]
+    if n > 64 || size == 0 || size > 120 || initial >= 120 || meta[10] > 1 { return 3 }
+    let stride = rows(town.target, 0) * ROW
+    if pages.len() != stride * size { return 4 }
+    if preview {
+        if town.end != town.before { return 5 }
+    } else if initial != ((town.before + 1) % 120).to_u32() || size != std.num.min(120, town.end - town.before).to_u64() {
+        return 5
+    }
+    for k in 0..n {
+        if meta[LINKS + k] >= town.target { return 6 }
+    }
+    let turns: u32 = 0
+    let meetings: u32 = 0
+    let final_count = count_at(town, town.end)
+    for ix in 0..size {
+        let group = (initial + ix.to_u32()) % 120
+        let first = town.before + 1 + ix.to_i64()
+        let last = town.end - (town.end - group.to_i64() + 120) % 120
+        let updated = if preview { final_count } else { count_at(town, last) }
+        let count = rows(updated, group)
+        let old = meta[LENGTHS + ix].to_u64()
+        if old > count { return 7 }
+        let start = ix * stride
+        let delta = advance_page(mut pages[start..start + stride], town, group, first, old, count,
+                                 meta[LINKS..LINKS + n], meta[16..24])
+        turns += delta.0
+        meetings += delta.1
+        meta[LENGTHS + ix] = count.to_u32()
+    }
+    meta[13] = final_count
+    meta[14] = turns
+    meta[15] = meetings
+    0
+}
+
+@export("ember_town")
+pub fn run_town(mut meta: [u32], mut pages: [u8]) -> i32 {
+    simulate(mut meta, mut pages)
+}
+
+test "newcomers have an exact first hour and never act before arrival" {
+    let t = Town { seed: 9, target: 12000, flags: 0, start: 33, before: 33, end: 600 }
+    assert count_at(t, 33) == 10800
+    assert arrival(t, 10799) == 33 && arrival(t, 10800) == 93
+    assert count_at(t, 92) == 10800 && count_at(t, 93) == 10803
+    assert arrival(t, 11999) == 33 + 14 * 1440
+}
+
+test "invalid buffers and unsupported sizes fail before simulation" {
+    let meta: [u32; 208] = [0; 208]
+    let block: [u8; 24] = [0; 24]
+    assert simulate(mut meta, mut block) == 2
+    meta[1] = 50000
+    meta[11] = 1
+    assert simulate(mut meta, mut block) == 4
+}
+
+test "one minute skips promoted residents and initializes a reused page" {
+    let m: [u32; 208] = [0; 208]
+    let p: [u8; 216] = [255; 216]
+    m[1] = 1000
+    m[6] = 1
+    m[9] = 1
+    m[11] = 1
+    m[12] = 1
+    m[24] = 1
+    assert simulate(mut m, mut p) == 0
+    assert m[13] == 900 && m[14] == 7 && m[88] == 8
+    assert p[SHIFTS] == 0 && p[VISITS] == 0 && p[23] == 0
+    assert p[TASK + 1] == 0 && p[TASK + ROW + 1] == SLEEP
+}

@@ -121,7 +121,7 @@ const results={
  snag:'Ran into a problem. Can revise the approach later.',recover:'Resolved the earlier setback.',
  finish:'Completed the project.',ready:'Ready for the final step.'
 };
-const reasons=Object.keys(motives),effects=Object.keys(results);
+export const reasons=Object.keys(motives),effects=Object.keys(results);
 const size=64;
 const availableRows=d=>(d?.total||0)-(d?.forgotten||0);
 export const decisionLimit=card=>card?.mainCharacter?8192:4096;

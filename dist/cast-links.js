@@ -1,5 +1,6 @@
 // A design is one pair of stable world identities. guest0 is only a seat in
 // a particular scene. The two live perspectives below are stored separately.
+import {core} from './blood.js';
 import {snapshot} from './snapshot.js';
 import {titleFor} from './relationship-titles.js';
 
@@ -7,39 +8,45 @@ const clean=s=>s.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
 export const worldKey=(id,c)=>c.worldKey||(c.residentId!=null?
   'resident:'+(c.town||'local')+':'+c.residentId:'original:'+id+':'+clean(c.name));
 
-// Label in the editor, what B is to A, what A is to B, starting trust,
-// friendship stage (the same scale as the town simulation).
-export const kinds={
-  aware:['Has heard of the other','someone I’ve heard of','',38,0],
-  familiar:['Acquaintances','an acquaintance','an acquaintance',46,1],
-  neighbors:['Neighbors','my neighbor','my neighbor',48,1],
-  classmates:['Classmates','my classmate','my classmate',50,1],
-  coworkers:['Coworkers','my coworker','my coworker',51,1],
-  housemates:['Housemates','my housemate','my housemate',57,2],
-  friends:['Friends','my friend','my friend',62,2],
-  childhood:['Childhood friends','my childhood friend','my childhood friend',75,3],
-  best:['Best friends','my best friend','my best friend',84,3],
-  siblings:['Siblings','my sibling','my sibling',74,3],
-  parent:['Parent & adult child','my grown child','my parent',76,3],
-  cousins:['Cousins','my cousin','my cousin',64,2],
-  family:['Other family','my relative','my relative',68,2],
-  mentor:['Mentor & student','my student','my mentor',62,2],
-  allies:['Allies','my ally','my ally',59,2],
-  guild:['Guildmates','my guildmate','my guildmate',55,2],
-  rivals:['Rivals','my rival','my rival',34,1],
-  enemies:['Enemies','my enemy','my enemy',12,1],
-  ex:['Former partners','my ex','my ex',39,1],
-  dating:['Dating','my partner','my partner',78,5],
-  engaged:['Engaged','my fiancé','my fiancé',85,6],
-  married:['Married','my spouse','my spouse',90,7],
-  custom:['Custom connection','','',50,1]
+// The host owns identity, descriptive text and save file keys. Each first
+// number maps directly to a rule in engine/connections.blood. The editor
+// can change the order of options without moving an existing relationship.
+const labels={
+  aware:[0,'Has heard of the other','someone I’ve heard of',''],
+  familiar:[1,'Acquaintances','an acquaintance','an acquaintance'],
+  neighbors:[2,'Neighbors','my neighbor','my neighbor'],
+  classmates:[3,'Classmates','my classmate','my classmate'],
+  coworkers:[4,'Coworkers','my coworker','my coworker'],
+  housemates:[5,'Housemates','my housemate','my housemate'],
+  friends:[6,'Friends','my friend','my friend'],
+  childhood:[7,'Childhood friends','my childhood friend','my childhood friend'],
+  best:[8,'Best friends','my best friend','my best friend'],
+  siblings:[9,'Siblings','my sibling','my sibling'],
+  parent:[10,'Parent & adult child','my grown child','my parent'],
+  cousins:[11,'Cousins','my cousin','my cousin'],
+  family:[12,'Other family','my relative','my relative'],
+  mentor:[13,'Mentor & student','my student','my mentor'],
+  allies:[14,'Allies','my ally','my ally'],
+  guild:[15,'Guildmates','my guildmate','my guildmate'],
+  rivals:[16,'Rivals','my rival','my rival'],
+  enemies:[17,'Enemies','my enemy','my enemy'],
+  ex:[18,'Former partners','my ex','my ex'],
+  dating:[19,'Dating','my partner','my partner'],
+  engaged:[20,'Engaged','my fiancé','my fiancé'],
+  married:[21,'Married','my spouse','my spouse'],
+  custom:[22,'Custom connection','','']
 };
+const policy=Object.fromEntries(Object.entries(labels).map(([name,[code]])=>{
+ const bits=core.ember_connection(code);
+ if(!bits)throw Error('Unsupported connection rule');
+ return [name,{code,trust:bits&255,stage:bits>>>8&15,family:!!(bits&4096),blocked:!!(bits&8192)}];
+}));
+export const kinds=Object.fromEntries(Object.entries(labels).map(([name,[,label,a,b]])=>[
+ name,[label,a,b,policy[name].trust,policy[name].stage]
+]));
 export const isPartner=kind=>kinds[kind]?.[4]>=5;
-export const kin=kind=>['siblings','parent','cousins','family'].includes(kind);
-export const blocksRomance=(p,other)=>{
- const k=p.castTies?.[other]?.kind;
- return kin(k)||['enemies','mentor'].includes(k);
-};
+export const kin=kind=>!!policy[kind]?.family;
+export const blocksRomance=(p,other)=>!!policy[p.castTies?.[other]?.kind]?.blocked;
 export const pairName=(tie,reverse=false)=>tie.kind==='custom'?(reverse?tie.theirLabel:tie.label):kinds[tie.kind][reverse?2:1];
 export const linkTypes=Object.fromEntries(Object.entries(kinds).map(([k,v])=>[k,v[0]]));
 export const editableCards=cfg=>Object.entries(cfg.cast).filter(([id,c])=>!c.sceneOnly&&/^guest\d+$/.test(id))
@@ -219,15 +226,16 @@ function relevant(s,id,input,privateTurn,witnesses){
  const rows=[];
  for(const [peer,tie] of Object.entries(links)){
     const c=s.config.cast[peer];
-    if(!c||tie.quiet&&!privateTurn)continue;
+    if(!c)continue;
     const mention=named(input,c.name,s.config.cast);
-    const priority=mention*500+(witnesses.includes(peer)?200:0)+(p.life.contacts[peer]||0);
+    const flags=(witnesses.includes(peer)?1:0)|(tie.quiet?2:0)|(privateTurn?4:0);
+    const priority=core.ember_connection_priority(mention,p.life.contacts[peer]||0,flags);
+    if(priority<0)continue;
     // A school friend can become a spouse. A later commitment must
     // win over the starting label, even if the world card still says friend.
-    const stage=p.life.connections?.[peer]?.stage;
+    const stage=core.ember_connection_role(policy[tie.kind].code,p.life.connections?.[peer]?.stage||0);
     const title=stage>=5?titleFor(['Dating','Engaged','Married'][stage-5],c):null;
-    const generic=['familiar','friends','best','rivals','enemies'].includes(tie.kind);
-    const friendship=generic&&stage>=2&&stage>kinds[tie.kind][4]?(stage>=3?'my close friend':'my friend'):null;
+    const friendship=stage===2?'my friend':stage===3?'my close friend':null;
     const role=title?'my '+title.toLowerCase():friendship||tie.label;
     rows.push({peer,name:c.name,tie,role,mention,priority});
  }

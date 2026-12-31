@@ -1,3 +1,4 @@
+import {core} from './blood.js';
 import {namedDestination,nearbyDestination} from './towns.js';
 import {currentTown,townAt,townOf} from './locality.js';
 import {isAddress} from './map.js';
@@ -284,7 +285,7 @@ export function stepTrip(s,skip=false,quiet=false){
  const {to,mode,due,id}=trip,p=s.people[id],name=cast[id].name;
  const remaining=due-s.time;
  trip.step++;
- const elapsed=skip||trip.step>=3?remaining:Math.min(remaining,Math.max(1,Math.ceil((due-trip.started)/3)));
+ const elapsed=core.ember_leg(remaining,due-trip.started,trip.step,skip);
  advance(s,elapsed,false);
  if(s.time>=due){
    s.place=to;delete s.trip;delete s.room;delete s.awaitAddress;

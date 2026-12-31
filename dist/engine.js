@@ -1,3 +1,5 @@
+import {health,modifier,rollDie,segmentText} from './blood-play.js';
+import {recoverMana} from './blood-calendar.js';
 import {snapshot} from './snapshot.js';
 import {exchangeMinutes,pastimeCommand,participating,remaining} from './pastimes.js';
 import {activityCommand,watchParty} from './leisure.js';
@@ -23,7 +25,7 @@ import {currentContact,motivation,openingWords,deliveredContact} from './initiat
 import {meetingNow} from './plans.js';
 import {followThrough} from './commitments.js';
 import {acceptIncoming,connected,finishContactTurn,sendText,showText,canUsePhone,validText} from './phone.js';
-import {cast,ids,spots,items,begin,clock,day,add,adjust,advance,arrival,clamp,clue,grant,memory,note,observe,parseWait,present,travel} from './world.js';
+import {cast,ids,spots,items,begin,clock,day,add,adjust,advance,arrival,clue,grant,memory,note,observe,parseWait,present,travel} from './world.js';
 import {answer,targetOf,talk,settle} from './dialogue.js';
 
 export function interpret(text,mode='say'){
@@ -34,19 +36,7 @@ export function interpret(text,mode='say'){
     mode=cmd==='say'||cmd==='think'?cmd:'do';
     raw=['me','think','do','say'].includes(cmd)?raw.slice(first[0].length):raw.slice(1);
   }
-  let depth=0,acting=false,buf='',segments=[];
-  const push=()=>{
-    if(buf.trim())segments.push({kind:mode==='think'||depth?'think':mode==='do'||acting?'do':'say',text:buf.trim()});
-    buf='';
-  };
-  for(const ch of raw){
-    if(mode==='think'){buf+=ch;continue;}
-    if(ch==='('){if(!depth)push();else buf+=ch;depth++;continue;}
-    if(ch===')'&&depth){if(depth===1)push();else buf+=ch;depth--;continue;}
-    if(ch==='*'&&!depth){push();acting=!acting;continue;}
-    buf+=ch;
-  }
-  push();
+  const segments=segmentText(raw,mode);
   const part=kind=>segments.filter(x=>x.kind===kind).map(x=>x.text);
   const actions=part('do'),thoughts=part('think'),spoken=part('say');
   const visible=segments.filter(x=>x.kind!=='think').map(x=>x.kind==='do'&&spoken.length?'*'+x.text+'*':x.text).join(' ');
@@ -74,13 +64,12 @@ export function addressedDraft(text,mode,whisper=false){
 }
 function check(s,title,bonus,dc,random){
   if(s.config.dice==='story')return true;
-  const skill=s.config.player.skill;
-  if((skill==='charm'&&title==='Persuasion')||(skill==='agility'&&/Dexterity|Sleight/.test(title))||(skill==='strength'&&['Melee','Strength'].includes(title))||(skill==='magic'&&title==='Magic')||(skill==='insight'&&title==='Insight'))bonus+=3;
-  const roll=1+Math.floor(random({title,bonus,dc})*20),ok=roll+bonus>=dc;
+  bonus=modifier(s.config.player.skill,title,bonus);
+  const {roll,ok}=rollDie(20,random({title,bonus,dc}),bonus,dc);
   add(s,'roll',title+'   ·   '+roll+(bonus?' + '+bonus+' = '+(roll+bonus):'')+' vs '+dc+'   ·   '+(ok?'Success':'Miss'),{ok,title,die:roll,bonus,dc,rolledOn:s.turn});return ok;
 }
 function heal(s,amount){
-  const before=s.hp;s.hp=clamp(s.hp+amount,0,10);
+  const before=s.hp;s.hp=health(s.hp,amount);
   return s.hp-before;
 }
 function use(s,k){
@@ -91,7 +80,7 @@ function use(s,k){
 function skip(s,n,rest){
   if(rest)delete s.pastime;
   const was=day(s.time);advance(s,n,!rest);
-  if(rest){s.mana=Math.min(s.config.player.maxMana,s.mana+Math.floor(n/60)*Math.ceil(s.config.player.maxMana*s.config.laws.regen/100));heal(s,Math.max(1,Math.floor(n/60)));observe(s);}
+  if(rest){s.mana=recoverMana(s.mana,s.config.player.maxMana,s.config.laws.regen,Math.floor(n/60));heal(s,Math.max(1,Math.floor(n/60)));observe(s);}
   const dur=[n>=60?Math.floor(n/60)+' h':'',n%60?n%60+' min':''].filter(Boolean).join(' ');
   add(s,'event',dur+(rest?' of rest':' later')+'   ·   '+(was!==day(s.time)?'Day '+day(s.time)+'   ·   ':'')+clock(s.time));
   if(rest)arrival(s);
@@ -389,7 +378,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     if(/^(?:i )?roll\b/.test(a)){
       const sides=Number(a.match(/\bd(\d+)/)?.[1]||20);
       if(![4,6,8,10,12,20,100].includes(sides)){add(s,'event','Try a d4, d6, d8, d10, d12, d20 or d100.');return finish();}
-      const die=1+Math.floor(random()*sides);
+      const die=rollDie(sides,random()).roll;
       add(s,'roll','d'+sides+'   ·   You rolled '+die,{die,sides,rolledOn:s.turn});return finish();
     }
     const directed=s.config.atlas&&namedDestination(s,parsed.actions.join(' '))?.key;

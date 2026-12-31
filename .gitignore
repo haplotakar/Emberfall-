@@ -11,3 +11,5 @@ node_modules/
 *.log
 build-keypass
 .tools/
+# Recreated by engine/build.sh for a source checkout
+dist/ember-core.js

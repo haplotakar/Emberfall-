@@ -1,3 +1,4 @@
+import {core} from './blood.js';
 import {blocksRomance,linkPair} from './cast-links.js';
 export {linkPair};
 import {titleFor} from './relationship-titles.js';
@@ -9,24 +10,23 @@ import {peerStages,peerOf} from './population.js';
 // real encounters create a connection. A relationship is shared by its two
 // participants, while each participant's trust is directional.
 const day=1440;
-const stageGaps=[0,1,4,14,12,90,45];
-const oldEnough=(r,t)=>t-r.since>=day*stageGaps[r.stage];
 function available(s,id,other){
  const p=s.people[id];
  if(blocksRomance(p,other)||p.dating||p.confessed||p.noRomance||p.relation==='family'||s.config.romance==='off'||s.scene?.newRomance===false)return false;
  if(p.life.peer?.stage>=4&&(s.config.cast[other]?.residentId!==p.life.peer.person||townOf(s.config,s.config.cast[id])!==townOf(s.config,s.config.cast[other])))return false;
  return !Object.entries(p.life.connections||{}).some(([key,r])=>key!==other&&r.stage>=4);
 }
-function willing(s,id,other,r){
- const p=s.people[id],friend=s.people[other];
- if(!available(s,id,other)||p.life.energy<20||p.life.contacts[other]<70||friend.life.contacts[id]<70)return false;
- if(r.stage===3){
-   if(Math.abs(s.config.cast[id].age-s.config.cast[other].age)>12)return false;
-   // Repetition cannot force anyone into romance. Some pairs will always
-   // prefer this friendship as it is, no matter how much they see each other.
-   if(seedOf([s.config.populationSeed,'interest',id,other].join('|'))%10>=3)return false;
- }
- return seedOf([s.config.populationSeed,id,other,r.stage,Math.floor(s.time/day)].join('|'))%10<4;
+// Seeded in both directions. The day roll can change. The underlying
+// affinity is constant, so repeated meetings cannot force attraction.
+function pairState(s,a,b,r,delta){
+ if(delta<0)return 0;
+ if(r.stage<3||r.stage>=7)return 1;
+ const first=available(s,a,b),second=available(s,b,a);
+ if(!first||!second)return 1;
+ const seed=s.config.populationSeed;
+ const attraction=(one,two)=>r.stage===3?seedOf([seed,'interest',one,two].join('|'))%10:0;
+ const initiative=(one,two)=>seedOf([seed,one,two,r.stage,Math.floor(s.time/day)].join('|'))%10;
+ return 7|(attraction(a,b)<<4)|(attraction(b,a)<<8)|(initiative(a,b)<<12)|(initiative(b,a)<<16);
 }
 export function peerExchange(s,a,b,delta){
  const x=s.people[a].life,y=s.people[b].life;
@@ -35,12 +35,9 @@ export function peerExchange(s,a,b,delta){
  if(Math.floor(s.time/day)>Math.floor(r.at/day))r.days++;
  r.turns++;r.at=s.time;
  const trust=Math.min(x.contacts[b],y.contacts[a]);
- let stage=r.stage;
- if(delta>=0&&oldEnough(r,s.time)){
-   if(stage===1&&r.turns>=3&&trust>=42)stage=2;
-   else if(stage===2&&r.days>=5&&r.turns>=9&&trust>=62)stage=3;
-   else if(stage>=3&&stage<7&&willing(s,a,b,r)&&willing(s,b,a,r))stage++;
- }
+ const gap=Math.abs(s.config.cast[a].age-s.config.cast[b].age);
+ const stage=core.ember_peer(r.stage,s.time-r.since,r.turns,r.days,trust,
+   Math.min(x.energy,y.energy),gap,pairState(s,a,b,r,delta));
  const next=stage!==r.stage;
  if(next){
    r.since=s.time;r.stage=stage;

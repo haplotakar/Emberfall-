@@ -1,0 +1,146 @@
+namespace ember
+
+// Random-access noise means skipping to tomorrow, saving or just opening
+// somebody's card cannot consume another character's turn.
+priv fn variation(seed: u32, code: u32) -> f64 {
+    scatter(seed ^ code.wrapping_mul(0x45d9f3b)).to_f64() / 4294967296.0
+}
+
+// Packed window is (earliest minute, range of possible starting minutes).
+priv fn window(routine: u32, slot: u64) -> (u32, u32) {
+    if routine == 1 {
+        let times: [u32; 8] = [460,563,668,764,894,1055,1180,1310]
+        let spans: [u32; 8] = [46,40,42,49,75,38,64,52]
+        return (times[slot], spans[slot])
+    }
+    if routine == 2 {
+        let times: [u32; 8] = [742,851,970,1054,1265,0,0,0]
+        let spans: [u32; 8] = [52,52,32,25,35,0,0,0]
+        return (times[slot], spans[slot])
+    }
+    if routine == 3 {
+        let times: [u32; 8] = [484,630,767,924,1090,1190,1304,0]
+        let spans: [u32; 8] = [55,54,49,50,40,44,30,0]
+        return (times[slot], spans[slot])
+    }
+    let times: [u32; 8] = [445,748,930,1060,1168,1285,0,0]
+    let spans: [u32; 8] = [20,25,35,40,57,65,0,0]
+    (times[slot], spans[slot])
+}
+
+priv fn queue(people: [u32], mut due: [u32], day: u32, lo: u32, hi: u32) -> i32 {
+    if people.len() % 2 != 0 || people.len() > 128 || due.len() < people.len() * 4 { return -1 }
+    let n: u64 = 0
+    for i in 0..people.len() / 2 {
+        let seed = scatter(people[i * 2] ^ day.wrapping_add(1).wrapping_mul(958723))
+        for slot in 0..8 {
+            let w = window(people[i * 2 + 1], slot)
+            if w.1 == 0 || w.0 > hi { break }
+            if w.0 + w.1 <= lo { continue }
+            let minute = w.0 + (variation(seed, w.0) * w.1.to_f64()).floor().to_u32()
+            if minute > lo && minute <= hi {
+                due[n] = minute * 64 + i.to_u32()
+                n += 1
+            }
+        }
+    }
+    n.to_i32()
+}
+
+@export("ember_queue")
+pub fn opportunities(people: [u32], mut due: [u32], day: u32, lo: u32, hi: u32) -> i32 {
+    queue(people, mut due, day, lo, hi)
+}
+
+// Resolve simultaneous events in chronological order. Hard boundaries take
+// priority over discretionary actions, including at midnight and on arrival.
+// High bit 11 marks a personal event without an accompanying shared deadline.
+priv fn ordered(mut items: [u32], shared: u32, total: u32, lo: i32, hi: i32) -> i32 {
+    if total.to_u64() > items.len() || shared > total { return -1 }
+    let tags: [u8; 1440] = [0; 1440]
+    for i in 0..total.to_u64() {
+        let m = items[i].to_u64()
+        if m >= 1440 { continue }
+        if i < shared.to_u64() { tags[m] = 1 }
+        else if tags[m] == 0 { tags[m] = 2 }
+    }
+    let start = std.num.clamp(lo, -1, 1439) + 1
+    let stop = std.num.clamp(hi, -1, 1439) + 1
+    let n: u64 = 0
+    if stop <= start { return 0 }
+    for m in start.to_u64()..stop.to_u64() {
+        if tags[m] == 0 { continue }
+        items[n] = m.to_u32() + if tags[m] == 2 { 2048 } else { 0 }
+        n += 1
+    }
+    n.to_i32()
+}
+
+@export("ember_timeline")
+pub fn timeline(mut items: [u32], shared: u32, total: u32, lo: i32, hi: i32) -> i32 {
+    ordered(mut items, shared, total, lo, hi)
+}
+
+// Return the chosen priority and the actual start and end of its window.
+// Priority order is also the tie break. No actions are selected by the model.
+priv fn daily(seed: u32, day: u32, goal: u32, energy: i32, money: i32, flags: u32, influence: u32) -> u32 {
+    let urgent = (flags & 1) != 0
+    let loan = (flags & 2) != 0
+    let free = (flags & 4) != 0
+    let detailed = (flags & 8) != 0
+    let class_day = (flags & 16) != 0
+    let wallet = std.num.clamp(money, 0, 100)
+    let weights: [i32; 4] = [35, std.num.max(5, 60 - wallet * 3), 30 + (day % 3).to_i32() * 12, 100 - std.num.clamp(energy, 0, 100)]
+    if goal == 0 { weights[0] += 22 }
+    if goal == 1 { weights[1] += 32 }
+    if goal == 2 { weights[2] += 35 }
+    if goal == 3 { weights[3] += 28 }
+    if urgent { weights[0] = 140 }
+    if loan { weights[1] += 52 }
+    if free {
+        weights[0] -= 75
+        if wallet >= 6 && !loan { weights[1] -= 35 }
+        weights[3] += 12
+    }
+    let winner: u64 = 0
+    for k in 0..4 {
+        if detailed { weights[k] += ((influence >> (k.to_u32() * 8)) & 255).to_i32() }
+        if weights[k] > weights[winner] { winner = k }
+    }
+    let from: u32 = if urgent { 1230 } else { 900 }
+    let until: u32 = if urgent { 1320 } else { 1020 }
+    if detailed {
+        let index = (seed % 4 + day % 4).to_u64()
+        let starts: [u32; 4] = [885,900,915,930]
+        let ends: [u32; 4] = [985,1000,1010,1020]
+        let delay: u64 = if winner == 3 { 1 } else { 0 }
+        from = starts[(index + delay) % 4]
+        if class_day && from < 900 { from = 900 }
+        until = ends[(index * 3 + (day % 4).to_u64()) % 4]
+    }
+    winner.to_u32() + (from << 2) + (until << 13)
+}
+
+@export("ember_plan")
+pub fn plan_day(seed: u32, day: u32, goal: u32, energy: i32, money: i32, flags: u32, influence: u32) -> u32 {
+    daily(seed, day, goal, energy, money, flags, influence)
+}
+
+@export("ember_recover")
+pub fn recover(mana: f64, capacity: f64, percent: f64, hours: u32) -> f64 {
+    std.num.min(capacity, mana + (capacity * percent / 100.0).ceil() * hours.to_f64())
+}
+
+test "a planned event wins a collision with a personal opportunity" {
+    let m: [u32; 6] = [1200, 480, 600, 600, 530, 105]
+    assert ordered(mut m, 3, 6, 105, 1100) == 3
+    assert m[0] == 480 && m[1] == 2578 && m[2] == 600
+}
+
+test "debts, expenses, exhaustion and routine can change the plan" {
+    assert (daily(0, 0, 2, 90, 0, 10, 0) & 3) == 1
+    assert (daily(0, 0, 2, 90, 20, 8, 0) & 3) == 2
+    assert (daily(0, 0, 2, 4, 20, 8, 0) & 3) == 3
+    assert (daily(0, 0, 2, 4, 20, 9, 0) & 3) == 0
+    assert ((daily(0, 0, 2, 90, 20, 24, 0) >> 2) & 2047) >= 900
+}

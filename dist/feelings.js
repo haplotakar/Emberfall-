@@ -1,9 +1,10 @@
+import {core,reserve} from './blood.js';
 // Each timeline owns these records. A feeling ages in world minutes. No
 // wall timers, random rolls or per-tick subtraction when the app is closed.
 import {eligible} from './romance.js';
 import {registerIncident} from './relationship-health.js';
 import {socialCues} from './social-cues.js';
-const bound=(n,lo=0,hi=100)=>Math.max(lo,Math.min(hi,Math.round(n)));
+const vectors=reserve((12+16*3)*8);
 const hour=60,day=24*hour;
 export const dimensions=['trust','attraction','attachment','comfort','jealousy','resentment','respect','curiosity'];
 const foundations={partner:84,family:82,friend:69,ally:57,crush:40,ex:42,rival:18,familiar:22,custom:25,stranger:5};
@@ -39,10 +40,6 @@ export function openToRomance(s,id){
 }
 const calm=c=>['Kuudere','Dandere','Shundere'].includes(c.dere)||c.style==='Formal';
 const sensitive=c=>['Tsundere','Hinedere','Dorodere','Yandere'].includes(c.dere);
-function residual(p,t){
- const h=p.heart;
- return Math.max(0,(h?.resentment||0)-Math.floor(Math.max(0,t-(h?.changed||0))/(3*day)));
-}
 export function feel(s,id,kind,detail=''){
  const p=s.people[id],c=s.config?.cast?.[id];
  if(!p||!c||!Object.hasOwn(incidents,kind))return false;
@@ -54,12 +51,9 @@ export function feel(s,id,kind,detail=''){
  registerIncident(p,s.time,kind);
  const values=incidents[kind][3];
  for(const [name,n] of Object.entries(values)){
-   if(name==='resentment'){
-     h.resentment=bound(residual(p,s.time)+n);h.changed=s.time;
-   }else{
-     const weight=name==='comfort'&&n>0&&calm(c)?0.7:name==='comfort'&&n<0&&sensitive(c)?1.25:1;
-     h[name]=bound((h[name]||0)+weight*n,-52,58);
-   }
+   const change=name==='resentment'?1:name==='comfort'?((calm(c)?2:0)|(sensitive(c)?4:0)):0;
+   h[name]=core.ember_change_feeling(h[name]||0,n,change,s.time-(h.changed||0));
+   if(name==='resentment')h.changed=s.time;
  }
  const softened={apology:['slight','broken','missed'],kept:['broken'],ownKept:['ownBroken'],space:['closeness','rival'],met:['missed']}[kind]||[];
  for(const e of h.moments)if(softened.includes(e.kind))e.softened=true;
@@ -70,25 +64,29 @@ export function feel(s,id,kind,detail=''){
 }
 export function feelings(s,id){
  const p=s.people[id],h=p.heart||{},c=s.config?.cast?.[id]||{};
- const romance=openToRomance(s,id),trust=bound(p.trust),anger=bound(p.anger);
- const resentment=bound(residual(p,s.time));
+ const romance=openToRomance(s,id),moments=h.moments||[];
+ if(moments.length>16)throw Error('Too many active memories.');
+ const flags=+romance|(sensitive(c)?2:0)|(calm(c)?4:0)|(p.relation==='rival'?8:0)|(p.met?16:0)|(c.goal==='social'?32:0);
+ const values=new Float64Array(core.memory.buffer,vectors,12+3*moments.length);
+ values.set([p.trust,p.anger,h.resentment||0,s.time-(h.changed||0),
+   foundations[p.dating&&romance?'partner':p.relation]??12,h.attachment||0,p.affection,h.attraction||0,
+   h.comfort||0,h.respect||0,h.curiosity||0]);
+ for(let i=0;i<moments.length;i++){
+   const e=moments[i],kind=e.kind,j=12+3*i;
+   values[j]=incidents[kind][2];values[j+1]=s.time-e.at;
+   values[j+2]=(['closeness','rival','surprised'].includes(kind)?1:0)|
+      (['slight','rival','broken'].includes(kind)?2:0)|(e.softened?4:0)|(kind==='rival'?8:0);
+ }
+ if(core.ember_heart(vectors,values.length,flags))throw Error('Unable to update emotions.');
  const moods=[];
- for(const e of h.moments||[]){
-   const [mood,cause,duration]=incidents[e.kind];
-   if((e.kind==='closeness'||e.kind==='rival'||e.kind==='surprised')&&!romance)continue;
-   const elapsed=s.time-e.at;
-   const span=duration*(sensitive(c)&&['slight','rival','broken'].includes(e.kind)?1.3:1);
-   if(elapsed<0||elapsed>=span)continue;
-   const strength=bound((1-elapsed/span)*(e.softened?35:100));
-   if(strength>6)moods.push({kind:e.kind,mood,cause,at:e.at,strength,detail:e.detail});
+ for(let i=0;i<moments.length;i++){
+   const strength=values[12+3*i];
+   if(!strength)continue;
+   const e=moments[i],[mood,cause]=incidents[e.kind];
+   moods.push({kind:e.kind,mood,cause,at:e.at,strength,detail:e.detail});
  }
  moods.sort((a,b)=>b.strength-a.strength||b.at-a.at);
- const jealousy=romance?bound((moods.find(e=>e.kind==='rival')?.strength||0)*(sensitive(c)?0.63:0.38)):0;
- const attachment=bound((foundations[p.dating&&romance?'partner':p.relation]??12)+(h.attachment||0));
- const attraction=romance?bound(p.affection+(h.attraction||0)):0;
- const comfort=bound(.58*trust+.35*attachment+(h.comfort||0)-anger*.5-resentment*.3-(calm(c)?7:0));
- const respect=bound(26+.46*trust+(p.relation==='rival'?18:0)+(h.respect||0)-resentment*.24);
- const curiosity=bound(29+(p.met?8:0)+(c.goal==='social'?10:0)+(p.relation==='rival'?12:0)+(h.curiosity||0)-resentment*.2);
+ const [trust,attraction,attachment,comfort,jealousy,resentment,respect,curiosity]=values;
  return {meters:{trust,attraction,attachment,comfort,jealousy,resentment,respect,curiosity},moods};
 }
 export function feelingContext(s,id,privateTurn){

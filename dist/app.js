@@ -2,6 +2,7 @@ import {editWorld,worldAction} from './world-editor.js';
 import {linkAction} from './links-ui.js';
 import {prepareCast,worldKey,initialCards} from './world-cast.js';
 import {roles,playerRole} from './relationship-titles.js';
+import {bloodAction} from './blood-lab.js';
 import {deviceTest} from './device-test.js';
 import {snapshot} from './snapshot.js';
 import {canRecordWedding,recordWedding} from './wedding.js';
@@ -521,7 +522,8 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.18')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall Blood · 0.3.18-blood.1')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+    choice('bl:settings','Blood lab','Compare town engines and choose the one to use.','flask',arrow)+
     choice('deviceTest','Device test','Time a temporary world on this device.','clock',arrow)+
     choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+
     choice('tryOutfit','Try an outfit','Compare full-length illustrations with Liora’s test card.','bag',arrow)+
@@ -887,6 +889,7 @@ async function route(key){
     case 'roll':return doIt('Roll d'+k);
     case 'journal':journal();break;
     case 'notes':s.notes=$('[data-field=notes]').value;await commit();close();break;
+    case 'bl':return bloodAction(k);
     case 'deviceTest':case 'testStart':case 'testStop':return deviceTest(a,s?.config.preset);
     case 'settings':settingsPanel();break;
     case 'artStyle':return stylePanel();

@@ -1,0 +1,60 @@
+namespace ember
+
+// The host supplies coordinates, terrain and relative transport speed.
+// Intercity times are recorded in the world's default mode. Local routes
+// use smaller units and allow a one-minute walk between neighboring sites.
+priv fn route(duration: f64, rate: f64, baseline: f64, rural: bool, dx: f64, dy: f64) -> f64 {
+    if duration > 0.0 {
+        if baseline > 0.0 { return std.num.max(5.0, rounded(duration * rate / baseline)) }
+        return std.num.max(1.0, rounded(duration * rate))
+    }
+    let scale: f64 = if rural { 8.0 } else { 5.0 }
+    std.num.max(1.0, rounded((dx * dx + dy * dy).sqrt() * scale * rate))
+}
+
+@export("ember_route")
+pub fn travel_minutes(duration: f64, rate: f64, baseline: f64, rural: bool, dx: f64, dy: f64) -> f64 {
+    route(duration, rate, baseline, rural, dx, dy)
+}
+
+priv fn stage_length(left: f64, total: f64, step: u32, skip: bool) -> f64 {
+    if skip || step >= 3 { return left }
+    std.num.min(left, std.num.max(1.0, (total / 3.0).ceil()))
+}
+
+@export("ember_leg")
+pub fn road_scene(left: f64, total: f64, step: u32, skip: bool) -> f64 {
+    stage_length(left, total, step, skip)
+}
+
+@export("ember_elapsed")
+pub fn elapsed_activity(duration: f64, played: f64, elapsed: f64, paused: bool) -> f64 {
+    let extra = if paused { 0.0 } else { std.num.max(0.0, elapsed) }
+    std.num.min(duration, played + extra)
+}
+
+@export("ember_participating")
+pub fn together(now: f64, start: f64, leave: f64, end: f64, paused: bool, pause_time: f64) -> bool {
+    now >= start && now < leave && now < end && (!paused || now < pause_time + 15.0)
+}
+
+@export("ember_exchange")
+pub fn conversation_minutes(left: u32, pace: u32, quick: bool) -> u32 {
+    if quick { return 1 }
+    std.num.max(1, std.num.min(left, pace))
+}
+
+test "journey lengths respect the mode, destination and district" {
+    assert route(0.0, 1.0, 0.0, false, 3.0, 4.0) == 25.0
+    assert route(0.0, 1.0, 0.0, true, 3.0, 4.0) == 40.0
+    assert route(0.0, 0.16, 0.0, false, 3.0, 4.0) == 4.0
+    assert route(10.0, 0.16, 1.0, false, 0.0, 0.0) == 5.0
+    assert route(12.0, 0.16, 0.0, false, 0.0, 0.0) == 2.0
+}
+
+test "conversation on the road neither overshoots nor delays arrival" {
+    assert stage_length(17.0, 17.0, 1, false) == 6.0
+    assert stage_length(5.0, 17.0, 3, false) == 5.0
+    assert stage_length(15.0, 17.0, 2, true) == 15.0
+    assert stage_length(1.0, 17.0, 2, false) == 1.0
+}

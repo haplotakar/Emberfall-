@@ -1,3 +1,4 @@
+import {core,reserve,ledger} from './blood.js';
 import {participating} from './pastimes.js';
 import {townOf} from './locality.js';
 import {fieldWeight} from './city-profile.js';
@@ -7,8 +8,8 @@ import {populationIn} from './population.js';
 // The catalogue is shared by all residents. Only viable actions for this
 // moment compete. A visit, trip, class or accepted appointment takes priority.
 import {fields,projectOptions} from './activities.js';
-import {pursue,pursuitWeight} from './pursuits.js';
-import {actions,everyday,logFor,recordDecision,recentCodes} from './decision-log.js';
+import {pursue} from './pursuits.js';
+import {actions,reasons,effects,logFor,recordDecision,recentCodes} from './decision-log.js';
 import {bondMode,relationshipOptions,invitation} from './bonds.js';
 import {meetingAt} from './agenda.js';
 import {mayCast} from './magic.js';
@@ -16,33 +17,7 @@ import {modernWorld} from './regions.js';
 import {placeKind} from './map.js';
 import {seedOf} from './names.js';
 const day=1440;
-// Short windows of discretion, in minutes since midnight. Use a
-// per-character schedule generated from stable ids and the in-world day.
-// Rendering, time slicing and the presence of other residents cannot
-// change a person's opportunity. No per-minute full-cast polling.
-const windows={
- day:[[445,20],[748,25],[930,35],[1060,40],[1168,57],[1285,65]],
- home:[[460,46],[563,40],[668,42],[764,49],[894,75],[1055,38],[1180,64],[1310,52]],
- late:[[742,52],[851,52],[970,32],[1054,25],[1265,35]],
- traveler:[[484,55],[630,54],[767,49],[924,50],[1090,40],[1190,44],[1304,30]]
-};
-export function decisionQueue(cast,ids,index,start,end){
- const queue=new Map(),base=index*day;
- for(const id of ids){
-   const plan=windows[cast[id].routine]||windows.day;
-   const seed=mix(seedOf(id)^Math.imul(index+1,958723));
-   for(const [offset,span] of plan){
-      if(base+offset>end||base+offset+span<=start)continue;
-      const minute=offset+Math.floor(vary(seed,offset)*span);
-      if(base+minute<=start||base+minute>end)continue;
-      if(!queue.has(minute))queue.set(minute,[]);
-      queue.get(minute).push(id);
-   }
- }
- return queue;
-}
-const effort=[0,1,2,1,2,3,1,1],duration=[10,15,20,15,25,35,12,20],advanceBy=[1,1,2,1,2,3,1,1];
-const expertise=[1,2,1,2,3,4,2,3];
+export {opportunities as decisionQueue} from './blood-calendar.js';
 const allowed=(f,modern,magic)=>f.world==='any'||(f.world==='modern'?modern:f.world==='old'?!modern:magic);
 function fieldsFor(s,id){
  const c=s.config.cast[id],modern=modernWorld(s.config.preset),magic=mayCast(s.config,c)&&c.awareness!=='unaware';
@@ -67,14 +42,6 @@ export const projectCount=(s,id)=>fieldsFor(s,id).reduce((n,f)=>n+8*f.items.leng
 export function availableSubjects(s,id){
  return fieldsFor(s,id).map(f=>f.id);
 }
-// Local random-access noise. The same timestamp, actor and option have the
-// same tie-break even if another character or a new option is added.
-function mix(n){
- n=Math.imul(n^(n>>>16),0x7feb352d);
- n=Math.imul(n^(n>>>15),0x846ca68b);
- return (n^(n>>>16))>>>0;
-}
-const vary=(seed,code)=>mix(seed^Math.imul(code,0x45d9f3b))/4294967296;
 function context(s,id,activity){
  const p=s.people[id],l=p.life,d=l.decisions,t=s.time;
  // An unopened message is an opportunity for the player. It does not
@@ -113,97 +80,76 @@ function context(s,id,activity){
  if(!minutes)return;
  return {tags,place,task,minutes,studying,ready,atHome};
 }
-function allows(method,step,snag){
- if(!step)return method<=2;
- if(snag)return method===1||method===6;
- if(step>=5)return method===7;
- return method===3||method===4||method===5&&step>=2||method===6&&step>=3||method===7&&step>=4;
-}
-function agendaScore(d,s,f){
- if(!d)return 0;
- if(f.goal==='income'&&d.budgetAt!=null&&s.time-d.budgetAt<day)return 8;
- return 0;
-}
+// Bind story-specific information (text tags, places and journal records)
+// to the numeric catalogue. Blood enumerates and scores the legal options.
+const inputWords=3112,outputWords=6144,params=reserve(inputWords*4),scores=reserve(outputWords*8);
 export function decide(s,id,activity,inspect=false){
  const p=s.people[id],c=s.config.cast[id];
  if(!p?.life||!c||!s.config.atlas)return;
  const ctx=context(s,id,activity);
  if(!ctx)return;
- const l=p.life,d=l.decisions;
- const seed=mix(seedOf(id)^Math.imul(s.time+1,3051053));
- const seedPreference=seedOf(id+'|'+(c.interest||'')+'|'+(c.goal||''));
+ const l=p.life,d=l.decisions,g=d?.goal,t=s.time;
  const recent=recentCodes(d,10);
  const lastField=recent.map(k=>projectOptions.get(k)?.field).find(Boolean);
- const pool=inspect?[]:null;
- let choice,second,count=0;
- function consider(code,base,why){
-   const previous=recent.indexOf(code);
-   const penalty=previous<0?0:previous<3?58:21;
-   const learned=Math.min(30,5*Math.log2(1+(d?.counts[code]||0)));
-   const score=base+vary(seed,code)*40-penalty-learned;
-   count++;
-   if(pool)pool.push({code,score,why});
-   if(!choice||score>choice.score){
-     second=choice;choice={code,score,why};
-   }else if(!second||score>second.score)second={code,score,why};
+ const a=new Uint32Array(core.memory.buffer,params,inputWords);
+ a.fill(0);
+ a[0]=seedOf(id);a[1]=t;a[2]=seedOf(id+'|'+(c.interest||'')+'|'+(c.goal||''));
+ a[3]=l.energy;a[4]=ctx.minutes;
+ const budget=d?.budgetAt!=null&&t-d.budgetAt<day;
+ const challenge=g?.kind==='challenge'&&!g.experiments;
+ const full=d&&Object.values(d.active).filter(r=>t-r.time<=30*day).length>=6;
+ a[5]=(ctx.studying?1:0)|(ctx.ready?2:0)|(ctx.atHome?4:0)|(ctx.tags.includes('outside')?8:0)|
+      (l.money<9||l.loan?16:0)|(budget?32:0)|(p.anger>10?64:0)|(c.goal==='duty'?128:0)|
+      (challenge?256:0)|(full?512:0);
+ a[6]=lastField||0;
+ if(g&&t-g.last<6*day&&t-g.started<21*day){
+    a[7]=g.field;
+    a[8]=t-g.last>=2*day?25:Math.floor(g.last/day)<Math.floor(t/day)?18:5;
+    a[9]=+challenge;
+    if(g.kind==='series')for(const key of g.finished)a[10]|=1<<(key%10);
  }
- const offer=(key,weight,why)=>consider(everyday[key].code,weight,why);
- const energy=l.energy;
- const tired=energy<38;
- offer('breathe',tired?56:5,tired?'energy':'rest');
- offer('pace',tired?62:8,tired?'energy':'routine');
- if(!ctx.studying){
-    const prepare=d?.goal?.kind==='challenge'&&!d.goal.experiments&&energy<54;
-    if(energy<85)offer('rest',prepare?108:tired?86:energy<56?35:7,prepare?'pursuit':'energy');
-    if(ctx.tags.includes('outside'))offer('clearHead',tired?60:10,'rest');
-    if(ctx.atHome)offer('stretch',tired?64:11,'rest');
-    if(l.money<9||l.loan)offer('budget',d?.budgetAt!=null&&s.time-d.budgetAt<day?3:61,'cash');
-    if(p.anger>10)offer('reflect',40,'tension');
+ a[14]=+inspect;
+ a.set(recent,16);
+ if(l.energy>=38&&!ctx.ready){
+    const profile=[c.interest,c.role,c.personality].filter(Boolean).join(' ').slice(0,700);
+    const city=populationIn(s,townOf(s.config,c))?.profile;
+    for(const f of fieldsFor(s,id)){
+       if(!f.places.some(tag=>ctx.tags.includes(tag)))continue;
+       if(ctx.studying&&![7,8,9,11,13,16,19,22,25].includes(f.id))continue;
+       if(f.world==='magic'&&!ctx.atHome&&s.config.laws?.visibility!=='common')continue;
+       const at=26+4*a[11]++;
+       a[at]=f.id;
+       a[at+1]=(f.match.test(profile)?1:0)|(f.goal===c.goal?2:0)|((d?.skills[f.id]||0)>=20?4:0)|(f.goal==='income'?8:0);
+       a[at+2]=reasons.indexOf(f.goal);
+       a[at+3]=fieldWeight(city,f);
+    }
  }
- if(ctx.ready||ctx.studying||c.goal==='duty')offer('prioritize',ctx.ready?36:13,'duty');
- if(!ctx.studying&&!tired&&(s.time-(d?.bondAt??-day)>=720)&&s.time-(p.lastInitiative??-day)>=120){
+ if(l.energy>=38&&!ctx.studying&&t-(d?.bondAt??-day)>=720&&t-(p.lastInitiative??-day)>=120){
    for(const option of relationshipOptions(s,id)){
-      if(d?.intent&&s.time-d.intent.at<day&&invitation(d.intent.code)&&invitation(option.code))continue;
-      consider(option.code,option.weight,option.why);
+      if(d?.intent&&t-d.intent.at<day&&invitation(d.intent.code)&&invitation(option.code))continue;
+      const at=128+3*a[12]++;
+      a[at]=option.code;a[at+1]=option.weight;a[at+2]=reasons.indexOf(option.why);
    }
  }
- if(!tired&&!ctx.ready){
-   const profile=[c.interest,c.role,c.personality].filter(Boolean).join(' ').slice(0,700);
-   const full=d&&Object.values(d.active).filter(r=>s.time-r.time<=30*day).length>=6;
-   // Occasionally explore a less familiar field. Normal choices still
-   // favor the person's interests and ongoing projects. A rotating seed
-   // makes exploration reproducible after a reload or a long time skip.
-   const explore=!full&&!ctx.studying&&vary(seed,7001)<.19;
-   const city=populationIn(s,townOf(s.config,c))?.profile;
-   for(const f of fieldsFor(s,id)){
-     if(!f.places.some(tag=>ctx.tags.includes(tag)))continue;
-     if(ctx.studying&&![7,8,9,11,13,16,19,22,25].includes(f.id))continue;
-     if(f.world==='magic'&&!ctx.atHome&&s.config.laws?.visibility!=='common')continue;
-     const passion=f.match.test(profile),goal=f.goal===c.goal;
-     const familiar=(d?.skills[f.id]||0)>=20;
-     const interest=explore?Math.floor(32*vary(seed,f.id+4000))-(familiar?12:0):
-        (passion?25:0)+(goal?9:0)+Math.floor(12*vary(seedPreference,f.id));
-     const base=10+interest+fieldWeight(city,f)+(familiar?3:0)-(lastField===f.id?13:0)+agendaScore(d,s,f);
-     for(const t of f.items){
-       const old=d?.active[t.key];
-       if(!old&&full)continue;
-       const step=old?.step||0,snag=!!old?.snag;
-       const bias=(step?20:explore?25:0)+(step>=4?19:0)+(snag?15:0)+
-          Math.floor(vary(seedPreference,t.key+1000)*9);
-       for(const o of t.options){
-         const n=o.method;
-         if(duration[n]>ctx.minutes||!allows(n,step,snag))continue;
-         if(n===5&&energy<58||n===4&&energy<50)continue;
-         const aim=pursuitWeight(d?.goal,s.time,o);
-         const why=snag?'retry':n===7?'finish':aim>5?'pursuit':step?'progress':explore?'novel':passion?'role':goal?f.goal:familiar?'familiar':'novel';
-         consider(o.code,base+bias+(n===7?16:0)+aim,why);
-       }
-     }
-   }
+ if(d){
+   for(const key in d.active){const old=d.active[key];a[192+Number(key)]=16|old.step|(old.snag?8:0);}
+   for(const code in d.counts)a[512+Number(code)]=Math.min(63,d.counts[code]);
  }
- if(!choice)return;
- return {code:choice.code,why:choice.why,alternative:second?.code||0,available:count,place:ctx.place,seed,
-    ...(pool?{options:pool.sort((a,b)=>b.score-a.score),context:ctx}:{})};
+ const count=core.ember_decide(params,inputWords,scores,outputWords);
+ if(count<1)throw Error('Unable to rank character choices ('+count+').');
+ ledger.decisions++;
+ const out=new Float64Array(core.memory.buffer,scores,outputWords);
+ const choice={code:out[0],why:reasons[out[1]],alternative:out[2],available:count,place:ctx.place,seed:out[3]};
+ if(inspect){
+    const list=[];
+    for(let i=0;i<count;i++){
+       const k=4+i*3;
+       list.push({code:out[k],score:out[k+2],why:reasons[out[k+1]]});
+    }
+    choice.options=list.sort((a,b)=>b.score-a.score);
+    choice.context=ctx;
+ }
+ return choice;
 }
 export function gainSkill(d,field,n){
  const before=d.skills[field]||0;
@@ -220,21 +166,16 @@ export function chooseActivity(s,id,activity){
  if(a.field){
    const step=d.active[a.key]?.step||0,method=a.method;
    for(const [k,old] of Object.entries(d.active))if(+k!==a.key&&s.time-old.time>day*30)delete d.active[k];
-   const chance=Math.min(.93,.53+(d.skills[a.field]||0)*.012);
-   const failed=method===4&&vary(choice.seed^0x315b717,a.code)>chance;
-   change=-effort[method];
-   progress=failed?step:Math.min(5,step+advanceBy[method]);
+   const result=core.ember_progress(choice.seed,a.code,d.skills[a.field]||0,step|(d.active[a.key]?.snag?8:0));
+   outcome=effects[result&15];progress=result>>4&15;change=-(result>>8&15)||0;
    if(method===7){
-     outcome='finish';
      d.finished++;d.completedAt=s.time;d.latest=a.key;
      delete d.active[a.key];
    }else{
-     outcome=failed?'snag':d.active[a.key]?.snag?'recover':progress===5?'ready':
-       !step?'start':method===4?'insight':'advance';
-     d.active[a.key]={step:progress,time:s.time,snag:failed};
+     d.active[a.key]={step:progress,time:s.time,snag:outcome==='snag'};
    }
    const achieved=pursue(d,s.config.cast[id],id,s.time,a,outcome);
-   skill=gainSkill(d,a.field,(failed?1:expertise[method])+(achieved?3:0));
+   skill=gainSkill(d,a.field,(result>>>12)+(achieved?3:0));
    if(achieved)choice.milestone=true;
    if(outcome==='finish')choice.finished=a.key;
  }else if(a.group==='Your relationship'){

@@ -28,7 +28,7 @@ function setup(message=''){
  const kinds=Object.fromEntries(Object.entries(presets).map(([id,p])=>[id,p.title]));
  panel('Device test','<section id="deviceChoice">'+
    (message?'<p role="status">'+esc(message)+'</p>':'')+
-   '<h3>Try a temporary world</h3><p>See how quickly this device can run a town and save a turn.</p>'+
+   '<h3>Try a temporary world</h3><p>Time a full turn with a detailed cast and a database save. This isolated worker runs Blood WebAssembly.</p>'+
    sel('testWorld','World type',kinds,cfg.preset)+
    sel('testResidents','Local residents',options([4000,12000,24000,50000]),String(cfg.target))+
    sel('testCast','Detailed characters',options([8,16,32,64]),String(cfg.count))+

@@ -732,6 +732,55 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
  .pfoot:has([data-act="wc:new"],[data-act="editWorld"],[data-act="wc:confirm"],[data-act="wc:removeNow"],[data-act="mk:doneChar"]) button{padding-inline:10px;gap:5px;font-size:.9rem}
 }
 
+/* This edition can live next to the regular Android package. */
+.bloodEdition{display:flex;align-items:center;justify-content:center;gap:12px;color:#ffb9ad;font:650 .76rem/1.65 var(--ui);letter-spacing:.26em;text-transform:uppercase;padding-left:.26em}
+.bloodEdition:before,.bloodEdition:after{content:"";width:6px;height:6px;transform:rotate(45deg);border:1px solid var(--gold);background:#d8956526}
+.bloodDoor{background:linear-gradient(112deg,#41293188,#1d2230 76%);border-color:#61404a}
+.bloodDoor>svg:first-child{color:#ffaca4}
+.bootIssue{margin:16vh auto;max-width:28em;padding:24px;line-height:1.65}
+.labStack,.labPicker,.labWait,.labChart{display:flex;flex-direction:column;gap:15px;min-width:0}
+.labHero{--art:url(./art/campus.webp);border-radius:15px;overflow:hidden;min-height:135px;display:flex;align-items:flex-end;padding:24px 17px 16px;box-shadow:inset 0 0 0 1px #ffe0b533;background:linear-gradient(12deg,#120f20f0,#18122292 52%,transparent 84%),var(--art) 50% 50% / cover}
+.labHero[data-scenery="japanmarket"]{--art:url(./art/japanmarket.webp)}
+.labHero[data-scenery="citystation"]{--art:url(./art/citystation.webp)}
+.labHero[data-scenery="isekaimarket"]{--art:url(./art/isekaimarket.webp)}
+.labHero small{font-size:.72rem;color:#ffd796;letter-spacing:.16em;text-transform:uppercase;font-weight:650;line-height:1.7}
+.labHero b{display:block;font:550 clamp(1.26rem,5.3vw,1.55rem)/1.36 var(--text);text-shadow:0 1px 7px #0b0a1d}
+.labInputs{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(0,1fr);gap:12px}
+.labInputs .field,.labInputs select{min-width:0}
+.labInputs select{padding-inline:10px 2px}
+.labPicker,.labWait,.labChart{background:#1e2431;border:1px solid #363e4f;border-radius:15px;padding:15px;gap:12px}
+.labPicker>div{display:flex;gap:8px;flex-wrap:wrap}
+.labEngine{min-width:min(6em,100%);min-height:46px;flex:auto;gap:6px;background:#151a25;border:1px solid #40495b;border-radius:10px;padding:6px 9px;font-weight:550}
+.labEngine[aria-pressed=true]{background:#41293199;border-color:#c28179;color:#ffb5ac}
+.labPicker small,.labVersion,.labDetails p{font-size:.875rem}
+.labVersion{text-align:center;font-variant-numeric:tabular-nums;color:#a0a7b6}
+.labWait progress{width:100%;height:10px;accent-color:var(--gold)}
+.labVerdict{display:flex;align-items:center;gap:12px;padding:4px 0;color:#ffaca4}
+.labVerdict>svg{border:1px solid currentColor;border-radius:50%;width:40px;height:40px;padding:8px;background:#ffaca411}
+.labVerdict.matched{color:#8ce2c5}
+.labVerdict.matched>svg{background:#8ce2c511}
+.labVerdict b,.labChart>b{font:550 1.14rem/1.4 var(--text)}
+.labVerdict small{margin-top:3px}
+.labTiming{display:grid;gap:7px;--tint:var(--blue)}
+.labTiming.wasm{--tint:#ffa69f}
+.labTiming.native{--tint:var(--gold)}
+.labTiming>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:2px 10px;flex-wrap:wrap;font-size:.91rem}
+.labTiming strong{color:var(--tint);font-variant-numeric:tabular-nums}
+.labTrack,.labTrack progress,.labTrack progress::-webkit-progress-bar{height:7px;background:#111520;overflow:hidden;border-radius:8px}
+.labTrack progress{width:100%;display:block;appearance:none;border:0;accent-color:var(--tint)}
+.labTrack progress::-webkit-progress-value{border-radius:8px;background:var(--tint)}
+.labTrack progress::-moz-progress-bar{border-radius:8px;background:var(--tint)}
+.labDetails summary{cursor:pointer;color:var(--gold);padding-block:10px;min-height:44px}
+.labDetails p{margin:4px 0 12px}
+.labStack .labError{background:#52302f66;border:1px solid #88595b;color:#ffcebf;border-radius:12px;padding:12px}
+@media(max-width:379px){
+ .labInputs{grid-template-columns:1fr}
+ .labChart{padding:13px}
+ .pfoot:has([data-act="bl:setup"]) button{padding-inline:10px;gap:6px}
+ .pfoot:has([data-act="bl:setup"]) svg{display:none}
+}
+@media(max-height:680px){.labHero{min-height:107px}.labStack{gap:12px}}
+
 /* Connections between members of the starting cast. */
 .tieDoor{background:linear-gradient(108deg,#282738,#1e2532);border-color:#51495b}
 .tieDoor b{color:#ffdfa7}

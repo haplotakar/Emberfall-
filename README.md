@@ -1,4 +1,10 @@
-# Emberfall
+# Emberfall Blood
+
+**Experimental Android edition · 0.3.18-blood.1** · [Engine and test guide](docs/blood.md) · [Regular source](https://github.com/haplotakar/Emberfall-)
+
+Install this edition alongside regular Emberfall. Open **Blood lab → Run comparison** to compare the two town simulations on your device, with no model or API key. The experiment uses [Blood](https://github.com/anomalyco/blood) 0.0.28 for simulation and role-playing rules. It shares the existing story, interface and Android service architecture.
+
+For an existing scene, use **Settings → Export current save** in the original. Open **Import a save** in Blood to play a copy. Each app stores its own worlds, provider settings, local model downloads and API keys.
 
 A single-player anime role-playing prototype for Android and modern browsers. You act as your own character. The game keeps time and simulates everyone else. Optional language models write a character’s reply when you interact.
 
@@ -110,9 +116,9 @@ In generated worlds, tap the area name beside **Travel** to change rooms or add 
 
 ## Android
 
-The current test build targets modern ARM64 Android phones with the ARM dot-product extension and an up-to-date Android System WebView. Its minimum platform is Android 9 (API 28) and it targets API 35. The package ID stays `app.fableweave` to preserve upgrades from the earlier name. The APK runs an embedded, offline copy of the web interface plus a native dialogue runtime, storage and background services.
+The current test build targets modern ARM64 Android phones with the ARM dot-product extension and an up-to-date Android System WebView. Its minimum platform is Android 9 (API 28) and it targets API 35. The package ID is `app.emberfall.blood`. It uses its own sandbox and signing key. The APK includes Blood compiled for ARM64 and WebAssembly, the web interface, a native dialogue runtime, local storage and background services.
 
-For an upgrade, install a newer APK signed with the same key. Choose **Update**. Uninstalling or clearing application data removes local worlds, credentials, model downloads and artwork. Export important scenes and save artwork separately first. A build signed with a different key cannot update a previous installation.
+Choose **Install** the first time you try Blood. For a later Blood update, use a newer APK signed with the same key. Uninstalling or clearing application data removes local worlds, credentials, model downloads and artwork. Export important scenes and save artwork separately first. A build signed with a different key cannot update a previous installation.
 
 * Built-in dialogue and story rules work immediately with no account.
 * For offline conversation, install the optional [Stheno 8B Q4_K_M](https://huggingface.co/bartowski/L3-8B-Stheno-v3.2-GGUF) download in dialogue settings or import a compatible GGUF. Read the model terms before downloading. The optional dialogue model needs about 5 GB plus free working space.
@@ -122,7 +128,7 @@ For an upgrade, install a newer APK signed with the same key. Choose **Update**.
 
 ## Browser
 
-Serve the static `dist` directory over HTTPS or locally with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`. Open `http://127.0.0.1:8080/`. Add `#wardrobe` to try a standing outfit illustration or `#portrait` for a character portrait. The browser edition supports the built-in engine, remote providers and file import/export. Keep the tab open while requests run. The Android dialogue download, foreground services and Keystore require the APK.
+Generate the WebAssembly module with `bash engine/build.sh web` using the pinned toolchain described in [the build notes](docs/blood.md). Serve the static `dist` directory over HTTPS or locally with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`. Open `http://127.0.0.1:8080/`. Add `#wardrobe` to try a standing outfit illustration or `#portrait` for a character portrait. The browser edition supports the built-in engine, remote providers and file import/export. Keep the tab open while requests run. The Android dialogue download, foreground services and Keystore require the APK.
 
 ## Starting money and wallets
 
@@ -174,16 +180,16 @@ Worlds, scenes, setup drafts and checkpoints are stored locally in IndexedDB. Br
 
 ## Build an Android APK
 
-Use x86-64 Linux, a JDK with `java` and `keytool` (JDK 17 recommended), Bash, Python 3 with pip, curl, OpenSSL, tar, unzip, zip and standard GNU tools. Review the [Android SDK terms](https://developer.android.com/studio/terms) before downloading Android components. Allow several GB for SDK, NDK and native compilation. The first build fetches and checks the source archives and tools listed in [android/dependencies.sha256](android/dependencies.sha256). CMake and Ninja are installed separately with pinned pip versions.
+Install the pinned [Blood 0.0.28 toolchain](https://github.com/anomalyco/blood) with its matching standard library and put the `blood` executable on your path. Use Node.js 24, x86-64 Linux, a JDK with `java` and `keytool` (JDK 17 recommended), Bash, Python 3 with pip, curl, OpenSSL, tar, unzip, zip and standard GNU tools. Review the [Android SDK terms](https://developer.android.com/studio/terms) before downloading Android components. Allow several GB for SDK, NDK and native compilation. The first build fetches and checks the source archives and tools listed in [android/dependencies.sha256](android/dependencies.sha256). CMake and Ninja are installed separately with pinned pip versions.
 
 ```sh
 export TOOLS="$HOME/.cache/emberfall"
 bash android/build.sh
 ```
 
-The wrapper bootstraps the toolchain, builds llama.cpp for arm64-v8a, compiles Java and DEX, packages and signs the app, then verifies the APK and extracts its assets. Output is `out/Emberfall.apk`. For an interface-only change rerun `bash android/package.sh` with the same `TOOLS` directory and then `python3 test/verify.py out/Emberfall.apk "$TOOLS/qa"`.
+The wrapper bootstraps the Android toolchain, builds llama.cpp and Blood, compiles Java and DEX, signs the app, verifies the APK and extracts its assets. The APK is `out/Emberfall-Blood.apk`. After an interface-only change, use `REUSE_BLOOD_BUILD=1 bash android/package.sh` with the same `TOOLS` directory, then `python3 test/verify.py out/Emberfall-Blood.apk "$TOOLS/qa-blood"`.
 
-The first local build creates a private development signing key in `$TOOLS/test.p12` and a random password file in `$TOOLS/build-keypass`. Keep both private and back them up securely if you plan to update that installation. For a preexisting PKCS12 file with alias `fableweave`, supply `BUILD_KEYPASS` through a secure environment. The original test signing material is intentionally excluded.
+The first local build creates a private development signing key in `$TOOLS/emberfall-blood/test.p12` and a random password file in `$TOOLS/emberfall-blood/build-keypass`. Keep both private and back them up securely if you plan to update that installation. For a preexisting PKCS12 file with alias `fableweave`, supply `BUILD_KEYPASS` through a secure environment. The original test signing material is intentionally excluded.
 
 ## Tests
 
@@ -192,14 +198,14 @@ Use Node.js 24. No paid API call is required. The browser suites use Playwright 
 ```sh
 node --test test/*.test.mjs
 npm install --no-save --package-lock=false playwright
-export APK_ASSETS="$TOOLS/qa"   # or use dist when testing before packaging
+export APK_ASSETS="$TOOLS/qa-blood"   # or use dist when testing before packaging
 node test/map-stress.mjs
 node test/inner-life-stress.mjs
 node test/decisions-stress.mjs
 node test/population-stress.mjs
 node test/device-benchmark.cjs
 node test/turn-benchmark.cjs
-for suite in home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
+for suite in blood-ui link-creation link-editor link-scale home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```

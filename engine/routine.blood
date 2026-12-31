@@ -1,0 +1,189 @@
+namespace ember
+
+// Activity and job numbers are part of the save format. Duties occupy 4..12.
+priv const SLEEP: u8 = 1
+priv const MORNING: u8 = 2
+priv const COMMUTE: u8 = 3
+priv const STUDY: u8 = 4
+priv const FIELD: u8 = 12
+priv const LUNCH: u8 = 13
+priv const PRACTICE: u8 = 14
+priv const ERRAND: u8 = 15
+priv const WALK: u8 = 16
+priv const READ: u8 = 17
+priv const REST: u8 = 18
+priv const EXTRA: u8 = 19
+priv const MEAL: u8 = 20
+priv const HOME: u8 = 21
+priv const MEET: u8 = 22
+priv const OUT: u8 = 23
+priv const LIBRARY: u8 = 24
+priv const EXPLORE: u8 = 25
+priv const EXERCISE: u8 = 26
+priv const WINDING: u8 = 27
+priv const BREAK_TIME: u8 = 28
+priv const DESK: u8 = 29
+priv const VISIT: u8 = 30
+priv const RETURN_HOME: u8 = 31
+priv const TRAIN: u8 = 32
+priv const HOBBY: u8 = 33
+
+priv const STUDENT: u8 = 0
+priv const FACULTY: u8 = 1
+priv const OFFICE: u8 = 2
+priv const SERVICE: u8 = 4
+priv const TRANSIT: u8 = 5
+priv const CARE: u8 = 6
+
+priv const ROMANCE: u32 = 1
+priv const FESTIVAL: u32 = 2
+priv const SHELTERED: u32 = 4
+priv const CAMPUS: u32 = 8
+priv const DANGER: u32 = 16
+priv const SCARCE: u32 = 32
+priv const FARE: u32 = 64
+priv const FAST_ARRIVALS: u32 = 128
+
+@overflow(wrap)
+priv fn resident_seed(seed: u32, id: u32) -> u32 {
+    scatter(seed ^ ((id + 1) * 0x9e3779b1))
+}
+
+@overflow(wrap)
+priv fn at_time(bits: u32, time: i64) -> u32 {
+    // The first tick before an arrival can fall just before day zero.
+    let bucket = time.div_floor(120) + 1
+    scatter(bits ^ ((bucket & 0xffffffff).to_u32() * 0x85ebca6b))
+}
+
+priv fn job_for(bits: u32, a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32, h: u32) -> u8 {
+    let r = bits % 1000
+    if r < a { 0 } else if r < b { 1 } else if r < c { 2 } else if r < d { 3 }
+    else if r < e { 4 } else if r < f { 5 } else if r < g { 6 } else if r < h { 7 } else { 8 }
+}
+
+priv fn age_for(bits: u32, job: u8) -> u32 {
+    let r = scatter(bits ^ 0x6237a759)
+    let n = r >> 8
+    if job == STUDENT {
+        if r % 100 < 55 { return 18 + n % 4 }
+        if r % 100 < 85 { return 22 + n % 3 }
+        return 25 + n % 4
+    }
+    if job == FACULTY { return 28 + n % 28 }
+    if job == OFFICE || job == CARE { return 22 + n % 34 }
+    if job == SERVICE && r % 100 < 42 { return 18 + n % 12 }
+    18 + n % 38
+}
+
+priv fn shift_for(bits: u32, job: u8) -> i32 {
+    if job <= FACULTY { return 0 }
+    let n = bits >> 11
+    if (job == SERVICE || job == TRANSIT || job == CARE) && n % 4 == 0 { return 4 }
+    if n % 7 == 0 { -1 } else { 0 }
+}
+
+priv fn day_off(bits: u32, day: i32, job: u8) -> bool {
+    let week = (day % 7 + 7) % 7
+    if job <= FACULTY { return week > 4 }
+    (week + ((bits >> 17) % 7).to_i32()) % 7 > 4
+}
+
+priv fn occupation(bits: u32, limits: [u32]) -> u8 {
+    job_for(bits, limits[0], limits[1], limits[2], limits[3], limits[4], limits[5], limits[6], limits[7])
+}
+
+// Preference is stable. Circumstances and the cost of repetition can outweigh it.
+priv fn leisure(bits: u32, job: u8, time: i64, phase: i64, energy: u8, cash: i32, morale: u8, previous: u8, flags: u32) -> u8 {
+    let favored = ((bits >> 16) % 8).to_u64()
+    let r = at_time(bits ^ 0x412680a5, time)
+    let best = REST
+    let score: i32 = 53 - energy.to_i32() + (r & 15).to_i32()
+    let options: [u8; 8] = [ERRAND, PRACTICE, EXERCISE, WALK, EXPLORE, VISIT, TRAIN, READ]
+    for k in 0..8 {
+        let option = options[k]
+        if (option == ERRAND && cash < 4) || (option == VISIT && cash < 3) || (option == EXERCISE && energy < 32) { continue }
+        let salt = k.to_u32().wrapping_mul(0x4f32b9a3)
+        let weight = (scatter(r.wrapping_add(salt)) & 31).to_i32()
+        if (flags & FESTIVAL) != 0 && option == EXPLORE { weight += 18 }
+        if (flags & SHELTERED) != 0 && (option == WALK || option == EXERCISE) { weight -= 18 }
+        if (flags & CAMPUS) != 0 && option == READ { weight += 9 }
+        if k == favored { weight += 12 }
+        if previous == option { weight -= 25 }
+        if option == ERRAND && phase == 8 { weight += 9 }
+        if option == PRACTICE && morale > 50 { weight += 5 }
+        if option == EXERCISE && energy > 65 { weight += 9 }
+        if option == WALK && morale < 52 { weight += 12 }
+        if option == VISIT && cash > 12 { weight += 7 }
+        if option == TRAIN && job == STUDENT { weight += 7 }
+        if weight > score {
+            score = weight
+            best = option
+        }
+    }
+    best
+}
+
+priv fn activity(bits: u32, job: u8, time: i64, energy: u8, cash: i32, morale: u8, previous: u8, flags: u32) -> u8 {
+    let local = time - 120 * shift_for(bits, job).to_i64()
+    let phase = local.div_floor(120).rem_floor(12)
+    if phase < 3 || phase == 11 { return SLEEP }
+    let duty = !day_off(bits, (local.div_floor(1440) % 7).to_i32(), job)
+    let roll = at_time(bits, time) % 100
+    if phase == 3 { return if duty && roll < 75 { COMMUTE } else { MORNING } }
+    if (phase == 4 || phase == 5 || phase == 7) && duty {
+        if energy < 9 { return REST }
+        if job == STUDENT && phase == 7 && roll < 46 { return LIBRARY }
+        return STUDY + job
+    }
+    if phase == 6 {
+        if duty && job <= FACULTY { return BREAK_TIME }
+        if cash < 3 { return HOME }
+        if roll < 55 { return LUNCH }
+        return if roll < 85 { WALK } else { ERRAND }
+    }
+    if energy < 21 { return REST }
+    if phase >= 9 && (flags & DANGER) != 0 && roll < 45 { return WINDING }
+    if phase == 10 { return if roll < 22 && energy > 38 { READ } else { WINDING } }
+    if phase == 8 && duty && roll < 23 { return RETURN_HOME }
+    let low: i32 = if (flags & SCARCE) != 0 { 12 } else { 6 }
+    if cash < low && energy > 35 && roll < 72 { return EXTRA }
+    if phase == 9 && roll < 41 { return if cash > 4 && morale >= 45 { MEAL } else { HOME } }
+    if morale < 36 && roll < 66 { return if previous == WALK { REST } else { WALK } }
+    if !duty && job == STUDENT && roll < 20 { return LIBRARY }
+    leisure(bits, job, time, phase, energy, cash, morale, previous, flags)
+}
+
+test "late workers and students have separate calendars" {
+    assert !day_off(0, 4, STUDENT)
+    assert day_off(0, -1, STUDENT)
+    assert shift_for(0, CARE) == 4
+    assert activity(2, STUDENT, 480, 50, 8, 70, SLEEP, CAMPUS) == STUDY
+    assert activity(2, STUDENT, 480, 5, 8, 70, SLEEP, CAMPUS) == REST
+    assert activity(2, STUDENT, -60, 50, 8, 70, SLEEP, CAMPUS) == SLEEP
+}
+
+@export("ember_seed")
+pub fn api_resident_seed(seed: u32, id: u32) -> u32 {
+    resident_seed(seed, id)
+}
+
+@export("ember_job")
+pub fn api_job_for(bits: u32, a: u32, b: u32, c: u32, d: u32, e: u32, f: u32, g: u32, h: u32) -> u8 {
+    job_for(bits, a, b, c, d, e, f, g, h)
+}
+
+@export("ember_age")
+pub fn api_age_for(bits: u32, job: u8) -> u32 {
+    age_for(bits, job)
+}
+
+@export("ember_shift")
+pub fn api_shift_for(bits: u32, job: u8) -> i32 {
+    shift_for(bits, job)
+}
+
+@export("ember_day_off")
+pub fn api_day_off(bits: u32, day: i32, job: u8) -> bool {
+    day_off(bits, day, job)
+}

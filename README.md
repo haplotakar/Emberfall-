@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Hybrid town simulation in 0.3.21
+
+The regular Android app now offers **Settings → World engine → Automatic (hybrid)**. Short turns and all detailed characters use the original JavaScript routines. Blood handles larger background town updates through a local WebAssembly module. **Standard only** keeps every turn on the original engine. **Settings → Device test** compares both on the same temporary town.
+
+Existing towns reuse their saved residents and clocks. For scenes from before map generation, open **Settings → World engine → Add residents to this scene** to start a population and keep a Rewind point. [How the hybrid works, including upgrade and verification steps](docs/hybrid.md)
+
 ## Families and earlier memories in 0.3.20
 
 Choose **Generate family member** on a character card to create an adult relative, an optional home and several independent connections. **Shared past** holds editable, dated events from before Day 1. They remain available to that pair outside the rolling conversation log. An existing world can use **Edit world → Update saved scene**. Pick the timeline first and use Rewind to undo a change. [How to add family and history](Emberfall-guide.md#give-people-a-shared-past)
@@ -132,7 +138,7 @@ For an upgrade, install a newer APK signed with the same key. Choose **Update**.
 
 ## Browser
 
-Serve the static `dist` directory over HTTPS or locally with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`. Open `http://127.0.0.1:8080/`. Add `#wardrobe` to try a standing outfit illustration or `#portrait` for a character portrait. The browser edition supports the built-in engine, remote providers and file import/export. Keep the tab open while requests run. The Android dialogue download, foreground services and Keystore require the APK.
+The browser can play on Standard from a clean checkout. For hybrid mode, run `bash engine/build.sh` with [the Blood toolchain](docs/hybrid.md#build-the-town-module) first. Serve the static `dist` directory over HTTPS or locally with `python3 -m http.server 8080 --bind 127.0.0.1 --directory dist`. Open `http://127.0.0.1:8080/`. Add `#wardrobe` to try a standing outfit illustration or `#portrait` for a character portrait. The browser edition supports the built-in engine, remote providers and file import/export. Keep the tab open while requests run. The Android dialogue download, foreground services and Keystore require the APK.
 
 ## Starting money and wallets
 
@@ -166,7 +172,7 @@ Before a model reply, the engine ranks memories using keywords and synonyms from
 
 ## Local database and backups
 
-The Android package serves its bundled files from a stable, app-private origin. The game runs as JavaScript in Android System WebView. **IndexedDB** holds the scene library, active timeline, character memories and preferences. Android handles secure key storage, file transfers, background jobs and optional native inference. An installation and a regular browser have independent databases.
+The Android package serves its bundled files from a stable, app-private origin. The game runs in Android System WebView with JavaScript and an optional Blood simulation compiled to WebAssembly. **IndexedDB** holds the scene library, active timeline, character memories and preferences. Android handles secure key storage, file transfers, background jobs and optional native inference. An installation and a regular browser have independent databases.
 
 One read/write transaction updates a scene and its last twelve rewind points. The timeline indexes immutable versions of individual people, configuration, large art strings and population pages. Unchanged records can be reused. Every record is scoped to one scene. An aborted transaction preserves the previous head. Older single-record saves upgrade on their next successful save. Erasing a scene removes its records and checkpoints.
 
@@ -184,20 +190,20 @@ Worlds, scenes, setup drafts and checkpoints are stored locally in IndexedDB. Br
 
 ## Build an Android APK
 
-Use x86-64 Linux, a JDK with `java` and `keytool` (JDK 17 recommended), Bash, Python 3 with pip, curl, OpenSSL, tar, unzip, zip and standard GNU tools. Review the [Android SDK terms](https://developer.android.com/studio/terms) before downloading Android components. Allow several GB for SDK, NDK and native compilation. The first build fetches and checks the source archives and tools listed in [android/dependencies.sha256](android/dependencies.sha256). CMake and Ninja are installed separately with pinned pip versions.
+Install Node.js 24 and [Blood 0.0.28 with its standard library](docs/hybrid.md#build-the-town-module). Use x86-64 Linux, a JDK with `java` and `keytool` (JDK 17 recommended), Bash, Python 3 with pip, curl, OpenSSL, tar, unzip, zip and standard GNU tools. Review the [Android SDK terms](https://developer.android.com/studio/terms) before downloading Android components. Allow several GB for SDK, NDK and native compilation. The first build fetches and checks the source archives and tools listed in [android/dependencies.sha256](android/dependencies.sha256). CMake and Ninja are installed separately with pinned pip versions.
 
 ```sh
 export TOOLS="$HOME/.cache/emberfall"
 bash android/build.sh
 ```
 
-The wrapper bootstraps the toolchain, builds llama.cpp for arm64-v8a, compiles Java and DEX, packages and signs the app, then verifies the APK and extracts its assets. Output is `out/Emberfall.apk`. For an interface-only change rerun `bash android/package.sh` with the same `TOOLS` directory and then `python3 test/verify.py out/Emberfall.apk "$TOOLS/qa"`.
+The wrapper bootstraps the Android toolchain, builds llama.cpp for arm64-v8a, tests and compiles the Blood module, compiles Java and DEX, packages and signs the app, then verifies the APK and extracts its assets. Output is `out/Emberfall.apk`. For an interface-only change rerun `bash android/package.sh` with the same `TOOLS` directory and then `python3 test/verify.py out/Emberfall.apk "$TOOLS/qa"`.
 
 The first local build creates a private development signing key in `$TOOLS/test.p12` and a random password file in `$TOOLS/build-keypass`. Keep both private and back them up securely if you plan to update that installation. For a preexisting PKCS12 file with alias `fableweave`, supply `BUILD_KEYPASS` through a secure environment. The original test signing material is intentionally excluded.
 
 ## Tests
 
-Use Node.js 24. No paid API call is required. The browser suites use Playwright with Chromium installed at `/usr/bin/chromium`. They load the static assets through an isolated test origin with external traffic blocked. The speaker and portrait tests use test doubles. The sample saves under `test/` exercise compatibility with older installs.
+Use Node.js 24. For full hybrid coverage, build the APK or run `bash engine/build.sh` first. No paid API call is required. The browser suites use Playwright with Chromium installed at `/usr/bin/chromium`. They load the static assets through an isolated test origin with external traffic blocked. The speaker and portrait tests use test doubles. The sample saves under `test/` exercise compatibility with older installs.
 
 ```sh
 node --test test/*.test.mjs
@@ -209,7 +215,7 @@ node test/decisions-stress.mjs
 node test/population-stress.mjs
 node test/device-benchmark.cjs
 node test/turn-benchmark.cjs
-for suite in home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
+for suite in hybrid hybrid-classic home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
@@ -254,6 +260,7 @@ To inspect model behavior without a network, run `node test/local-dialogue.mjs O
 * `dist/journey.js`, `discovery.js`, `environment.js`, `identity.js`, `heritage.js`, `wardrobe.js` and `clothing.js` handle travel, locations, hidden identities and attire.
 * `dist/engine.js`, `world.js`, `life.js`, `adventure.js`, `romance.js` and `magic.js` resolve turns, character schedules and outcomes.
 * `dist/dialogue.js`, `memory.js`, `recall.js`, `provider.js`, `portrait-card.js`, `wardrobe-art.js`, `drawing-models.js`, `illustrate.js`, `art-direction.js`, `card-file.js`, `router.js`, `credentials.js` and `studio.js` implement prompts, provider calls, credentials and portrait jobs.
+* `engine/`, `dist/town-engine.js`, `town-blood.js`, `town-format.js` and `population.js` implement the hybrid background simulation.
 * `android/` contains the native host, foreground services and the C++ dialogue bridge.
 
-Original source is released under the repository’s [Apache 2.0 license](LICENSE). See [notices](dist/notices) for third-party components and GeoNames credits, [fonts](dist/fonts) for font licenses and the respective upstream model cards for model terms. Geographic data is derived from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Original source is released under the repository’s [Apache 2.0 license](LICENSE). See [Blood notices](dist/blood-notices.md) for the compiled simulation runtime, [notices](dist/notices) for third-party components and GeoNames credits, [fonts](dist/fonts) for font licenses and the respective upstream model cards for model terms. Geographic data is derived from [GeoNames](https://www.geonames.org/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

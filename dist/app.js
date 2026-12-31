@@ -4,7 +4,7 @@ import {familyButton,openFamily,familyAction} from './family-ui.js';
 import {sceneHistory,pastAction} from './past-ui.js';
 import {prepareCast,worldKey,initialCards,addToScene} from './world-cast.js';
 import {roles,playerRole} from './relationship-titles.js';
-import {deviceTest} from './device-test.js';
+import {deviceTest,engineLabel,enginePanel,saveEngine,legacyTownPanel} from './device-test.js';
 import {snapshot} from './snapshot.js';
 import {relationshipControl,relationshipPanel,recordRelationship,reviewHistory,confirmHistory} from './relationship-ui.js';
 import {scanStories,reviewSaved} from './relationship-review.js';
@@ -15,7 +15,7 @@ import {canSeeResidents} from './residents.js';
 import {townsPanel,createTownPanel,createTown} from './town-ui.js';
 import {pruneStrangers} from './stranger-memory.js';
 import {displayFor,hasNumber,labelFor,knownToPlayer,interestLevel,playerStage,setStartingCommitment,restoreNumbers} from './connections.js';
-import {activePopulation} from './population.js';
+import {activePopulation,townEngine} from './population.js';
 import {sameTown,townInfo,currentTown} from './locality.js';
 import {placeKind,playerHome} from './map.js';
 import {$,esc,btn,ib,choice,icon,panel,close,toast,area,sel,field,toggle,readFields,pickFile,arr} from './ui.js';
@@ -25,7 +25,7 @@ import {planLink,plansAction} from './plans-ui.js';
 import {restorePromises} from './commitments.js';
 import {restoreTextPlans} from './plans.js';
 import {residence,homeOf,householdLabel} from './residences.js';
-import {applyMapChange} from './map-changes.js';
+import {applyMapChange,populateLegacy} from './map-changes.js';
 import {areaKey,areas,roomTitle} from './rooms.js';
 import {moveRoom,useModel,atDoor} from './world.js';
 import {characters,replyDetails} from './cast-ui.js';
@@ -478,6 +478,21 @@ function openWardrobe(id,shop=false,offer=null,outfit=null){
     s.config=cfg;activate(cfg);delete s.lastReply;undo=null;await commit();draw(false);
   }});
 }
+async function addLegacyResidents(){
+ if(!s||s.config.atlas||navigating||busy)return;
+ const before=s;
+ navigating=true;
+ try{
+   const next=populateLegacy(before,Number($('[data-field="legacyTarget"]').value));
+   next.savedAt=Date.now();
+   await save(next,before,{populate:true});
+   mapUndos.add(next);undo=before;s=next;stored=true;
+   activate(s.config);close();draw(false);
+   toast('Town started. Your previous scene is in Rewind.');
+ }catch(e){
+   toast(e.name==='QuotaExceededError'?'Not enough storage. Your scene is unchanged.':e.message);
+ }finally{navigating=false;}
+}
 function openPlaces(key='',residentId='',editRooms=false){
   locationsPanel(s.config,{s,residentId,editRooms,back:travelPanel,save:async (cfg,change)=>{
     const prior=s;
@@ -555,8 +570,9 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.20')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
-    choice('deviceTest','Device test','Time a temporary world on this device.','clock',arrow)+
+  const common=minor('Emberfall 0.3.21')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+    choice('townEngine','World engine',engineLabel(),'world',arrow)+
+    choice('deviceTest','Device test','Compare town engines on this device.','clock',arrow)+
     choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+
     choice('tryOutfit','Try an outfit','Compare full-length illustrations with Liora’s test card.','bag',arrow)+
     (oldSize?choice('oldDownload','Remove old image download','Free '+Math.ceil(oldSize/1e6).toLocaleString()+' MB. Your artwork stays on this device.','close',arrow):'')+
@@ -585,6 +601,7 @@ function help(){
   panel('How to play','<h3>Write it in one message</h3>'+hintLine('*I sit down.* (I hope nobody saw me.) Hi, how was your day?')+
    '<p>Plain text is spoken. Use *stars* for actions and (parentheses) for private thoughts. Do and Think work on the whole message. The engine never shows thoughts to characters.</p>'+
    '<h3>Who can hear you?</h3><p>Tap a portrait to address someone. Others nearby can still listen. Choose Whisper to speak privately.</p>'+
+   '<h3>World engine</h3><p>Automatic uses Blood for larger town updates. Your current world works as it is. Choose Settings → World engine for Standard only or to see which engine handled the last update.</p>'+
    '<h3>Test this device</h3><p>Open Settings → Device test. Pick a world, population and cast size. Keep Emberfall open until you see Reload verified. The test uses a separate, temporary database. It never contacts a model or changes your saves.</p>'+
    '<h3>Meeting people</h3><p>Journal → Town life shows the local population. Tap a nearby stranger and choose Say hello. Learn their name before looking for them among people you know. Director view can show details that your character hasn’t learned.</p>'+
    (!s||hasPhone(s.config)?'<h3>Phone</h3><p>In modern worlds, ask for a number or give someone yours in person. Starting a scene with a text or a call establishes that contact.</p><p>Choose a contact and write a private message. Everything in the phone is sent as typed. Tap Add to turn, then add words, actions or thoughts in the scene and press Send. You can also leave the scene box blank. Tap a notification to read the reply.</p><p>Tap Show below a message, choose someone nearby and confirm. Only that message becomes part of their memory. On a call, only spoken words reach the caller. Tap Hang up to return to the room.</p><p>Use Text or Call when creating a scene to choose who contacts you first. The phone is part of the story and never uses your device contacts.</p>':'')+
@@ -946,6 +963,10 @@ async function route(key){
     case 'roll':return doIt('Roll d'+k);
     case 'journal':journal();break;
     case 'notes':s.notes=$('[data-field=notes]').value;await commit();close();break;
+    case 'townEngine':await townEngine.ready;return enginePanel(s);
+    case 'legacyTown':return legacyTownPanel(s);
+    case 'populateLegacy':return addLegacyResidents();
+    case 'saveEngine':saveEngine();return settingsPanel();
     case 'deviceTest':case 'testStart':case 'testStop':return deviceTest(a,s?.config.preset);
     case 'settings':settingsPanel();break;
     case 'artStyle':return stylePanel();

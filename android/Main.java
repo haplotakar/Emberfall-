@@ -107,7 +107,7 @@ public class Main extends Activity {
                             WebResourceResponse local=new WebResourceResponse(mime,"utf-8",getAssets().open(path));
                             java.util.HashMap<String,String> headers=new java.util.HashMap<>();
                             headers.put("Cache-Control","no-store");
-                            headers.put("Content-Security-Policy","default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src https://generativelanguage.googleapis.com https://openrouter.ai https://api.openai.com; frame-src 'none'; object-src 'none'; base-uri 'none'");
+                            headers.put("Content-Security-Policy","default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src https://generativelanguage.googleapis.com https://openrouter.ai https://api.openai.com; frame-src 'none'; object-src 'none'; base-uri 'none'");
                             local.setResponseHeaders(headers);return local;
                         }catch(IOException ignored){}
                     }

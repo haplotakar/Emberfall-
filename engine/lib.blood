@@ -1,0 +1,24 @@
+namespace ember
+
+// The ABI version also identifies the packed population page layout.
+@export("ember_abi")
+pub fn abi() -> u32 { 1 }
+
+// Unsigned, deliberately wrapping 32-bit operations. This is the world's
+// deterministic distribution, shared with Emberfall 0.3.17 save files.
+@overflow(wrap)
+priv fn scatter(value: u32) -> u32 {
+    let a = (value ^ (value >> 16)) * 0x7feb352d
+    let b = (a ^ (a >> 15)) * 0x846ca68b
+    b ^ (b >> 16)
+}
+
+test "same random stream as the original world" {
+    assert scatter(0) == 0
+    assert scatter(1) == 1753845952
+}
+
+@export("ember_scatter")
+pub fn api_scatter(value: u32) -> u32 {
+    scatter(value)
+}

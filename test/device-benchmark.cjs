@@ -21,6 +21,9 @@ const assert=require('node:assert/strict');
     assert.equal(result.count,+count);
     assert.equal(result.target,+target);
     assert.equal(result.turns,20);
+    assert.equal(result.dayEngine,'blood');
+    assert.equal(result.comparison.state,'ready');
+    assert.ok(result.comparison.standard>=0&&result.comparison.blood>=0);
   }
   await page.evaluate(async()=>{
     const db=await import('./store.js');

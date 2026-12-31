@@ -80,6 +80,7 @@ let lastFrame;
 const recordRange=id=>IDBKeyRange.bound([id,''],[id,'\uffff']);
 function rewindPoint(prior,s,change){
   const withoutArt={...prior,config:{...prior.config,placeImages:undefined,player:stripCard(prior.config.player),cast:Object.fromEntries(Object.entries(prior.config.cast).map(([k,c])=>[k,stripCard(c)]))}};
+  if(change?.populate)withoutArt.beforeMapChange='Before adding town residents';
   if(change?.reviewName)withoutArt.beforeRelationship='Before recording a relationship with '+change.reviewName;
   if(change?.castName)withoutArt.beforeCastChange=change.connection?'Before connecting '+change.castName:'Before adding '+change.castName;
   if(change?.key){
@@ -134,9 +135,9 @@ export async function save(s,prior=null,change=null){
        indexed(header)?versions.get(prior)!==header.token:versions.has(prior)||header.savedAt!==prior.savedAt||header.turn!==prior.turn))){
       failure=Error('This scene changed. Scan again to review its latest conversation.');tr.abort();return;
     }
-    if(change?.castName&&(!header||!prior||prior.id!==id||(
+    if((change?.castName||change?.populate)&&(!header||!prior||prior.id!==id||(
        indexed(header)?versions.get(prior)!==header.token:versions.has(prior)||header.savedAt!==prior.savedAt||header.turn!==prior.turn))){
-      failure=Error('This scene has changed. Reopen Edit world.');tr.abort();return;
+      failure=Error(change.populate?'The scene changed. Reopen it before adding residents.':'This scene has changed. Reopen Edit world.');tr.abort();return;
     }
     if(change?.castName){
       const current=prefs.get(castKey(s.world));

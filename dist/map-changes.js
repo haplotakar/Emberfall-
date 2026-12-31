@@ -1,5 +1,5 @@
 import {snapshot} from './snapshot.js';
-import {activePopulation} from './population.js';
+import {activePopulation,validTarget} from './population.js';
 import {townOf,townAt,sameTown} from './locality.js';
 // Map mutations are prepared against a copy. A failed save or a cancelled
 // confirmation must leave the scene, residents and images exactly as they were.
@@ -13,6 +13,18 @@ import {planDay} from './life.js';
 import {activate,editableMap} from './settings.js';
 import {cast,present} from './world.js';
 
+// Early versions used the original three place IDs with no atlas. Keep
+// those places and begin the town clock now, without replaying old days.
+export function populateLegacy(before,target){
+ if(!before||before.config.atlas||before.population)throw Error('This scene already has a town.');
+ if(!validTarget(target))throw Error('Choose how many residents to add.');
+ if(before.pending||before.pendingCheck||before.trip||before.invite)throw Error('Finish the current turn first.');
+ const config={...editableMap(before.config),populationTarget:target,encounters:'off'};
+ const next=snapshot(before,config);
+ activePopulation(next);
+ delete next.lastReply;
+ return next;
+}
 function checkPlace(cfg,key){
  if(!cfg.atlas||!placeKeys(cfg).includes(key))throw Error('Choose a place on this map.');
 }

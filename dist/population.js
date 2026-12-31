@@ -7,8 +7,9 @@ import {local,currentTown,townInfo,townOf} from './locality.js';
 import {seedOf} from './names.js';
 import {modernWorld} from './regions.js';
 
-const interval=120;
-export const populationLimit=50000;
+import {interval,width,opening,populationLimit,initialCount,expectedCount,pageSize,tickBefore,decode,encode} from './town-format.js';
+import {createTownEngine} from './town-engine.js';
+export {populationLimit,initialCount,expectedCount};
 export function suggestedPopulation(cfg){
  const area=cfg.atlas||{};
  if(area.rural||/village|farmstead|hamlet|small (?:town|community)|countryside/i.test([area.district,area.city,cfg.answers?.settlement].join(' ')))return 4000;
@@ -23,13 +24,6 @@ export function scatter(n){
  n=Math.imul(n^n>>>16,0x7feb352d);
  n=Math.imul(n^n>>>15,0x846ca68b);
  return (n^n>>>16)>>>0;
-}
-const opening=target=>Math.floor(target*.9);
-export const initialCount=pop=>opening(pop.target);
-export function expectedCount(pop,now){
- const periods=pop.profile.arrivals*24;
- const before=initialCount(pop),hours=Math.max(0,Math.floor((now-pop.start)/60));
- return before+Math.floor((pop.target-before)*Math.min(hours,periods)/periods);
 }
 export function arrivalTime(pop,id){
  const periods=pop.profile.arrivals*24;
@@ -97,15 +91,13 @@ const duties=[study,teach,work,shopDuty,serve,drive,tend,make,field];
 // 24 bytes per resident. Six current/recent activities and eight calendar
 // slots for a rolling seven-day selection of the most meaningful moments.
 // Lifetime effects occupy their own fields. No copied biographies in saves.
-const width=24,energy=0,money=1,morale=3,skill=4,bond=5,task=6,journal=12,
+const energy=0,money=1,morale=3,skill=4,bond=5,task=6,journal=12,
  workplace=20,relationship=21,visits=22,future=23;
 const leisure=[errand,practice,exercise,walk,explore,visit,train,read];
 const jobs=new Set(duties);
 const socialTasks=new Set([meet,out,sharedHobby]);
-const pageSize=(count,g)=>Math.ceil((count-g)/interval)*width;
 const groupFor=id=>id%interval,offsetOf=id=>Math.floor(id/interval)*width;
 const bitsAt=(bits,t)=>scatter(bits^Math.imul(Math.floor(t/interval)+1,0x85ebca6b));
-const tickBefore=(id,t)=>t-((t-id%interval+interval)%interval);
 function choice(bits,job,t,stamina,cash,spirits,previous,profile){
  const shift=shiftFor(bits,job);
  const at=t-interval*shift,phase=(Math.floor(at/interval)%12+12)%12;
@@ -161,13 +153,6 @@ function initialize(pop,page,g,from){
    page[i+task]=choice(bits,job,t,page[i+energy],cash,page[i+morale],0,pop.profile);
  }
 }
-function decode(text){
- if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text);
- const bin=atob(text),bytes=new Uint8Array(bin.length);
- for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
- return bytes;
-}
-const encode=page=>page.toBase64?page.toBase64():btoa(String.fromCharCode(...page));
 function loadPage(pop,g,count=pop.count){
  const size=pageSize(count,g),saved=pop.pages[g];
  const old=saved?decode(saved):null;
@@ -267,9 +252,13 @@ export function activePopulation(s){
  if(pop&&pop.now<s.time)advancePopulation(s,s.time);
  return pop;
 }
+export const townEngine=createTownEngine(advanceRegular);
 export function advancePopulation(s,end,town=currentTown(s)){
  const pop=ensurePopulation(s,town);
  if(!pop||end<=pop.now)return;
+ townEngine.advance(pop,end,s.config.romance!=='off'&&s.scene?.newRomance!==false);
+}
+function advanceRegular(pop,end,romantic){
  const before=pop.now,count=expectedCount(pop,end),hasLinks=Object.keys(pop.linked).length>0;
  // Process each page once even on a week-long jump. Each cohort's
  // commitments are local, so the order matches minute-by-minute play.
@@ -278,7 +267,7 @@ export function advancePopulation(s,end,town=currentTown(s)){
    const page=loadPage(pop,g,expectedCount(pop,tickBefore(g,end)));
    for(let t=start;t<=end;t+=interval){
      const size=pageSize(pop.count===pop.target?pop.count:expectedCount(pop,t-1),g);
-     step(pop,page,g,t,size,hasLinks,s.config.romance!=='off'&&s.scene?.newRomance!==false);
+     step(pop,page,g,t,size,hasLinks,romantic);
    }
    pop.pages[g]=encode(page);
  }

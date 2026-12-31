@@ -6,6 +6,7 @@ import {sceneDefaults,buildScene} from './scenes.js';
 import {play} from './engine.js';
 import {advance} from './world.js';
 import {census} from './residents.js';
+import {townEngine} from './population.js';
 import {useTestStore,save,loadStory,erase} from './store.js';
 
 const sampleCount=20,now=()=>performance.now(),round=v=>Math.round(v*10)/10;
@@ -25,10 +26,12 @@ function sample(target,count,preset){
  }
  return buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',time:'11:00',place:'home',guests:[],focus:Object.keys(cfg.cast)},null,true);
 }
-async function measure({target,count,preset}){
+async function measure({target,count,preset,mode='auto'}){
  if(![4000,12000,24000,50000].includes(target)||![8,16,32,64].includes(count)||
     !['modern','arcane','fantasy','isekai'].includes(preset))throw Error('Invalid sample.');
  useTestStore(); // Throws unless this realm is a new dedicated worker.
+ await townEngine.ready;
+ townEngine.select(mode);
  report(1,'Creating a temporary world');
  let story=sample(target,count,preset);
  for(let day=0;day<14;day++){
@@ -56,7 +59,7 @@ async function measure({target,count,preset}){
     report(36,'Checking a full day and a reload');
     const a=now();
     advance(story,1440,false);
-    const stepDay=round(now()-a);
+    const stepDay=round(now()-a),dayEngine=townEngine.status().last?.engine;
     await save(story);
     const at=now(),copy=await loadStory(story.id);
     const reload=round(now()-at);
@@ -64,8 +67,9 @@ async function measure({target,count,preset}){
        copy.population.now!==story.time||Object.keys(copy.people).length!==count||
        copy.population.pages.some((v,i)=>v!==story.population.pages[i]))throw Error('Could not verify the sample.');
     const bytes=new Blob([JSON.stringify(copy)]).size;
+    const comparison=townEngine.compare(copy.population,i=>report(37+i,i?'Comparing the same day · '+i+' of 3':'Preparing both town engines'));
     return {target,count,preset,turns:sampleCount,total:quantile(both,.5),slow:quantile(both,.95),engine:quantile(turns,.5),
-       database:quantile(writes,.5),censusTime,stepDay,reload,bytes};
+       database:quantile(writes,.5),censusTime,stepDay,dayEngine,comparison,reload,bytes};
  }finally{await erase(story.id);}
 }
 globalThis.onmessage=async e=>{

@@ -1,6 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 project=$(cd "$(dirname "$0")/.." && pwd)
+# Official APKs always include a freshly compiled, tested town engine.
+ndk="$TOOLS/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin"
+export BLOOD_WASM_LD="${BLOOD_WASM_LD:-$ndk/wasm-ld}"
+export BLOOD_CC="${BLOOD_CC:-$ndk/clang}"
+export PATH="$ndk:$PATH"
+bash "$project/engine/build.sh"
 cd "$TOOLS"
 sdk="$TOOLS/android-35/android.jar"
 cp="$sdk:$TOOLS/android-35/core-for-system-modules.jar"

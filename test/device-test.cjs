@@ -1,4 +1,4 @@
-const {webview,shot,errors}=require('./mobile.cjs');
+const {webview,shot,errors,untilSaved}=require('./mobile.cjs');
 const assert=require('node:assert/strict');
 (async()=>{
  const {page:p,browser}=await webview(null,false,true);
@@ -38,11 +38,13 @@ const assert=require('node:assert/strict');
    await p.locator('#testResults,#deviceChoice').first().waitFor({timeout:420000});
    const result=await p.locator('.pbody').innerText();
    assert.match(result,/4,000 residents · 8 in cast/);assert.match(result,/Reload verified/);
+   assert.match(result,/Identical results/);
+   assert.match(result,/Skip one day · Blood/);
    assert.match(result,/20 turns/);assert.doesNotMatch(result,/NaN|Infinity/);
    await fit();await shot(p,'DeviceResults');
    await p.setViewportSize({width:320,height:650});await fit();
    assert.deepEqual(await storage(),before);
-   await p.waitForFunction(async()=>!(await indexedDB.databases()).some(e=>e.name==='emberfall-device-test'));
+   await untilSaved(p,async()=>!(await indexedDB.databases()).some(e=>e.name==='emberfall-device-test'));
    await hit('deviceTest');assert.equal(await field('testResidents').inputValue(),'4000');
    await hit('testStart');await hit('close');assert.deepEqual(await storage(),before);
    await fit();

@@ -716,7 +716,11 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .residentIntro h3{margin:0 0 5px}
 @media(max-width:360px){.residentIntro .face{width:56px;height:56px}.localCitizen{padding-inline:9px}}
 #deviceChoice,#testResults,#testRunning{display:grid;gap:14px}
-#deviceChoice p,#deviceChoice h3,#testRunning p,#testRunning h3,.testStats{margin:0}
+#deviceChoice p,#deviceChoice h3,#testRunning p,#testRunning h3,.testStats,
+#engineChoice p,#engineChoice h3,#townComparison h3{margin:0}
+#engineChoice,#townComparison{display:grid;gap:13px;min-width:0}
+#townComparison{border:1px solid var(--line);background:var(--plate);border-radius:16px;padding:14px;gap:8px}
+#engineChoice .testStats>div:last-child,#townComparison .testStats>div:last-child{border-bottom:0}
 #testRunning progress{width:100%;accent-color:var(--gold)}
 .testStats>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
 .testStats dt{min-width:0;color:var(--dim);font-size:.94rem}

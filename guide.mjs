@@ -12,11 +12,21 @@ To keep a separate copy, open a scene and use **Settings → Export current save
 
 Open your existing scene and check **Journal → Plans** for agreements recovered from recent texts. **Journal → Promises** also checks the last day of delivered texts once for clear, unfinished promises and ideas. You can edit or remove a mistaken entry. To check the voice behind a new reply, tap its source label. **Built-in** means the game supplied that line. **Local AI** uses your installed model. **OpenRouter** opens details you can compare with [OpenRouter Activity](https://openrouter.ai/activity). No one needs your API key to help check a generation ID.
 
+## Use an older world
+
+Choose your usual world and scene. If the town already has residents, the app keeps their identities, schedules and records. You can add family and shared history through **Edit world → Update saved scene**. Use **Scan relationships** on the welcome screen to review dating agreements from earlier conversations.
+
+Starting with 0.3.21, open **Settings → World engine**. **Automatic (hybrid)** uses the original engine during short conversations and Blood for bigger town updates. Choose **Standard only** and tap **Save choice** to keep the original engine on every turn. This choice applies to all scenes on this device. The panel also shows which engine handled the latest town update.
+
+If the scene predates towns, open it and choose **Settings → World engine → Add residents to this scene**. Choose a population and tap **Add residents**. The town starts at your current time with your original places. Your cast and memories carry over. **Rewind → Before adding town residents** opens a separate copy of the earlier scene.
+
 ## Test a world on your phone
 
 Open **Settings → Device test** from the welcome screen. Start with **12,000 local residents** and **16 detailed characters**. Tap **Run on this device** and leave Emberfall in the foreground. When it says **Reload verified**, note **Typical turn with saving** and **Slower turn**. Try **50,000** and **64** to check the upper settings. Repeat on a cool phone with the same world type for a closer comparison.
 
 The test builds a temporary town, simulates fourteen days, times twenty one-minute turns, skips another day and reads the saved world back. It uses the same engine and database code as play, in a separate temporary database. It does not read your characters, request model replies, upload any results or change your game settings. You can stop it at any time.
+
+In 0.3.21, **One day in town** compares the same group of background residents on both engines. Lower times are faster. **Identical results** means the saved town records and counters matched in every run. **Skip one day** also includes your detailed cast. If Blood can’t start or a check fails, you can keep playing on Standard.
 
 **Simulation** covers the game turn. **Local save** covers writing the turn and rewind records. They are measured separately, so their medians can differ slightly from the combined time. **Sample save** is one serialized scene without custom art. Rendering, keyboard delays, AI and the full space used by the database are outside the measurement. Real worlds with long histories can be slower.
 

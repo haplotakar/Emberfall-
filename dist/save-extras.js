@@ -103,6 +103,7 @@ export function validateExtras(s,valid,defaults=[]){
    for(const e of phone.book){
      valid(map(e)&&range(e.key,last+1,phone.serial)&&actor(e.id)&&range(e.time,0,s.time)&&short(e.text,2500)&&
        (e.tag==='text'?(e.who===e.id||e.who==='you'):e.tag==='call'&&e.who==='event'));
+     if(e.relationshipChange!=null)valid(e.tag==='text'&&e.who===e.id&&['dating','feelings'].includes(e.relationshipChange));
      if(e.visitPlace!=null)valid(stage(e.visitPlace)&&e.tag==='text'&&e.who===e.id);
      if(e.unread!=null)valid(e.unread===true&&e.tag==='text'&&e.who===e.id);
      if(e.shown!=null)valid(e.tag==='text'&&Array.isArray(e.shown)&&e.shown.length<=64&&new Set(e.shown).size===e.shown.length&&e.shown.every(id=>actor(id)&&id!==e.id));
@@ -156,6 +157,7 @@ export function validateExtras(s,valid,defaults=[]){
    }
  }
  for(const row of s.log){
+   if(row.relationshipChange!=null)valid(actor(row.who)&&['dating','feelings'].includes(row.relationshipChange));
    if(row.beats!=null)valid(actor(row.who)&&!row.channel&&Array.isArray(row.beats)&&row.beats.length>0&&row.beats.length<=12&&
      row.beats.every(b=>map(b)&&['speech','action'].includes(b.kind)&&short(b.text,1250))&&
      row.beats.map(b=>b.kind==='speech'?'“'+b.text+'”':b.text).join(' ')===row.text);

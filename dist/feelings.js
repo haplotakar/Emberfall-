@@ -98,7 +98,7 @@ export function feelingContext(s,id,privateTurn){
  else if(m.respect<30)notes.push('doubt their judgment');
  if(m.resentment>=10)notes.push('hurt still lingers even when calm');
  if(m.curiosity>=55)notes.push('curious about them');
- if(m.attraction>=25)notes.push('drawn to them, without assuming reciprocation');
+ if(m.attraction>=25)notes.push(s.people[id].dating&&privateTurn?'drawn to your partner':'drawn to them, without assuming reciprocation');
  if(m.jealousy>=12)notes.push('a pang of jealousy is yours to manage');
  const recent=moods.slice(0,2).map(e=>(e.strength<38?'still a little ':'')+e.mood+
    (privateTurn?' after '+e.cause+(e.detail?' ('+e.detail+')':''):''));

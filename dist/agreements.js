@@ -2,11 +2,12 @@
 // delivered question and its addressee's own subsequent words. Showing a
 // text, thinking, being silent, or declining to open a card is not a reply.
 import {topics} from './relationship-topics.js';
-import {agreed,pendingQuestion,questionState,spokenQuestion,blocker} from './relationship-rules.js';
+import {datingAcceptance,datingProposal,declaresLove,spokenOnly} from './relationship-language.js';
+import {agreed,pendingQuestion,questionState,spokenQuestion,blocker,datingAllowed} from './relationship-rules.js';
 import {relationshipChanged,bondMode} from './bonds.js';
 import {addressBreach} from './relationship-health.js';
 import {dayTime} from './agenda.js';
-import {recordDecision} from './decision-log.js';
+import {recordDecision,markAgreement,undoAgreement} from './decision-log.js';
 export const responses={yes:'Agreed',no:'Declined',later:'Not now',counter:'Alternative suggested'};
 const thread=p=>p.relationshipTalk??={answers:{},history:[]};
 const clean=text=>text.trim().toLowerCase().replaceAll('’',"'").replace(/\s+/g,' ');
@@ -31,13 +32,20 @@ export function hearQuestion(s,r,row,spoken){
    }else return;
    delete r.questionEdit;
  }
- if(!spoken||r.shown||row.shownKey||!r.quiet&&r.witnesses?.length!==1||pendingQuestion(s,r.id))return;
+ // Regeneration can replace a yes with a refusal or remove a confession.
+ // Remove the previous take's effect even if the new take is silent.
+ if(r.relationshipEdit)undoRelationshipReply(s,r,row);
+ if(!spoken||r.shown||row.shownKey||!r.quiet&&r.witnesses?.length!==1)return;
+ if(relationshipReply(s,r,row,spoken))return;
+ if(pendingQuestion(s,r.id))return;
  const q=spokenQuestion(s,r.id,spoken,r.questionTopic);
  if(!q)return;
  const t=thread(p);
  r.questionEdit={key:q.key,at:row.time,before:t.askedAt};
  t.askedAt=row.time;
- t.open={key:q.key,at:row.time,channel:row.channel||'room',text:spoken.trim().slice(0,420)};
+ const text=spoken.trim();
+ t.open={key:q.key,at:row.time,channel:r.channel||row.channel||'room',text:q.key==='dating'?text.slice(-420):text.slice(0,420)};
+ if(q.key==='dating'&&datingProposal(spoken,p.knownName||s.name))t.open.offered=true;
 }
 const incompatible=[
  ['exclusive','open','poly'],['private','public'],['bf','partnerName'],['children','childfree'],
@@ -73,12 +81,14 @@ function enact(s,id,key){
  // Agreement to talk, travel or take a life step is not a completed
  // event. No movement, purchases, marriage, touch or third-party consent.
 }
-function answered(s,id,q,status,words,channel,source='player',askedAt=s.time){
+function answered(s,id,q,status,words,channel,source='player',askedAt=s.time,at=s.time){
  const p=s.people[id],t=thread(p);
- const entry={key:q.key,at:s.time,askedAt,status,channel,source,words:words.trim().slice(0,320)};
+ const entry={key:q.key,at,askedAt,status,channel,source,words:words.trim().slice(0,320)};
  delete t.open;
  t.answers[q.key]=entry;
- t.history.unshift(entry);t.history.length=Math.min(120,t.history.length);
+ t.history.unshift(entry);
+ if(at<s.time)t.history.sort((a,b)=>b.at-a.at);
+ t.history.length=Math.min(120,t.history.length);
  if(status==='yes')enact(s,id,q.key);
  if(['no','later'].includes(status)&&['firstDate','more','dating','mutual','flirting','secondDate','friendsInstead'].includes(q.key)){
     if(status==='no'&&q.key!=='friendsInstead'){p.rejected=true;p.confessed=false;}
@@ -101,15 +111,36 @@ function answered(s,id,q,status,words,channel,source='player',askedAt=s.time){
     q.key==='breakup'?'It hurts, but I understand. I’ll respect your decision.':
     q.key==='marriage'?'You said yes. I’m going to remember this moment.':
     q.key==='pause'||q.key==='coolOff'?'All right. I’ll give you some space.':'I’m glad we talked about it.';
- return {outcome:q.title+'. '+reason,reply};
+ return {outcome:q.title+'. '+reason,reply,...(status==='yes'&&['dating','freshStart'].includes(q.key)?{relationshipChange:'dating'}:{})};
 }
-export function answerQuestion(s,id,words,channel,privateTurn){
+export function answerQuestion(s,id,words,channel,privateTurn,viaModel=false){
  if(!privateTurn||!words)return;
  const p=s.people[id],open=pendingQuestion(s,id);
  const line=clean(words),medium=channel||'room';
+ const name=s.config.cast[id]?.name;
+ // “I’d love to be your girlfriend” can also be an answer. Resolve an
+ // actual offer first so it cannot be transformed into a second proposal.
+ if(open?.key==='dating'&&open.channel===medium&&!open.paused&&datingAcceptance(words,name)){
+    return answered(s,id,topics.get('dating'),'yes',words,medium,'player',open.at);
+ }
+ if(!p.dating&&datingProposal(words,name)){
+    const no={outcome:'No agreement. Respect the existing relationship boundaries.',reply:'I’m not ready to take that step.'};
+    if(!datingAllowed(s,id))return no;
+    const ready=!blocker(questionState(s,id),topics.get('dating'))||p.confessed||p.loveDeclaredAt!=null&&p.anger<12;
+    if(viaModel){
+       // Leave the relationship unchanged during generation, including
+       // failed, interrupted and background turns. Only the delivered
+       // answer to this particular proposal can make it official.
+       if(open)open.paused=true;
+       const mood=ready?'You are open to dating.':'You are still getting to know them. Take your time if you need it.';
+       return {datingRequest:true,outcome:'They just asked to start dating officially. '+mood+' Give your own clear answer in your voice. Answer only for yourself. You are not a couple unless you accept.'};
+    }
+    return ready?answered(s,id,topics.get('dating'),'yes',words,medium,'npc'):no;
+ }
  if(open&&open.channel===medium){
     const addressed=/^about your question[, ]+/i.test(line);
-    const q=topics.get(open.key),reply=answerKind(line.replace(/^about your question[, ]+/i,''));
+    const q=topics.get(open.key),response=line.replace(/^about your question[, ]+/i,'');
+    const reply=q.key==='dating'&&datingAcceptance(response,s.config.cast[id]?.name)?'yes':answerKind(response);
     // A later bare "yes" to an unrelated remark cannot close this offer.
     if(!reply||open.paused&&!addressed){
        open.paused=true;
@@ -138,13 +169,62 @@ export function answerQuestion(s,id,words,channel,privateTurn){
        return {outcome:'No new agreement. Keep your existing commitments and boundaries.',reply:'I’m not ready to make that decision right now.'};
     }
  }
- // An unmistakable player proposal invites a choice by this person.
- if(!p.dating&&/^(?:will you be my (?:girlfriend|boyfriend|partner)|would you like to (?:be my (?:girlfriend|boyfriend|partner)|start dating)|can we (?:start dating|make it official)|do you want to (?:be my (?:girlfriend|boyfriend|partner)|start dating))[?!. ]*$/.test(line)){
-    const q=topics.get('dating');
-    const ready=!p.life.partnerId&&(!blocker(questionState(s,id),q)||p.confessed&&!p.rejected&&!p.noRomance&&p.relation!=='family'&&(!s.exclusiveWith||s.exclusiveWith===id));
-    if(ready)return answered(s,id,q,'yes',words,medium,'npc');
-    return {outcome:'You have not agreed to date. Respect the current boundaries.',reply:'I’m not ready for that. I want to be honest with you.'};
+}
+// A love confession is evidence of this speaker's feelings. It never
+// supplies the other person's answer, schedules a date or grants a number.
+function declare(p,at){
+ p.loveDeclaredAt=at;
+ p.affection=Math.max(30,p.affection);
+}
+const changedFields=['dating','rejected','confessed','togetherSince','endedAt','spaceRequested','hurts','relationshipTalk'];
+function undoRelationshipReply(s,r,row){
+ const p=s.people[r.id],edit=r.relationshipEdit;
+ if(edit.accepted){
+    for(const key of changedFields){
+       if(Object.hasOwn(edit.before,key))p[key]=edit.before[key];else delete p[key];
+    }
+    undoAgreement(p,edit.log);
+    if(edit.outreach&&!s.outreach)s.outreach=edit.outreach;
  }
+ if(edit.declared!=null)p.loveDeclaredAt=edit.declared;else delete p.loveDeclaredAt;
+ p.affection=edit.affection;
+ delete r.relationshipEdit;
+ delete row.relationshipChange;
+}
+function relationshipReply(s,r,row,spoken){
+ const id=r.id,p=s.people[id];
+ if(!datingAllowed(s,id))return false;
+ const name=p.knownName||s.name;
+ const love=p.loveDeclaredAt==null&&declaresLove(spoken,name);
+ const accepted=!!r.datingRequest&&datingAcceptance(spoken,name);
+ if(!love&&!accepted)return false;
+ const edit=r.relationshipEdit={affection:p.affection,declared:p.loveDeclaredAt,accepted};
+ if(love){
+    declare(p,row.time);
+    row.relationshipChange='feelings';
+ }
+ if(accepted){
+    edit.before=structuredClone(Object.fromEntries(changedFields.filter(key=>Object.hasOwn(p,key)).map(key=>[key,p[key]])));
+    edit.log=markAgreement(p);
+    if(s.outreach?.id===id)edit.outreach=s.outreach;
+    answered(s,id,topics.get('dating'),'yes',spokenOnly(spoken),r.channel||row.channel||'room','npc',row.time);
+    row.relationshipChange='dating';
+ }
+ return accepted;
+}
+// A reviewed exchange keeps its original clock, channel and speaker.
+// A manual correction records the user's confirmation at the current time.
+export function confirmRelationship(s,id,kind,evidence){
+ if(!datingAllowed(s,id))return false;
+ const p=s.people[id];
+ if(kind==='feelings'&&p.loveDeclaredAt==null){declare(p,evidence?.love?.at??s.time);return true;}
+ if(kind!=='dating')return false;
+ if(evidence?.love&&p.loveDeclaredAt==null)declare(p,evidence.love.at);
+ const answer=evidence?.answer;
+ answered(s,id,topics.get('dating'),'yes',answer?.text||'We agreed to date.',answer?.channel||'room',
+   answer?.who||'player',evidence?.offer?.at,answer?.at);
+ if(answer)p.togetherSince=answer.at;
+ return true;
 }
 export function relationshipNotes(s,id,input,privateTurn){
  if(!privateTurn)return;
@@ -177,6 +257,7 @@ export function validateTalk(s,id,valid){
  if(t.waitUntil!=null)valid(Number.isSafeInteger(t.waitUntil)&&t.waitUntil>=0&&t.waitUntil<=s.time+4320);
  if(t.reopen!=null)valid(typeof t.reopen==='boolean');
  if(t.open!=null)valid(map(t.open)&&topics.has(t.open.key)&&at(t.open.at)&&t.open.at===t.askedAt&&channel(t.open.channel)&&
-    words(t.open.text,420)&&(t.open.paused==null||typeof t.open.paused==='boolean'));
+    words(t.open.text,420)&&(t.open.paused==null||typeof t.open.paused==='boolean')&&
+    (t.open.offered==null||t.open.offered===true&&t.open.key==='dating'));
 }
 

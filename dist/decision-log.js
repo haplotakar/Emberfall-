@@ -166,6 +166,33 @@ export function recordDecision(s,id,{option,why,outcome='done',place,peer,energy
  if(d.pages.length>pages)d.pages.pop();
  return a.code;
 }
+// Accepting a proposal appends two ordinary entries. Regenerating the
+// answer only needs the old page edges and those two counters, even in a
+// main character's full 8,192-decision journal.
+const agreementCodes=[everyday.together.code,everyday.agreement.code];
+export function markAgreement(p){
+ const d=p.life.decisions;
+ if(!d)return null;
+ const {total,at,extended,discarded,intent,pages}=d;
+ return {total,at,extended,discarded,intent,length:pages.length,head:pages[0],tail:pages.at(-1),
+    counts:agreementCodes.map(code=>d.counts[code]||0)};
+}
+export function undoAgreement(p,old){
+ const d=p.life.decisions;
+ if(!old){delete p.life.decisions;return;}
+ const pages=Math.ceil(availableRows(d)/size);
+ d.total=old.total;
+ const added=pages-Math.ceil(availableRows(d)/size);
+ if(added)d.pages.shift();
+ if(d.pages.length<old.length)d.pages.push(old.tail);
+ if(old.length)d.pages[0]=old.head;
+ for(const prop of ['at','extended','discarded','intent']){
+    if(old[prop]!=null)d[prop]=old[prop];else delete d[prop];
+ }
+ agreementCodes.forEach((code,i)=>{
+    if(old.counts[i])d.counts[code]=old.counts[i];else delete d.counts[code];
+ });
+}
 export function retained(d){
  return Math.min(availableRows(d)-(d?.discarded||0)*size,d?.extended?8192:4096);
 }

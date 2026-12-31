@@ -1,6 +1,6 @@
 # Emberfall Blood
 
-**Experimental Android edition · 0.3.18-blood.1** · [Engine and test guide](docs/blood.md) · [Regular source](https://github.com/haplotakar/Emberfall-)
+**Experimental Android edition · 0.3.19-blood.1** · [Engine and test guide](docs/blood.md) · [Regular source](https://github.com/haplotakar/Emberfall-)
 
 Install this edition alongside regular Emberfall. Open **Blood lab → Run comparison** to compare the two town simulations on your device, with no model or API key. The experiment uses [Blood](https://github.com/anomalyco/blood) 0.0.28 for simulation and role-playing rules. It shares the existing story, interface and Android service architecture.
 
@@ -15,6 +15,12 @@ A single-player anime role-playing prototype for Android and modern browsers. Yo
 Choose **New world**, answer the setting and character questions, then start a scene. There are no preloaded stories or mandatory characters. Returning players choose a world and then a scene. In play, tap the globe for **Select scene**, **Edit world** or **Exit world**. Branch from a scene to carry its history forward, or start a fresh timeline under the same world rules.
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
+
+## Relationship updates in 0.3.19
+
+A private confession now appears on the character’s card. A clear acceptance of a dating proposal updates both titles and the next dialogue request. A pending reply leaves the decision open. Regenerating a character’s answer replaces its effect.
+
+Choose **Scan relationships** on the welcome screen to check saved scenes for missed confessions and dating agreements. The scan stays on the device and shows the original lines before you confirm each match. You can also open a character’s card and choose **Review past conversation** or **Record relationship**. A correction creates a Rewind point and leaves the default cast and other scenes alone.
 
 ## Connect characters in 0.3.18
 

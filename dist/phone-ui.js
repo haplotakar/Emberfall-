@@ -4,6 +4,7 @@ import {$,ib,btn,choice,icon,esc,panel,toast,area,sel} from './ui.js';
 import {cast,clock,day,present} from './world.js';
 import {dressed} from './wardrobe.js';
 import {residence} from './residences.js';
+import {relationshipChip} from './relationship-ui.js';
 import {planChip} from './plans-ui.js';
 import {backendName} from './conversation.js';
 import {hasPhone,connected,canUsePhone,thread,messageByKey,unreadCount,canShow,openingIdea} from './phone.js';
@@ -95,7 +96,7 @@ function bubble(s,row,highlight){
  const own=row.who==='you',shown=row.shown?.map(id=>labelFor(s,id)).join(', ');
  const show=canUsePhone(s)?'<button type="button" class="revealBtn" data-act="showText:'+row.key+'" aria-label="Show message from '+esc(own?'you':labelFor(s,row.id))+' at '+esc(clock(row.time))+'">'+icon('eye',15)+' Show</button>':'';
  return '<div class="smsLine'+(own?' sent':'')+(highlight?' highlighted':'')+'" id="sms-'+row.key+'">'+
-   '<div class="smsWords">'+esc(row.text)+'</div>'+planChip(row)+visit+'<div class="smsMeta"><time>'+esc(clock(row.time))+'</time>'+(row.source?btn('smsReceipt:'+row.key,backendName(row.source.backend),'','viaModel'):'')+show+'</div>'+
+   '<div class="smsWords">'+esc(row.text)+'</div>'+relationshipChip(s,row)+planChip(row)+visit+'<div class="smsMeta"><time>'+esc(clock(row.time))+'</time>'+(row.source?btn('smsReceipt:'+row.key,backendName(row.source.backend),'','viaModel'):'')+show+'</div>'+
    (shown?'<small class="sharedWith">Shown to '+esc(shown)+'</small>':'')+'</div>';
 }
 export function openMessages(s,id,key=0){

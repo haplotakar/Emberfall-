@@ -70,6 +70,18 @@ A character can have many ties, with one designed connection per pair and one co
 
 ## Relationship titles
 
+In private chat, a call or a text, a clear “I’m in love with you” can change the card to **Confessed feelings**. Ask “Will you be my girlfriend?” or “Can we make it official?” when you’re ready. A clear yes changes your titles. If they ask first, you can answer in your own words. A single date or a confession alone leaves that choice open.
+
+### Recover a conversation in an older save
+
+1. On the welcome screen, tap **Scan relationships** below your worlds. It checks the dialogue, calls, texts and memories still saved on this device. It skips scenes with unfinished replies or choices. Finish those first and scan again.
+2. Pick a match. Check the world, scene, speakers, words and time. You can also open a character’s card and tap **Review past conversation** when a match is available.
+3. Tap **Confirm dating** only if both of you agreed. If the exchange includes a confession, this records both. **Confirm confession** records feelings alone. **Keep unchanged** leaves the scene as it was.
+
+The scan uses no AI credits. Each confirmation updates that scene and the character’s memory. It preserves the conversation time and leaves your original cast and other timelines alone. To revisit the earlier turn, open the scene and use **+ → Rewind → Before recording a relationship**.
+
+If the wording was unclear or the original lines are gone, tap the character’s portrait and look under **Your relationship → Record relationship**. Choose **They confessed feelings** for a confession or **We agreed to date** if you both agreed. To record both manually, record the confession first and reopen the menu. These choices are available only if the scene and character allow romance.
+
 Open a partner’s card to see what each of you is to the other. A dating couple can use **Boyfriend** or **Girlfriend**. After an engagement, the titles become **Fiancé** or **Fiancée**. Exchanging vows and recording the wedding changes them to **Husband** or **Wife**. Each title follows that person’s own character details.
 
 You can also see titles on the in-game phone and under **Character memory → Daily life and relationships**. Try asking “Who am I to you?” in private. Characters receive the current relationship in their dialogue context. If you rewind, the title follows the restored relationship. Open **Character memory → Recollections** to see your character’s name beside earlier speech, actions, texts and calls. You can search for your name or a phrase. After a rename, even pinned and older memories show the new name. Quoted words keep their original spelling. Characters still use the name you introduced yourself by, and a stranger who has yet to learn your name won’t see it.

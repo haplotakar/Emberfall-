@@ -5,6 +5,7 @@ import {activePopulation} from './population.js';
 import {startKey,placeKeys,storyKey} from './map.js';
 import {cast,ids,present,add,useModel,observe,memory,note,adjust,clamp,spots,advance,day,clock} from './world.js';
 import {socialCues} from './social-cues.js';
+import {datingProposal} from './relationship-language.js';
 import {newStory,activate,relations,core,themeText} from './settings.js';
 import {dynamics,dere,routes,eligible,arcOf,vibeOf,romanceStage} from './romance.js';
 import {missions,findMission,objective} from './adventure.js';
@@ -154,6 +155,9 @@ export function romanticReply(s,id,input){
     if(feelings)return '“I’m glad we can be friends. Let’s keep it that way.”';
     return;
   }
+  // A direct proposal needs its own answer, including a follow-up to a
+  // confession. Do not resolve it here from a prefix like "I love you too".
+  if(!p.dating&&datingProposal(input,c.name))return;
   if(!p.dating&&p.confessed&&accept){
     p.dating=true;p.confessed=false;p.rejected=false;relationshipChanged(s,id,'together');note(s,'You and '+c.name+' decided to start dating.');
     return '“Then let’s do this properly.” A nervous smile gives way to a laugh. “Just us, tomorrow?”';
@@ -180,7 +184,7 @@ export function romanticReply(s,id,input){
     if(!p.dating&&/kiss|marry|come to bed|embrace/.test(a)&&p.affection<22)return '“Slow down. I want to know you better first.”';
     adjust(s,id,3,6);
   }
-  if(!p.dating&&!p.confessed&&p.affection>=(first==='They deny their feelings'?38:24)&&p.trust>=46&&(feelings||kind&&first==='They fall first')){
+  if(!s.usingModel&&!p.dating&&!p.confessed&&p.loveDeclaredAt==null&&p.affection>=(first==='They deny their feelings'?38:24)&&p.trust>=46&&(feelings||kind&&first==='They fall first')){
     p.confessed=true;relationshipChanged(s,id,'askOut');note(s,c.name+' confessed feelings for you.');
     const prefix={Tsundere:'Fine, I’ll say it.',Kuudere:'I’ve thought about this carefully.',Dandere:'I… I wrote this down, but my hands are shaking.',Deredere:'I can’t keep this to myself any longer!',Yandere:'I think about you far too often.'}[c.dere]||'I need to tell you something.';
     return '“'+prefix+' I’ve fallen for you. Would you like to go on a date with me?”';

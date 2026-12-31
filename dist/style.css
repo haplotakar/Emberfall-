@@ -669,6 +669,26 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .connectionInfo>b,.censusSummary>b{font:550 1.34rem/1.2 var(--text);color:var(--gold)}
 .connectionInfo>div,.censusSummary>div{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}
 .connectionInfo>div{justify-content:space-between}
+.connectionInfo .recordBond{justify-content:flex-start;min-height:44px;border-radius:11px;margin-top:4px;padding:9px 12px;gap:9px;background:#f0c58810;border:1px solid #f0c58845;color:var(--gold);font-size:.94rem}
+.connectionInfo .recordBond svg,.datingChip svg{flex:none;width:18px;height:18px}
+.datingChip{color:var(--gold);min-height:42px}
+.connectionInfo .bondManual{justify-content:flex-start;min-height:42px;gap:9px;padding:7px 12px}
+.bondManual svg{width:18px;height:18px}
+.bondEvidence,.bondResults,#bondProgress{overflow-wrap:anywhere}
+.bondEvidence h3{margin:5px 0 14px}
+.bondResults,#bondProgress{display:flex;flex-direction:column;gap:14px}
+.bondResults>p:last-child,#bondProgress small{color:#aeb7c8;font-size:.91rem}
+.bondResults>.row{min-height:64px}
+.bondResults>.row+button.row{margin-top:-4px}
+.bondEvidence blockquote{border-left:3px solid var(--gold);margin:0 0 12px;padding:11px 13px;background:#f0c5880d;border-radius:0 12px 12px 0}
+.bondEvidence blockquote.yourWords{border-color:#90bde8;background:#90bde810}
+.bondEvidence blockquote b{display:block;color:var(--gold)}
+.bondEvidence blockquote.yourWords b{color:#a8cff3}
+.bondEvidence blockquote small{display:block;margin-top:3px}
+.bondEvidence blockquote p{font:1.1rem/1.42 var(--text);margin:7px 0 0;color:inherit;white-space:pre-wrap}
+.bondResults .bondNotice{color:var(--gold);border:1px solid var(--line);border-radius:12px;padding:12px}
+#bondProgress progress{width:100%;accent-color:var(--gold)}
+@media(max-width:370px){#panel:has(.bondEvidence) .pfoot button{font-size:.86rem;padding:9px;min-width:0}#panel:has(.bondEvidence) .pfoot svg{display:none}}
 .interestMeter{display:inline-flex;align-items:center;gap:4px}
 .interestMeter i,.ageTrack{background:#424a5b;height:7px;border-radius:8px}
 .interestMeter i{width:15px}

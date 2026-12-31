@@ -43,6 +43,7 @@ export function playerStage(p,card){
  const partner=commitmentStage(p);
  if(partner)return card?titleFor(partner,card):partner;
  if(!p.noRomance&&!p.rejected&&p.endedAt==null){
+   if(p.loveDeclaredAt!=null&&p.relation!=='family')return 'Confessed feelings';
    if(yes(p,'mutual')||yes(p,'more'))return 'Mutual interest';
    if(yes(p,'firstDate')||yes(p,'secondDate'))return 'Seeing each other';
    if(p.relation==='crush')return 'Crush';
@@ -171,11 +172,12 @@ export function validateConnections(s,valid){
    if(p.introduced!==undefined)valid(Number.isSafeInteger(p.introduced)&&p.introduced>=0&&p.introduced<=s.time);
    if(p.number!==undefined)valid(modernWorld(s.config.preset)&&p.number&&['earlier','gave','received','swapped','opening'].includes(p.number.how)&&Number.isSafeInteger(p.number.time)&&p.number.time>=0&&p.number.time<=s.time);
    if(n!==undefined)valid(n&&['days','turns','turn','day'].every(k=>Number.isSafeInteger(n[k])&&n[k]>=0)&&n.days<=n.turns&&n.day<=Math.floor(s.time/1440)&&n.turn<=s.turn);
-   for(const key of ['marriedAt','engagedAt'])if(p[key]!=null)valid(Number.isSafeInteger(p[key])&&p[key]>=0&&p[key]<=s.time);
+   for(const key of ['marriedAt','engagedAt','loveDeclaredAt'])if(p[key]!=null)valid(Number.isSafeInteger(p[key])&&p[key]>=0&&p[key]<=s.time);
  }
 }
 export const startingCommitments={dating:'Dating',engaged:'Engaged',married:'Married'};
 export function setStartingCommitment(p,c,time){
+ delete p.loveDeclaredAt;
  delete p.marriedAt;delete p.engagedAt;
  if(c.relation!=='partner')return;
  if(c.commitment==='engaged')p.engagedAt=time;

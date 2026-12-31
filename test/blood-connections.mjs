@@ -6,7 +6,7 @@ import {resolve} from 'node:path';
 import {core} from '../dist/blood.js';
 import {city,saved,a,b} from './decision-scene.mjs';
 import * as trial from '../dist/cast-links.js';
-if(!process.argv[2])throw Error('Supply the directory extracted from the regular 0.3.18 APK.');
+if(!process.argv[2])throw Error('Supply the directory extracted from the matching regular APK.');
 const original=await import(pathToFileURL(resolve(process.argv[2],'cast-links.js')));
 assert.equal(typeof core.ember_connection,'function');
 assert.deepEqual(trial.kinds,original.kinds);

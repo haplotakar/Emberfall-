@@ -133,10 +133,14 @@ export function playerMemory(s,listener,verb,words,kind='witnessed',place=s.plac
 // An ordinary conversation between two people sounds different from a
 // whisper. Preserve the medium and remember who was there, even if a
 // third person walks in before the next turn.
-export function exchangeMemory(s,listener,text,{id,channel,quiet,witnesses,place,shown},verb){
+export function exchangeMemory(s,listener,text,{id,channel,quiet,witnesses,place,shown,row,index},verb){
   const kind=quiet?'private':'witnessed',where=channel?null:place||s.place;
   const m=verb?playerMemory(s,listener,verb,text,kind,where):memory(s,listener,text,kind,where);
   if(!verb&&!shown)m.speaker=id;
+  // Even a one-word “Yes” can be a turning point for this speaker.
+  if(!verb&&listener===id&&(row||s.log[index])?.relationshipChange&&s.people[id].important.at(-1)!==m){
+    keepImportant(s.people[id],m,s.config.cast[id]);
+  }
   m.partner=id;
   if(!quiet&&witnesses?.length===1)m.oneToOne=true;
   return m;

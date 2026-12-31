@@ -169,8 +169,11 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
   const p=s.people[id],here=present(s);
   p.met=true;if(!channel){s.last=id;delete s.awaitAddress;}
   const spoken=channel?input:action&&!input.includes('*')?'':input.replace(/\*[^*]*\*/g,' ').trim();
-  const decision=!initiative&&!shown&&!s.invite&&answerQuestion(s,id,spoken,channel,!!channel||quiet||here.length===1);
-  if(decision){fixed=true;reply=channel==='text'?decision.reply:'“'+decision.reply+'”';}
+  const decision=!initiative&&!shown&&!s.invite&&answerQuestion(s,id,spoken,channel,!!channel||quiet||here.length===1,!!requests.viaModel);
+  if(decision){
+    fixed=true;
+    if(decision.reply)reply=channel==='text'?decision.reply:'“'+decision.reply+'”';
+  }
   const intent=!decision&&!initiative&&!shown&&!s.invite&&(!action||input.includes('*')||/\b(?:ask|invite|agree|confirm|accept|cancel|suggest)\b/i.test(input))?playerIntent(s,id,channel==='text'?input:input.replace(/\*[^*]*\*/g,' ').trim(),channel):null;
   const meeting=intent&&planAnswer(s,id,input,intent,channel);
   if(meeting){
@@ -185,6 +188,7 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
     if(direct)reply=channel==='text'?direct:'“'+direct+'”';
   }
   const row=add(s,id,requests.viaModel?'':reply,requests.viaModel?{delivery:'pending'}:{source:{backend:'builtin'}});
+  if(decision?.relationshipChange)row.relationshipChange=decision.relationshipChange;
   if(channel){quiet=true;markPhone(s,row,id,channel);}
   const conversation=recentDialogue(p,{id,label:cast[id].name},channel,quiet,{
     now:s.time,turn:s.turn,sceneStart:s.scene?.since,oneToOne:witnesses.length===1
@@ -196,7 +200,7 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
   const important=(p.important||[]).filter(m=>privateTurn||!privateMemory(m)).filter(unpinned).filter(m=>!history.some(u=>u.time===m.time&&u.text===m.text)).reverse().sort((a,b)=>score(b)-score(a)).slice(0,5).map(m=>asRemembered(p,m));
   const verb=shown?null:channel==='text'?'texted':channel==='call'?'said over the phone':action?'acted':'said';
   const request={id,row,place:s.place,room:areaKey(s),history,important,input,action,quiet,witnesses,fixed,channel,shown,initiative,conversation,questionTopic,
-    playerPlan:playerTag(intent?.decision),outcome:decision?decision.outcome:fixed?themeText(reply,id,s.config):undefined};
+    datingRequest:decision?.datingRequest,playerPlan:playerTag(intent?.decision),outcome:decision?decision.outcome:fixed?themeText(reply,id,s.config):undefined};
   if(channel)request.beside=togetherOnPhone(s,id,channel,visibleAction);
   if(channel==='call'&&request.beside?.action)playerMemory(s,id,'acted',request.beside.action);
   if(!initiative&&input)for(const other of witnesses)exchangeMemory(s,other,(shown?'Shown privately: ':'')+input.slice(0,shown?2200:channel==='text'?1800:520),request,verb);
@@ -415,7 +419,7 @@ export function dialoguePrompt(s,r){
       nearbyPhone,visiblePlayer:remote&&!nearbyPhone?undefined:{...seenForm(s,r.id,privateNature),pronouns:s.config.player.pronouns,age:s.config.player.age},
       sharedHistory:hiddenCouple?undefined:c.history,
       caregiving:c.guardian&&p.relation==='family'?{raisedThePlayer:true,whatYouKnow:p.knowsForm&&!privateNature?s.config.player.roots?.beginnings:undefined}:undefined,
-      initialRelation:hiddenCouple?'Friend':relations[p.relation][0],mood:s.scene?.tone,
+      initialRelation:hiddenCouple?'Friend':p.dating||p.loveDeclaredAt!=null?undefined:relations[p.relation][0],mood:s.scene?.tone,
       scenePremise:!remote&&s.scene?.guests.includes(r.id)?s.scene.premise:undefined,
       romance:romantic?{pace:s.config.romance,stage:romanceStage(s,r.id),arc:arcOf(s,r.id).desc,arcDetails:s.scene?.arcNotes?.[r.id],dynamic:dynamics[s.scene?.dynamic||'organic'][1]}:'Platonic',
       day:day(s.time),time:clock(s.time),place:onReturn?'In transit':remote?(spots[location[1]]?.name||'Elsewhere'):s.trip?'In transit to '+spots[s.trip.to].name:spots[s.place].name,
@@ -430,7 +434,8 @@ export function dialoguePrompt(s,r){
       plansWithPlayer:plans,
       ...personalContext(s,r),
       pinnedMemories:dialoguePins(p,!r.quiet&&r.witnesses.length>1),commitments:s.config.atlas?socialNotes(s,r.id):undefined,
-      relationship:hiddenCouple?'Friendly':roleNote(s,r.id)||bond(p),nameToldToYou:p.knownName||null,lastingMemories:r.important,
+      relationship:hiddenCouple?'Friendly':roleNote(s,r.id)||(romantic&&p.loveDeclaredAt!=null&&(r.quiet||r.witnesses.length===1)?'You told them you are in love with them.':bond(p)),
+      nameToldToYou:p.knownName||null,lastingMemories:r.important,
       recentMemories:r.history.filter(m=>r.quiet||r.witnesses.length===1||!privateMemory(m)||!m.partner&&!playerLine(m)&&!/traveler|shown privately|texted:|over the phone|true (?:form|nature)/i.test(m.text)).filter(m=>!m.partner||m.partner!==r.id).slice(-10).map(m=>asRemembered(p,m)),visibleOutcomes:outcomes,
       conversation:r.conversation,initiative:r.initiative||undefined,outcome:r.outcome,departure:!remote&&farewell(r.input)||undefined,
       kind:r.shown?'shown text':remote||(r.quiet?'whisper':r.action?'visible action':'speech'),event:r.input,currentMeeting:meeting

@@ -24,7 +24,7 @@ export function characters(s){
   '<h3>People you know</h3><div class="castEntries">'+list.filter(id=>id==='player'||knownToPlayer(s.people[id])).map(entry).join('')+
   '<h3>Strangers</h3>'+list.filter(id=>id!=='player'&&!knownToPlayer(s.people[id])).map(entry).join('')+
   (s.config.atlas?choice('strangers','People around town','Browse people you haven’t met. Names stay private until you learn them.','group',icon('chev',16)):'')+'<small id="emptyCast" hidden>No matches. Try a different name or role.</small></div>',
-  canAdd?btn('author','Create a character','plus','primary'):'','actions');
+  btn('editWorld','Edit world','world','secondary')+(canAdd?btn('author','Create a character','plus','primary'):''),'actions');
  const search=$('#findCharacter');
  search.oninput=()=>{
     const q=search.value.trim().toLowerCase();

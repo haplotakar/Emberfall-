@@ -1,3 +1,5 @@
+import {editWorld,worldAction} from './world-editor.js';
+import {prepareCast,worldKey,initialCards} from './world-cast.js';
 import {roles,playerRole} from './relationship-titles.js';
 import {deviceTest} from './device-test.js';
 import {snapshot} from './snapshot.js';
@@ -57,7 +59,7 @@ import {stageTurn,resolveCheck,suggestions,addressedDraft} from './engine.js';
 import {showRoll} from './dice.js';
 import {alternateTake} from './dialogue.js';
 import {portrait,stats,refresh,setMode,currentAim,pic,display} from './screen.js';
-import {checkpoints,readSave,list,save,getPref,setPref,loadStory,erase,uid,exportSave,saveLimit} from './store.js';
+import {checkpoints,readSave,list,save,worldCast,withWorldCast,getPref,setPref,loadStory,erase,uid,exportSave,saveLimit} from './store.js';
 import {speciesOf,spellCost,knowsNature,mayCast} from './magic.js';
 import {wizard,makeAction,incomingImage} from './maker.js';
 import {respond,replaceLine,native,receivePic,startDownload,illustration,applyPicture} from './provider.js';
@@ -75,10 +77,10 @@ function callTransition(prev,next){
 }
 const mapUndos=new WeakSet();
 let s=null,mode='say',target=null,busy=false,undo=null,sessionAI=null,stored=true;
-async function commit(prior=null){
+async function commit(prior=null,change=null){
   if(!s)return;
   s.savedAt=Date.now();
-  try{await save(s,prior);stored=true;}catch(e){stored=false;toast('Could not save on this device. Export a backup in Settings.');console.error(e);}
+  try{await save(s,prior,change);stored=true;}catch(e){stored=false;toast('Could not save on this device. Export a backup in Settings.');console.error(e);}
 }
 let welcomeRevision=0,navigating=false;
 async function welcome(){
@@ -518,7 +520,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.17')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     choice('deviceTest','Device test','Time a temporary world on this device.','clock',arrow)+
     choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+
     choice('tryOutfit','Try an outfit','Compare full-length illustrations with Liora’s test card.','bag',arrow)+
@@ -540,6 +542,7 @@ function settingsPanel(){
     choice('checkpoint','Recover a checkpoint','Go back up to 12 turns without losing the current timeline.','refresh',arrow)+
     choice('export','Export current save','Contains memories, private thoughts, artwork and game state. No API keys.','journal',arrow)+
     choice('import','Import a save','Open an Emberfall JSON file as a new save.','bag',arrow)+
+    choice('editWorld','Edit world','Manage the default characters for new scenes.','world',arrow)+
     choice('clone','Customize a copy','Edit world rules, player and cast for a new timeline.','world',arrow)+managedKeys(),
     foot('saveSettings','Done','check'));
 }
@@ -552,7 +555,7 @@ function help(){
    (!s||hasPhone(s.config)?'<h3>Phone</h3><p>In modern worlds, ask for a number or give someone yours in person. Starting a scene with a text or a call establishes that contact.</p><p>Choose a contact and write a private message. Everything in the phone is sent as typed. Tap Add to turn, then add words, actions or thoughts in the scene and press Send. You can also leave the scene box blank. Tap a notification to read the reply.</p><p>Tap Show below a message, choose someone nearby and confirm. Only that message becomes part of their memory. On a call, only spoken words reach the caller. Tap Hang up to return to the room.</p><p>Use Text or Call when creating a scene to choose who contacts you first. The phone is part of the story and never uses your device contacts.</p>':'')+
    '<h3>Your world</h3><p>Tap the globe for Select scene or Exit world. Every scene keeps its own progress. The book holds your journal. Tap HP and MP to see your character, or the time to wait. The plus menu has abilities, travel and dice.</p>'+
    '<p>By default, time advances with your actions. Tap the clock → Start an activity to choose a duration and companions. Watch the time remaining as you chat. Tap the activity to pause, finish or leave early.</p>'+
-   '<p>Use Travel → Towns &amp; cities to visit a new community. A new scene can carry your memories forward or start fresh.</p>'+
+   '<p>Choose Edit world under the globe or in Select scene to manage default characters. Add someone to a saved scene without calling them into the room. A fresh timeline uses starting designs, while a continuation keeps existing relationships.</p><p>Use Travel → Towns &amp; cities to visit a new community.</p>'+
    '<h3>When someone reaches out</h3><p>A character might ask to speak or contact you by phone. Open the invitation for one reply, or tap Not now. Change the frequency in Settings. Passing time never sends an AI request.</p>'+
    '<h3>Promises and confidences</h3><p>Find informal commitments in Journal → Promises. Review a promise, open the original text, or mark what happened. For a meeting at a particular time, use Plans.</p>'+
    '<p>Choose Whisper for a secret. “You can tell everyone that the club opens Friday” gives permission to pass along that sentence as unverified news. Character memory shows how a person learned something.</p>'+
@@ -572,6 +575,7 @@ async function worlds(){
   const draft=stored?await getPref('setupDraft'):null;
   panel('World menu','<h3>'+esc(s.config.title)+'</h3>'+minor(s.scene.title+' · '+s.name)+
     choice('selectScene','Select scene','Resume a saved scene or create a new one.','journal',arrow)+
+    choice('editWorld','Edit world','Add or edit default characters.','edit',arrow)+
     choice('home','Exit world','Save your progress and return to Select world.','home',arrow)+
     choice('characters','Characters','Edit your character and everyone in this story.','group',arrow)+
     choice('facts','World details',s.config.atlas?.region||s.config.title,'map',arrow)+
@@ -587,18 +591,44 @@ async function pickScene(id){
   }
   return sceneList(await list(),id,s?.id);
 }
+async function openWorldEditor(id){
+  if(navigating||busy)return;
+  navigating=true;
+  try{
+    const active=!!s;
+    if(active){
+       await commit();
+       if(!stored)return;
+    }
+    const base=s||await loadStory(id);
+    if(!base)return toast('Select a saved world first.');
+    await editWorld(base,active,async(next,prior,name,revision)=>{
+      if(navigating||busy||active&&s!==prior)throw Error('Reopen Edit world to see the latest scene.');
+      navigating=true;
+      try{
+        await save(next,prior,{castName:name,background:!active,revision});
+        if(active){
+           s=next;undo=null;stored=true;activate(s.config);draw(false);
+        }
+      }finally{navigating=false;}
+    },source=>id?pickScene(source.id):worlds());
+  }finally{navigating=false;}
+}
 async function createScene(id,fresh){
   const base=s?.id===id?s:await loadStory(id);
   if(!base){toast('That scene is no longer available.');return;}
   if(!fresh&&(base.pending||base.pendingCheck))return openSave(id);
   // Working from the library must not activate or advance the source scene.
   // Even a fresh timeline keeps the world's ID, with independent memories.
+  const {cards}=await worldCast(base);
+  const setup=prepareCast(base.config,cards,fresh);
   wizard(fresh?'fresh':'scene',base,async next=>{
     next.world=base.world||base.id;next.id=uid();next.savedAt=Date.now();
     await load(next);
-  });
+  },null,setup);
 }
 function checkpointLabel(point){
+  if(point.beforeCastChange)return point.beforeCastChange;
   if(point.beforeMapChange)return point.beforeMapChange;
   const last=point.log.slice().reverse().find(e=>e.who==='you');
   if(last?.channel)return (last.channel==='text'?'Text to ':'Call with ')+(labelFor(point,last.peer));
@@ -661,6 +691,8 @@ async function route(key){
     case 'trial':return trialAction(k,sessionAI,forgetKey,s?.config);
     case 'home':return goHome();
     case 'retryHome':return welcome();
+    case 'editWorld':return openWorldEditor(k);
+    case 'wc':return worldAction(key);
     case 'selectScene':return pickScene(s.id);
     case 'saves':return pickScene(k);
     case 'startScene':{
@@ -704,6 +736,7 @@ async function route(key){
           if(balanceEdit!=null)setBalance(s,k||'player',balanceEdit);
           if(k&&cfg.cast[k]){
             const p=s.people[k],c=cfg.cast[k];
+            c.worldKey=worldKey(k,before);
             resetBelief(s,k,s.config.cast[k],c);
             preservePins(p,s.config.cast[k].mainCharacter,c.mainCharacter);
             p.knowsForm=knowsNature(cfg.player,c.relation,c)||!!p.sawForm||!!p.toldForm||(!s.config.cast[k].guardian&&!c.guardian&&p.knowsForm&&p.relation===c.relation);
@@ -736,7 +769,7 @@ async function route(key){
         }
         else if(a==='author'){undo=s;s=newState;target=s.last;mode='say';close();draw();await commit(undo);return;}
         else {newState.world=uid();newState.id=uid();s=newState;$('#input').value='';$('#input').style.height='';lastHidden=null;}
-        target=null;mode='say';undo=null;close();draw();await commit();
+        target=null;mode='say';undo=null;close();draw();await commit(null,cfg?null:{initialCast:initialCards(s.config)});
       },a==='resumeSetup'?await getPref('setupDraft'):null);break;
     case 'mk':await makeAction(key,sessionAI,forgetKey);break;
     case 'close':close();break;
@@ -912,7 +945,7 @@ async function route(key){
       await erase(k);if(s)await pickScene(s.id);else close();break;
     }
     case 'export':case 'compactSave':{
-      try{exportSave(s,native(),a==='compactSave');close();}
+      try{exportSave(await withWorldCast(s),native(),a==='compactSave');close();}
       catch(e){panel('Couldn’t export',minor(e.message)+minor('Your world is unchanged. A smaller backup keeps the story, character descriptions and memories and leaves out custom pictures.'),
         (a==='export'?btn('compactSave','Export without pictures','journal','primary'):'')+foot('settings','Back to settings'),'settings');}
       break;
@@ -920,7 +953,9 @@ async function route(key){
     case 'import':pickFile('.json,application/json',async file=>{
       try{
         if(file.size>saveLimit)return panel('Save too large',minor('This file exceeds the 96 MiB backup limit. Your current world is unchanged.'),foot(s?'settings':'close',s?'Back to settings':'Close'));
-        const copy=readSave(await file.text());copy.id=uid();copy.world=uid();copy.savedAt=Date.now();await load(copy);
+        const copy=readSave(await file.text()),cards=copy.defaultCast;
+        delete copy.defaultCast;
+        copy.id=uid();copy.world=uid();copy.savedAt=Date.now();await load(copy,cards);
       }catch(e){if(s)activate(s.config);panel('Unable to import','<p>Choose a valid Emberfall save file. Your current world is unchanged.</p>',foot(s?'settings':'close',s?'Back to settings':'Back'));}
     });break;
     case 'checkpoint':{
@@ -928,7 +963,7 @@ async function route(key){
       panel('Rewind',minor('Opens an earlier turn in a separate saved scene.')+(points.map((r,i)=>choice('recover:'+i,checkpointLabel(r),'Day '+day(r.time)+' · '+clock(r.time)+' · Turn '+r.turn,'journal',arrow)).join('')||'<p>Play a few turns first.</p>'),'','settings');break;
     }
     case 'recover':{
-      const copy=(await checkpoints(s.id))[+k];delete copy.beforeMapChange;copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
+      const copy=(await checkpoints(s.id))[+k];delete copy.beforeMapChange;delete copy.beforeCastChange;copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
     }
     case 'untarget':target=null;draw(false);break;
   }
@@ -954,7 +989,7 @@ bindKeyboard();
 resume().then(openPortraitLink).finally(startStudio);
 
 function doIt(text,id=null){return send({text,mode:'do',target:id});}
-async function load(copy){
+async function load(copy,initialCast){
   if(!copy)return;
   if(s&&s.id!==copy.id&&hasPhone(s.config))detach(s);
   activePopulation(copy);restoreNumbers(copy);pruneStrangers(copy);activate(copy.config);s=copy;heldScene=null;target=null;undo=null;mode='say';lastHidden=null;$('#input').value='';$('#input').style.height='';
@@ -969,7 +1004,7 @@ async function load(copy){
   // Selecting a saved scene locks navigation until its opening save finishes.
   // Keep the picker on screen for that interval. Once the scene appears,
   // a tap, message or Android Back gesture must work immediately.
-  const firstSave=commit();
+  const firstSave=commit(null,initialCast?{initialCast}:null);
   if(navigating)await firstSave;
   close();draw();
   return firstSave;

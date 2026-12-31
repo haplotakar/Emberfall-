@@ -2,6 +2,15 @@
 
 Try these scenes with built-in dialogue or your chosen model. The world engine records events and advances the clock in either mode.
 
+## Add a regular to an existing world
+
+1. Tap the globe and **Edit world**. From the welcome screen, choose your world and tap **Edit world** above your saved scenes.
+2. Tap **Add character**. Try making Mio, a bookshop owner who grew up with your character. Set her starting relationship, personality, schedule and appearance. Choose **Save default**. If you already know someone in this scene you want to keep, use **Choose from this scene** instead.
+3. To include Mio in your current story, tap **Add to scene** under her name and confirm. She follows her own schedule. You can meet her later, or choose her as an opening guest when starting a scene.
+4. Try a fresh timeline. Mio starts with the background you wrote. A promise you made yesterday belongs to the old timeline. Continue that story to keep the promise.
+
+If the editor says **In this cast**, that person already exists in the selected story. Changing a default’s name or starting relationship leaves that person’s current name and relationship alone. You can remove a default and keep playing with them in the original scene.
+
 ## Start with the local database
 
 Go to **Settings → Device test**. Test your preferred setting with a few different town sizes. The temporary world uses the same game and save code as play. It has a separate database that is removed when the test ends. [Read the timing guide](performance.md).

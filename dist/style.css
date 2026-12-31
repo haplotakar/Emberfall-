@@ -701,3 +701,33 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .testStats>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
 .testStats dt{min-width:0;color:var(--dim);font-size:.94rem}
 .testStats dd{margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* World defaults can be managed from the library or while playing. */
+.editWorld.row{background:linear-gradient(100deg,#292736,#1e2430);border-color:#4e4550}
+.castBanner:before{background:linear-gradient(90deg,#0c111ce6 0%,#0d13219e 50%,#0c111c35),linear-gradient(0deg,#141a28be,transparent)}
+.castBanner small:first-child{color:var(--gold);font-size:.75rem;letter-spacing:.07em;text-transform:uppercase;margin-bottom:3px}
+.castHeading,.defaultName,.defaultEntry>div,.defaultStatus,.castEmpty,.castNotice,.addToScene{display:flex;align-items:center}
+.castHeading{justify-content:space-between;gap:8px}
+.castHeading h3{margin:0;font:550 1.22rem/1.4 var(--text)}
+.castHeading>span{color:var(--dim);font-size:.86rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.castHeading+small{margin-top:-9px}
+.castEmpty{border:1px dashed #454c5e;border-radius:15px;flex-direction:column;text-align:center;padding:26px 18px;gap:7px}
+.castEmpty>svg,.defaultName>svg{color:var(--gold)}
+.castEmpty>svg{margin-bottom:3px}
+.defaultList{display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.defaultEntry{min-width:0;background:#1d2330;border:1px solid #353c4b;border-radius:14px}
+.defaultName{gap:12px;text-align:left;min-width:0;flex:1;padding:13px 12px;justify-content:flex-start}
+.defaultName>span:last-of-type{flex:1;min-width:0;overflow-wrap:anywhere}
+.defaultName .face{flex-shrink:0}
+.defaultName small{margin-top:3px}
+.defaultEntry .ib{border-left:1px solid #353c4b;border-radius:0;width:46px;margin-right:2px}
+.defaultStatus{overflow-wrap:anywhere;border-top:1px solid var(--line);gap:6px;font-size:.86rem;color:var(--dim);padding:8px 14px}
+.defaultStatus svg,.castNotice{color:#92d7c8}
+.addToScene{width:100%;margin:-7px 0;font-weight:600;color:var(--gold)}
+.addToScene svg{color:inherit;width:17px}
+.castNotice{gap:8px;background:#152e31;border:1px solid #265052;border-radius:12px;font-size:.91rem;padding:11px 13px;overflow-wrap:anywhere}
+@media(max-width:370px){
+ .defaultName{gap:9px;padding:10px}
+ .defaultName .face{width:36px;height:36px}
+ .pfoot:has([data-act="wc:new"],[data-act="editWorld"],[data-act="wc:confirm"],[data-act="wc:removeNow"],[data-act="mk:doneChar"]) button{padding-inline:10px;gap:5px;font-size:.9rem}
+}

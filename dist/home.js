@@ -69,7 +69,7 @@ export function paintHome(entries,draft,error=false){
 export function sceneList(entries,id,current=null){
  const group=groupWorlds(entries).find(g=>g.some(e=>e.id===id));
  if(!group)return;
- const head=group[0],from=group.find(e=>e.id===current)||head;
+ const from=group.find(e=>e.id===current)||group.find(e=>e.id===id)||group[0];
  const heading='<div class="worldBanner"><img src="'+esc(coverArt(from))+'" alt=""><div>'+
     '<b>'+esc(from.title)+'</b><small>'+esc([presets[from.preset]?.title,from.player].filter(Boolean).join(' · '))+'</small></div></div>';
  const scenes=group.map((e,i)=>{
@@ -83,7 +83,7 @@ export function sceneList(entries,id,current=null){
     '<b>'+esc(e.scene)+'</b><small>'+esc(info)+'</small></span>'+icon(active?'check':'chev',17)+'</button>'+
     (active?'':ib('remove:'+e.id,'trash','Delete saved scene '+e.scene))+'</div>';
  }).join('');
- panel('Select scene',heading+scenes,
+ panel('Select scene',heading+choice('editWorld:'+from.id,'Edit world','Add or edit default characters.','edit',icon('chev',17),'editWorld')+scenes,
     btn(current?'home':'close','Exit world','back','secondary')+btn('startScene:'+from.id,'New scene','plus','primary'),
     current?'worlds':'');
 }
@@ -91,8 +91,8 @@ export function startSceneMenu(entry){
   const locked=task(entry);
   panel('New scene','<h3>'+esc(entry.title)+'</h3>'+
     (locked?choice('load:'+entry.id,'Finish the current turn',locked+' · '+entry.scene,'chat',icon('chev',17)):
-      choice('scene:'+entry.id,'Continue from '+entry.scene,'Keep your cast, memories, inventory and time.','journal',icon('chev',17)))+
-    choice('fresh:'+entry.id,'Start a fresh timeline','Use the same rules and character designs. Reset events and memories.','refresh',icon('chev',17))+
+      choice('scene:'+entry.id,'Continue from '+entry.scene,'Keep your progress. Add any new default characters.','journal',icon('chev',17)))+
+    choice('fresh:'+entry.id,'Start a fresh timeline','Use the world’s rules and default characters. Reset events and memories.','refresh',icon('chev',17))+
     '<small>The current scene stays saved. You can return to it at any time.</small>','','saves:'+entry.id);
 
 }

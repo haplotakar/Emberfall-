@@ -1,3 +1,4 @@
+import {initialCards,inWorld,worldId,bundleDefaults,validateDefaultCast} from './world-cast.js';
 import {weeks} from './weekly.js';
 import {checkPastime} from './pastimes.js';
 import {checkPeerLinks} from './peer-bonds.js';
@@ -36,6 +37,37 @@ export async function setPref(key,value){
   if(value===null)prefs.delete(key);else prefs.put(value,key);
   await done(tx);
 }
+// One versioned default cast per world, outside any one timeline's turns.
+// Nothing here enters a character's prompt or the rewind stack.
+const castKey=world=>'defaultCast:'+world;
+export async function worldCast(s){
+  const saved=await getPref(castKey(worldId(s)));
+  return saved||{revision:null,cards:initialCards(s.config)};
+}
+export async function saveWorldCast(s,revision,cards){
+  const db=await openDB(),tx=db.transaction(['prefs','library'],'readwrite');
+  const prefs=tx.objectStore('prefs'),key=castKey(worldId(s));
+  const entry=tx.objectStore('library').get(s.id),current=prefs.get(key);
+  const record={revision:uid(),cards};
+  let stale=false;
+  current.onsuccess=()=>{
+    // Another tab may have changed the list or deleted the source scene.
+    const row=entry.result;
+    if(!row||worldId(row)!==worldId(s)||(current.result?.revision??null)!==revision){
+      stale=true;tx.abort();return;
+    }
+    prefs.put(record,key);
+  };
+  try{await done(tx);}catch(error){
+    if(stale)throw Error('This world changed. Reopen Edit world to see the latest cast.');
+    throw error;
+  }
+  return record;
+}
+export async function withWorldCast(s){
+  const record=await worldCast(s);
+  return bundleDefaults(s,record.cards);
+}
 export async function list(){
   const entries=await request((await openDB()).transaction('library').objectStore('library').getAll());
   return entries.sort((a,b)=>b.updated-a.updated);
@@ -46,6 +78,7 @@ let lastFrame;
 const recordRange=id=>IDBKeyRange.bound([id,''],[id,'\uffff']);
 function rewindPoint(prior,s,change){
   const withoutArt={...prior,config:{...prior.config,placeImages:undefined,player:stripCard(prior.config.player),cast:Object.fromEntries(Object.entries(prior.config.cast).map(([k,c])=>[k,stripCard(c)]))}};
+  if(change?.castName)withoutArt.beforeCastChange='Before adding '+change.castName;
   if(change?.key){
     const key=change.key;
     const original=prior.config.locations?.[key]||(!prior.config.atlas&&presets[prior.config.preset].names[placeKeys(prior.config).indexOf(key)]);
@@ -57,6 +90,7 @@ function rewindPoint(prior,s,change){
   }
   return withoutArt;
 }
+const versions=new WeakMap();
 export async function save(s,prior=null,change=null){
   s.id||=uid();s.world||=uid();
   const id=s.id,live=splitFrame(s),before=prior?.id===id?splitFrame(rewindPoint(prior,s,change)):null;
@@ -67,29 +101,47 @@ export async function save(s,prior=null,change=null){
   let next,failure;
   function write(header,legacy){
     try{
-      const change=nextFrames(header,lastFrame?.id===id?lastFrame:null,uid(),live,before,legacy?readStack(legacy):[]);
+      const frame=nextFrames(header,lastFrame?.id===id?lastFrame:null,uid(),live,before,legacy?readStack(legacy):[]);
       // The old head, individual memory records and rewinds are replaced
       // together only after all new parts have been prepared.
       if(!indexed(header)&&header){
          records.delete(recordRange(id));
          prefs.delete('auto:'+id);
       }
-      for(const [key,version] of change.deletes)records.delete([id,key,version]);
-      for(const row of change.writes)records.put(row,[id,row.key,row.version]);
-      scenes.put(change.header,id);
-      tr.objectStore('library').put(entry,id);
-      prefs.put(id,'active');
-      next={id,...change.cache};
+      for(const [key,version] of frame.deletes)records.delete([id,key,version]);
+      for(const row of frame.writes)records.put(row,[id,row.key,row.version]);
+      scenes.put(frame.header,id);
+      if(change?.background){
+        const library=tr.objectStore('library'),old=library.get(id);
+        old.onsuccess=()=>{
+          if(!old.result||worldId(old.result)!==s.world){failure=Error('This scene has changed. Reopen Edit world.');tr.abort();return;}
+          library.put({...entry,updated:old.result.updated},id);
+        };
+      }else{
+        tr.objectStore('library').put(entry,id);
+        prefs.put(id,'active');
+      }
+      if(change?.initialCast)prefs.add({revision:uid(),cards:change.initialCast},castKey(s.world));
+      next={id,...frame.cache};
     }catch(e){failure=e;tr.abort();}
   }
   query.onsuccess=()=>{
     const header=query.result;
+    if(change?.castName&&(!header||versions.get(prior)!==header.token)){
+      failure=Error('This scene has changed. Reopen Edit world.');tr.abort();return;
+    }
+    if(change?.castName){
+      const current=prefs.get(castKey(s.world));
+      current.onsuccess=()=>{
+        if((current.result?.revision??null)!==change.revision){failure=Error('The defaults changed. Reopen Edit world.');tr.abort();}
+      };
+    }
     if(!header||indexed(header))return write(header);
     const legacy=prefs.get('auto:'+id);
     legacy.onsuccess=()=>write(header,legacy.result);
   };
   try{await done(tr);}catch(e){throw failure||e;}
-  lastFrame=next;
+  lastFrame=next;versions.set(s,next.token);
 }
 async function readFrames(id,history=false){
   const db=await openDB(),tx=db.transaction(['scenes','memories','prefs']);
@@ -129,7 +181,7 @@ async function readFrames(id,history=false){
      return parts.frames.map(index=>joinFrame(index,(key,version)=>items.get(key+'|'+version)));
   }
   const result=joinFrame(parts.index,key=>cache.parts[key]);
-  lastFrame=cache;
+  lastFrame=cache;versions.set(result,cache.token);
   return result;
 }
 export async function loadStory(id){return readFrames(id);}
@@ -138,7 +190,15 @@ export async function erase(id){
   const prefs=tr.objectStore('prefs'),active=prefs.get('active');
   active.onsuccess=()=>{if(active.result===id)prefs.delete('active');};
   prefs.delete('auto:'+id);
-  tr.objectStore('library').delete(id);tr.objectStore('scenes').delete(id);
+  const library=tr.objectStore('library'),before=library.get(id);
+  library.delete(id);
+  const remaining=library.getAll();
+  remaining.onsuccess=()=>{
+    if(!before.result)return;
+    const world=worldId(before.result);
+    if(!remaining.result.some(row=>worldId(row)===world))prefs.delete(castKey(world));
+  };
+  tr.objectStore('scenes').delete(id);
   tr.objectStore('memories').delete(recordRange(id));await done(tr);
   if(lastFrame?.id===id)lastFrame=null;
 }
@@ -215,6 +275,7 @@ export function readSave(raw){
   const checkPic=person=>valid((!person.illustration||/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(person.illustration))&&typeof person.portrait==='string'&&(!person.portrait||portraitKeys.includes(person.portrait)||/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(person.portrait)));
   checkPic(c.player);valid(validWallet(c.player.wallet));
   const keys=Object.keys(c.cast);
+  validateDefaultCast(s,valid,checkPic);
   if(s.socialRounds)valid(Array.isArray(s.socialRounds)&&s.socialRounds.length<=48&&s.socialRounds.every(r=>
     typeof r.key==='string'&&r.key.length<650&&r.key.split(',').every(id=>keys.includes(id))&&Number.isInteger(r.round)&&r.round>=0&&r.round<64));
   valid((c.atlas?keys.every(k=>!core.includes(k))||core.every(k=>keys.includes(k)):core.every(k=>keys.includes(k)))&&keys.length<=64&&Object.keys(people).every(k=>keys.includes(k)));
@@ -249,7 +310,7 @@ export function readSave(raw){
     valid(typeof title==='string'&&Number.isSafeInteger(bonus)&&bonus>=0&&bonus<=100&&Number.isSafeInteger(dc)&&dc>=1&&dc<=100&&t&&typeof t.text==='string'&&t.text.length<=2500&&['say','do'].includes(t.mode)&&(!t.target||keys.includes(t.target)));
   }
   if(!core.every(k=>keys.includes(k)))valid(s.quest.free&&s.quest.resolved&&sc.kind!=='letter');
-  validateExtras(s,valid);
+  validateExtras(s,valid,s.defaultCast?.map(card=>inWorld(c,card)));
   validateTowns(s,valid);
   checkPopulation(s,valid);
   checkPastime(s,valid);

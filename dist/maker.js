@@ -1,3 +1,4 @@
+import {registerDefault} from './world-cast.js';
 import {titleAndStage} from './relationship-titles.js';
 import {weeks} from './weekly.js';
 import {snapshot} from './snapshot.js';
@@ -35,6 +36,7 @@ import {portraitModels,checkCatalog,defaultImage,validModel,supportsReference,ch
 import {apiPortrait,imageReference,native,applyPicture,illustration,portraitPrompt,receivePic,storyDraft,portraitFromFile} from './provider.js';
 
 let cfg,pc,sc,original,context,callback,pageId,editing,routeEditor,genre,selector,portraitDraft,formArt=false;
+let castWarning='';
 let nameStyle='world',nameFormat='given',suggestedNames=[],afterGender,sourcePicture='';
 const go=(act,label,cls='primary',ic='')=>btn('mk:'+act,label,ic,cls);
 const main=(title,content,next,label,prev='',other='')=>{panel(title,content,other+go(next,label),prev?'mk:'+prev:'',true);};
@@ -67,19 +69,21 @@ function err(message){
   let el=$('.pbody .error');if(!el){el=document.createElement('div');el.className='error';$('.pbody').prepend(el);}
   el.textContent=message;el.scrollIntoView({block:'nearest'});
 }
-export function wizard(action,s,finish,draft=null){
+export function wizard(action,s,finish,draft=null,options={}){
   cashDraft=null;balanceEdit=null;original=s;incomingCard=null;artStyle=preferredArt();context=draft?.context||action;editing='player';portraitDraft=null;formArt=false;sourcePicture='';nameStyle='world';nameFormat='given';
   drafting=['create','clone'].includes(context);
+  castWarning=options.skipped?.length?'Some defaults could not join this scene. '+options.skipped.map(x=>x.name+' ('+x.reason.toLowerCase()+')').join(', ')+'.':'';
   callback=async(story,updated)=>{
     const completed=drafting;drafting=false;clearTimeout(draftTimer);
     await finish(story,updated,balanceEdit);
     if(completed)await setPref('setupDraft',null).catch(()=>{});
   };
-  cfg=action==='create'||draft?blankConfig():structuredClone(s.config);
+  cfg=action==='create'||draft?blankConfig():structuredClone(options.config||s.config);
   pc=cfg.player;sc=sceneDefaults(cfg,action==='scene');if(sc.kind==='letter')sc.kind='daily';genre='All';selector=null;
   if(draft)return resumeSetup(draft);
   if(action==='scene'&&cfg.atlas)sc.place=s.place;
   if(action==='scene'||action==='fresh')return scenes();
+  if(action==='default')return addPerson(options.card);
   if(action==='author')return addPerson();
   if(action.startsWith('change:')){editing=action.split(':')[1];cfg.cast[editing].mana=s.people[editing].mana;return character();}
   if(action==='playerEdit'){pc.mana=s.mana;return character();}
@@ -210,7 +214,10 @@ function character(){
         (cfg.atlas?'':!core.includes(editing)?sel('route','Daily routine',{elara:'Host',marcus:'Patrol',nia:'Deliveries',darius:'Trade'},c.route):desc('This founding character has a regular job in town.')))+
       (mana?sections('pools','Mana pool · '+c.maxMana.toLocaleString()+' MP',mana):'');
   }
-  main(player?'Your character':'Edit character',body,player?lock?'savePlayer':'cast':'doneChar',player?lock?'Save character':'Meet your cast':'Save character',player?lock?'':'rules':context.startsWith('change:')||context==='author'?'':'castBack',go('random','Randomize','secondary','dice'));
+  if(context==='default'){
+    panel('Default character',desc('Choose their starting design and relationship for new scenes. Current stories keep their own version.')+body,
+      go('random','Randomize','secondary','dice')+go('doneChar','Save default','primary','check'),'wc:main',true);
+  }else main(player?'Your character':'Edit character',body,player?lock?'savePlayer':'cast':'doneChar',player?lock?'Save character':'Meet your cast':'Save character',player?lock?'':'rules':context.startsWith('change:')||context==='author'?'':'castBack',go('random','Randomize','secondary','dice'));
   if(!player&&!updating){
     const update=()=>{
       const preview={...c};read(preview);
@@ -263,9 +270,16 @@ function saveCardFile(){
  link.download='Emberfall-'+who().name.replace(/[^\p{L}\p{N}_ -]/gu,'').slice(0,42)+'-card.json';
  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
 }
-function addPerson(){
+function addPerson(design){
   const n=nextId(cfg);editing=n;portraitDraft=null;formArt=false;
-  cfg.cast[n]={...extraPerson(0),name:'',role:'',appearance:'',personality:'',portrait:'',dere:'Natural',week:'auto',...(context==='author'?{town:currentTown(original)}:{}),base:roleKey(cfg,'work',context==='author'?currentTown(original):local)||'',routine:'day',resides:false};
+  if(design){
+    cfg.cast[n]=structuredClone(design);
+    return character();
+  }
+  const live=context==='author'||context==='default';
+  cfg.cast[n]={...extraPerson(0),name:'',role:'',appearance:'',personality:'',portrait:'',dere:'Natural',week:'auto',
+    worldKey:uid(),...(['author','fresh','scene'].includes(context)?{sceneOnly:true}:{}),
+    ...(live&&cfg.atlas?{town:currentTown(original)}:{}),base:cfg.atlas?roleKey(cfg,'work',live?currentTown(original):local)||'':'',routine:'day',resides:false};
   setGender(cfg.cast[n],'');
   character();
 }
@@ -375,7 +389,7 @@ function portraitResult(photo){
 }
 
 export function incomingImage(src){
-  if($('#panel').open&&['generate','review','portraits','character'].includes(pageId))return receivePic(src).then(portraitResult);
+  if($('#panel').open&&$('#panel [data-act^="mk:"]')&&['generate','review','portraits','character'].includes(pageId))return receivePic(src).then(portraitResult);
   return false;
 }
 function makeContact(){
@@ -394,7 +408,7 @@ function sceneWithContacts(viaModel){
   // elapsed turn or "met here" memory belongs to the previous scene.
   const base=snapshot(original);
   for(const id of added){
-    if(introduce(base,cfg.cast[id],{source:'contact'})!==id)throw Error('Unable to add this contact.');
+    if(registerDefault(base,cfg.cast[id])!==id)throw Error('Unable to add this character.');
   }
   return buildScene({...cfg,cast:base.config.cast},sc,base,viaModel);
 }
@@ -424,7 +438,7 @@ function scenes(){
   const label=standalone?(sc.contactMode==='text'?'Text message':'Incoming call'):sc.kind==='local'?cfg.atlas.lead.title:openers[sc.kind][0];
   const intro=standalone?'Start by phone, or choose a story and add a text or call to it.':sc.kind==='local'?cfg.atlas.lead.message:openers[sc.kind][1];
   const inRoom=list.filter(([id])=>!remote||sc.contactId!==id);
-  main('New scene',stage(1,2)+'<h3>'+esc(cfg.title)+'</h3>'+choice('mk:stories',label,intro,standalone?sc.contactMode==='call'?'phone':'message':mission?'do':'journal',icon('chev'))+
+  main('New scene',stage(1,2)+'<h3>'+esc(cfg.title)+'</h3>'+(castWarning?noteText(castWarning):'')+choice('mk:stories',label,intro,standalone?sc.contactMode==='call'?'phone':'message':mission?'do':'journal',icon('chev'))+
     go('askStory','Shape this story','light','feather')+field('title','Scene title',sc.title,'maxlength=58 placeholder="'+esc(label)+'"')+
     (story?desc('The mystery begins in the evening with the keeper and guard. Choose another story to set the location, time and guests.'):
     columns(sel('place','Starting location',Object.fromEntries(placeKeys(cfg).map(k=>[k,titleBy(k)])),sc.place),sel('time','Start time',{...(sc.follow?{same:'Continue now'}:{}),'07:00':'Morning','12:00':'Noon','16:00':'Afternoon','19:42':'Evening','22:00':'Night','00:00':'Midnight'},sc.time))+
@@ -434,7 +448,7 @@ function scenes(){
     sel('tone','Tone',tones,sc.tone)+
     area('premise','Scene notes',sc.premise,'The storm has cut us off. There’s a rumor about a stranger…',1200)+
     sections('opening','Write or generate an opening',area('opening','Opening narration',sc.opening,'Leave blank to generate from your selections.',1200)+go('draft','Generate opening','secondary','spark')+desc('Uses the built-in storyteller unless you have connected an AI.')))+
-    desc(sc.follow?'Continues this timeline in a new save. Your previous scene stays available.':'Starts with your world’s original relationships.'),'romance','Story preferences',context==='create'||context==='clone'?'castBack':'',go('playDefault','Play now','secondary'));
+    desc(sc.follow?'Keeps this timeline’s people and memories. New default characters begin with their own routines.':'Starts with your world’s default characters and starting relationships.'),'romance','Story preferences',context==='create'||context==='clone'?'castBack':'',go('playDefault','Play now','secondary'));
 }
 function browse(type,filter='',restore=false){
   pageId='browse';selector=type;
@@ -566,6 +580,7 @@ async function executeAction(key,session,forgetKey){
           if(!['text','call'].includes(sc.contactMode))sc.contactMode='text';
           scenes();$('.openingPhone')?.scrollIntoView({block:'start'});break;
         }
+        if(context==='default'){await callback(null,who());break;}
         if(context==='author'){
           const story=snapshot(original);
           delete story.lastReply;

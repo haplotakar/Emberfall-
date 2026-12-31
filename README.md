@@ -6,9 +6,17 @@ A single-player anime role-playing prototype for Android and modern browsers. Yo
 
 ## Start playing
 
-Choose **New world**, answer the setting and character questions, then start a scene. There are no preloaded stories or mandatory characters. Returning players choose a world and then a scene. In play, the globe opens **Select scene** and **Exit world**. Branch from a scene to carry its history forward, or start a fresh timeline under the same world rules.
+Choose **New world**, answer the setting and character questions, then start a scene. There are no preloaded stories or mandatory characters. Returning players choose a world and then a scene. In play, tap the globe for **Select scene**, **Edit world** or **Exit world**. Branch from a scene to carry its history forward, or start a fresh timeline under the same world rules.
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
+
+## Edit the default cast in 0.3.17
+
+Open a saved world and tap **Edit world** on the scene picker, or tap the **globe → Edit world** during play. Choose **Add character**, design or import a card and tap **Save default**. **Choose from this scene** lets you reuse an existing character. On older saves, the editor starts with the characters you designed in the selected story. A world can also have an empty cast.
+
+- For an existing story, check **Selected scene** and tap **Add to scene** under the new character. This gives them a routine and a place in the cast. The clock stays put. Use **Rewind** to undo that addition.
+- A fresh timeline starts with the current defaults. Choose the opening guests separately under **Who’s here?** A continuation keeps the people in its history and adds missing defaults where there is room.
+- Tap a default to change the design for future scenes. Removing or editing a default leaves the people, memories and relationships in saved stories intact. To change a person who is already in your story, edit their live character card.
 
 ## Player names in memories in 0.3.16
 
@@ -146,7 +154,7 @@ The Android package serves its bundled files from a stable, app-private origin. 
 
 One read/write transaction updates a scene and its last twelve rewind points. The timeline indexes immutable versions of individual people, configuration, large art strings and population pages. Unchanged records can be reused. Every record is scoped to one scene. An aborted transaction preserves the previous head. Older single-record saves upgrade on their next successful save. Erasing a scene removes its records and checkpoints.
 
-**Export current save** writes one portable JSON scene with private thoughts and phone history. Keep it private. It excludes credentials and the rewind stack. A 96 MiB limit applies. Android stages the backup in chunks to avoid a large single bridge call. If a large illustrated export fails, the smaller backup option omits custom pictures. Importing adds a new timeline. Keep a backup before uninstalling, clearing app data or changing devices.
+**Export current save** writes one portable JSON scene with private thoughts, phone history and the world’s default character designs. Keep it private. It excludes credentials and the rewind stack. A 96 MiB limit applies. Android stages the backup in chunks to avoid a large single bridge call. If a large illustrated export fails, the smaller backup option omits custom pictures. Importing adds a new timeline. Keep a backup before uninstalling, clearing app data or changing devices.
 
 ## Providers and privacy
 
@@ -185,12 +193,14 @@ node test/decisions-stress.mjs
 node test/population-stress.mjs
 node test/device-benchmark.cjs
 node test/turn-benchmark.cjs
-for suite in home scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
+for suite in home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
 
 The device test uses the Android content security policy. The save-frames test injects a quota error during a multi-store transaction, checks valid references after 22 timeline changes, verifies two independent caches, reloads 12 rewind points and proves that deleting one world leaves the other intact. The population stress test compares all 120 resident pages after a single week skip and 10,080 one-minute updates.
+
+Pass the extracted 0.3.16 assets to `node test/world-defaults.cjs path/to/old/assets` to exercise an in-place upgrade. It opens two worlds with identical names and different casts, adds a character to one scene, and checks fresh starts and continuations. The world storage test covers conflicting edits, rollback, backups and last-scene deletion.
 
 The map rollback test interrupts a browser database transaction after the scene and private memories have been written. It checks the editor, the save and the rewind list before retrying the change.
 

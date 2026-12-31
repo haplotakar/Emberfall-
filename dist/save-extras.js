@@ -26,7 +26,7 @@ const short=(t,n)=>text(t,n)&&t.trim().length>0;
 const range=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const picture=data=>text(data,12000000)&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(data);
 const member=(o,key)=>typeof key==='string'&&Object.hasOwn(o,key);
-export function validateExtras(s,valid){
+export function validateExtras(s,valid,defaults=[]){
  const c=s.config,places=placeKeys(c),stage=k=>places.includes(k);
  const actor=id=>member(c.cast,id)&&member(s.people,id),person=id=>id==='player'||actor(id);
  const sc=s.scene,phone=s.phone;
@@ -121,7 +121,7 @@ export function validateExtras(s,valid){
  }
  if(c.placeImages!=null)valid(map(c.placeImages)&&Object.entries(c.placeImages).every(([k,image])=>stage(k)&&picture(image)));
  if(s.nature!=null)valid(map(s.nature)&&Object.entries(s.nature).every(([id,belief])=>person(id)&&member(awarenessModes,belief)));
- for(const card of [c.player,...Object.values(c.cast)]){
+ for(const card of [c.player,...Object.values(c.cast),...defaults]){
    if(card.homeKey!=null)valid(card!==c.player&&typeof card.homeKey==='string'&&stage(card.homeKey)&&residence(c,card.homeKey)&&!card.resides);
    if(card.awareness!=null)valid(member(awarenessModes,card.awareness));
    if(card.guardian!=null)valid(typeof card.guardian==='boolean');

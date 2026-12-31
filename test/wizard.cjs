@@ -14,5 +14,12 @@ const {webview,shot,errors}=require('./mobile.cjs'),assert=require('node:assert/
  await p.locator('#input').fill('*I transform*');await p.locator('#send').click();await shot(p,'Dragon');
  const stats=await p.locator('#side').innerText();assert.ok(stats.includes('4,900'),stats);
  await p.reload();await require('./mobile.cjs').selectLatest(p);await p.getByText('4,900',{exact:false}).first().waitFor({state:'visible'});
- console.log('Wizard, dragon mana and save passed');await browser.close();assert.deepEqual(errors,[]);
+ const defaults=await p.evaluate(async()=>{
+   const db=await import('./store.js');
+   const story=await db.loadStory(await db.getPref('active'));
+   const record=await db.worldCast(story);
+   return {stored:!!record.revision,names:record.cards.map(c=>c.name),unique:new Set(record.cards.map(c=>c.worldKey)).size};
+ });
+ assert.deepEqual(defaults,{stored:true,names:['Iris','Fynn'],unique:2});
+ console.log('Wizard, dragon mana, starting defaults and save passed');await browser.close();assert.deepEqual(errors,[]);
 })().catch(e=>{console.error(e,errors);process.exit(1)});

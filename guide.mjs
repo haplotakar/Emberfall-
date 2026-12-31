@@ -29,6 +29,16 @@ The test builds a temporary town, simulates fourteen days, times twenty one-minu
 5. Send a message like **\\*I fold the letter.\\* (I recognize that seal.) Did anyone else see this?** Text inside asterisks describes visible action. Parentheses hold private thoughts. The rest is speech. Address someone by tapping their portrait. Use Whisper when only that listener should hear.
 6. The narrator describes the consequences. When the game calls for a check, roll the on-screen die or enter your own result. Watch health and mana on your character sheet. You can also change the roll mode in Settings.
 
+## Add default characters to a world
+
+From the welcome screen, choose your world and tap **Edit world** on the scene picker. During play, tap the **globe → Edit world**. On a save from before 0.3.17, start with the scene whose cast you want to reuse.
+
+1. Tap **Add character** to create or import a card. Choose their starting relationship and other details, then tap **Save default**. To reuse someone you know, tap **Choose from this scene** and review their card.
+2. To include them in a saved story, check **Selected scene** if shown. Tap **Add to scene** beneath their name and confirm. They follow their own routine. No time passes and there’s no forced introduction. **Rewind** can undo this step.
+3. A fresh timeline uses your latest defaults. Choose who is in the room under **Who’s here?** A continuation keeps each existing character’s progress and adds missing defaults as space allows. A scene has room for 64 detailed characters.
+
+Tap a name to change the default design. The trash button removes a default from future starting casts. Both actions leave saved characters and their memories intact. You can leave the list empty. **Settings → Export current save** includes the world’s default designs with the selected story.
+
 ## A living town
 
 - In **World rules**, choose a **Local population target** from 1,000 to 50,000. About 90% are there when the timeline opens. The rest arrive over two game weeks, or one week for a wave of newcomers.

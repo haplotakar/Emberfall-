@@ -731,3 +731,48 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
  .defaultName .face{width:36px;height:36px}
  .pfoot:has([data-act="wc:new"],[data-act="editWorld"],[data-act="wc:confirm"],[data-act="wc:removeNow"],[data-act="mk:doneChar"]) button{padding-inline:10px;gap:5px;font-size:.9rem}
 }
+
+/* Connections between members of the starting cast. */
+.tieDoor{background:linear-gradient(108deg,#282738,#1e2532);border-color:#51495b}
+.tieDoor b{color:#ffdfa7}
+.tieStack{display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere;min-width:0}
+.tieStack>h3{margin:0;line-height:1.34}
+.tieStack h3+small,.tiePrivacy+small{margin-top:-9px}
+.tieFaces,.tiePick{display:grid;align-items:start;gap:12px;min-width:0}
+.tieFaces{grid-template-columns:minmax(0,1fr) 18% minmax(0,1fr);padding:16px 8px 14px;border-radius:16px;border:1px solid #484353;gap:5px;background:radial-gradient(ellipse at 50% 0,#48304d77,transparent 79%),#1e2330}
+.tieFaces>div{display:flex;align-items:center;flex-direction:column;gap:9px;text-align:center;line-height:1.28;overflow-wrap:anywhere;min-width:0}
+.tieFaces .face{align-self:center;width:64px;height:64px;border:2px solid var(--gold);box-shadow:0 4px 16px #0a0d18aa}
+.tieFaces b{font:550 1.05rem/1.4 var(--text)}
+.tieThread{position:relative;margin-top:31px;height:1px;display:flex;align-items:center;justify-content:center;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.tieThread:before,.tieThread:after{content:"";height:4px;width:4px;border-radius:50%;background:var(--gold)}
+.tieThread i{width:12px;height:12px;border:1px solid var(--gold);margin-inline:7px;transform:rotate(45deg);background:#413447;box-shadow:inset 0 0 0 3px #413447,inset 0 0 0 6px var(--gold)}
+.tiePick{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tieStack select{text-overflow:ellipsis}
+.tieStack textarea{min-height:86px;scroll-margin:46px}
+.tieNote,.tiePrivacy{display:flex;align-items:center;gap:10px;color:var(--gold)}
+.tieNote{margin-top:-4px;background:#f6cb8c0c;border-left:2px solid #aa804d;border-radius:0 8px 8px 0;padding:10px 12px}
+.tieNote small{color:#f0d8b9}
+.tiePrivacy{padding-top:16px;border-top:1px solid var(--line)}
+.tieRemove{color:#ffacab}
+.tieRow{background:#1e2431;border:1px solid #373f4f;border-radius:14px;overflow:hidden}
+.tieRow>button:first-child{display:flex;gap:13px;width:100%;padding:14px 12px;align-items:center;justify-content:flex-start;text-align:left;line-height:1.4}
+.tieRow>button:first-child>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.tieRow>button:first-child small:first-of-type,.tieRow>button>svg{color:var(--gold)}
+.tieRow>small,.tieApply{width:100%;border-top:1px solid #343b49;text-align:center;padding:10px}
+.tieApply{font-weight:550;color:var(--gold);min-height:46px;background:#232731}
+.tieCurrent{display:flex;align-items:center;justify-content:center;gap:6px;color:#92d7c8}
+.tieNav{display:flex;justify-content:space-between;align-items:center;gap:7px}
+.tieNav small{flex:1;text-align:center;line-height:1.25}
+.tieNav button{min-height:44px;padding:7px 11px}
+.tieHeads{display:flex;flex:none}
+.tieHeads .face{width:38px;height:38px;align-self:center;background-color:#262c39;border-color:#eabe81}
+.tieHeads .face+.face{margin-left:-11px;box-shadow:-2px 0 0 0 #1e2431}
+.pfoot:has([data-act^="cl:"]) button{min-height:48px}
+@media(max-width:379px){
+ .tiePick{grid-template-columns:1fr}
+ .tieFaces .face{width:54px;height:54px}
+ .tieThread{margin-top:26px}
+ .tieHeads .face{width:32px;height:32px}
+ .pfoot:has([data-act^="cl:"]) button{padding-inline:8px;font-size:.9rem;gap:5px}
+ .pfoot:has([data-act^="cl:"]) button svg{display:none}
+}

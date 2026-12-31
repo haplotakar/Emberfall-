@@ -30,7 +30,8 @@ export function perspective(s,r,location){
    // has a relationship with, or has been introduced to, that actor.
    const others=r.witnesses.filter(k=>k!==id&&cast[k]);
    if(others.length)scene.inEarshot=others.slice(0,6).map(k=>{
-     const known=life.encounters.some(e=>e.other===k)||life.contacts[k]>=45;
+     const tie=p.castTies?.[k];
+     const known=life.encounters.some(e=>e.other===k)||(!tie?.quiet&&(!!tie||life.contacts[k]>=45));
      const role=shieldBackground(s,k,cast[k]).role;
      return known?cast[k].name+' ('+role+')':role;
    });

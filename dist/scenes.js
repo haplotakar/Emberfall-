@@ -1,4 +1,5 @@
 import {snapshot} from './snapshot.js';
+import {linksOf,editableCards,seedConnections} from './cast-links.js';
 import {introduceByName,labelFor} from './connections.js';
 import {activePopulation} from './population.js';
 import {startKey,placeKeys,storyKey} from './map.js';
@@ -83,7 +84,10 @@ export function buildScene(cfg,options,prev=null,viaModel=false){
   sc.since=s.time;sc.until=s.time+(letter?0:90);
   s.scene=sc;s.place=sc.place;s.hereSince=s.time;delete s.outreach;delete s.room;delete s.awaitAddress;
   if(config.atlas)activePopulation(s);
-  if(!linked)planDay(s,cast);
+  if(!linked){
+    seedConnections(s,linksOf(editableCards(s.config)));
+    planDay(s,cast);
+  }
   for(const key of ids){delete s.people[key].visit;if(sc.guests.includes(key))delete s.people[key].dismissed;}
   delete s.discovery;
   if(!letter){

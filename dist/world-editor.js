@@ -5,6 +5,8 @@ import {core,sceneFile,relations,presets} from './settings.js';
 import {startingCommitments,knownToPlayer} from './connections.js';
 import {titleFor} from './relationship-titles.js';
 import {wizard} from './maker.js';
+import {linksOf,keepLinks,withLinks,applyConnection,touching} from './cast-links.js';
+import {openLinks,linkButton} from './links-ui.js';
 import {list,loadStory,worldCast,saveWorldCast} from './store.js';
 import {worldId,worldKey,defaultLimit,startingCard,defaultCard,inWorld,matchCard,prepareCast,addToScene} from './world-cast.js';
 
@@ -59,6 +61,7 @@ function render(message='',focus=-1){
  panel('Edit world',banner+picker+
    '<div class="castHeading"><h3>Default characters</h3><span>'+cards.length+' / '+limit+'</span></div>'+
    secondary(subtitle)+(message?'<div class="castNotice" role="status">'+icon('check',17)+esc(message)+'</div>':'')+
+   (cards.length?linkButton('wc:links',cards):'')+
    (cards.length>5?searchBox:'')+
    (cards.length?'<div class="defaultList">'+rows+'</div><small id="noDefaults" hidden>No matches.</small>':
      '<div class="castEmpty">'+icon('group',28)+'<b>No default characters yet</b>'+secondary('Create someone or import a character card. You can also start a scene alone.')+'</div>')+
@@ -103,7 +106,7 @@ function design(index,existing){
  const basis=old?inWorld(cfg,old):existing?startingCard(cfg,existing):null;
  // Give the normal wizard a private copy of only the other starting designs.
  const {config}=prepareCast(cfg,cards.filter((_,i)=>i!==index),true);
- wizard('default',source,async(_,card)=>{
+ wizard('default',source,async(_,card,balance,links)=>{
     if(owner!==editor)return;
     const issue=matchCard(config,card);
     if(issue.id||issue.reason)throw Error('Choose a unique name for this default character.');
@@ -111,8 +114,8 @@ function design(index,existing){
       throw Error('This name is already in the scene. Choose that character from the scene or enter a different name.');
     const next=cards.slice(),at=old?index:cards.length;
     next[at]=defaultCard(cfg,card);
-    if(await persist(owner,next))render(card.name+' saved as a default.',at);
- },null,{config,card:basis});
+    if(await persist(owner,withLinks(next,links)))render(card.name+' saved as a default.',at);
+ },null,{config,card:basis,connections:linksOf(cards)});
 }
 export async function editWorld(source,active,onApply,done){
  const [record,rows]=await Promise.all([worldCast(source),list()]);
@@ -129,16 +132,33 @@ export async function worldAction(key){
  try{
    if(action==='done'){editor=null;return owner.done(source);}
    if(action==='main')return render();
+   if(action==='links')return openLinks(cards,{
+      active:source,
+      async save(next){
+        if(!await persist(owner,next))throw Error('Reopen Edit world to see the latest changes.');
+      },
+      async apply(tie,name){
+        if(owner!==editor||owner.locked)throw Error('Reopen Edit world to see the latest scene.');
+        owner.locked=true;
+        try{
+          const prior=owner.source,next=applyConnection(prior,tie);
+          await owner.onApply(next,prior,name,owner.record.revision,true);
+          owner.source=next;return next;
+        }finally{owner.locked=false;}
+      },
+      done:()=>render()
+   });
    if(action==='new')return design(-1);
    if(action==='choose')return chooseFromScene();
    if(action==='use'&&available().some(([id])=>id===value))return design(-1,value);
    if(!card)return;
    if(action==='edit')return design(index);
    if(action==='remove')return panel('Remove default?', '<p>Remove '+esc(card.name)+' from the starting cast of '+esc(source.config.title)+'?</p>'+
+       (touching(cards,card.worldKey).length?secondary('Their starting connections and notes will also be removed from the defaults.'):'')+
        secondary('They stay in existing scenes with their memories and relationships. Continuations keep anyone already in the story.'),
        btn(back,'Cancel','','secondary')+btn('wc:removeNow:'+index,'Remove default','trash','danger'),back);
    if(action==='removeNow'){
-     if(await persist(owner,cards.filter((_,i)=>i!==index)))render(card.name+' removed from defaults.');
+     if(await persist(owner,keepLinks(cards.filter((_,i)=>i!==index))))render(card.name+' removed from defaults.');
    }
    if(action==='add')return panel('Add to scene?', '<p>Add '+esc(card.name)+' to '+esc(source.scene.title)+'?</p>'+
        secondary('They follow their own routine. The clock stays put and there’s no forced introduction. Use Rewind to go back to before they joined.'),
@@ -146,7 +166,7 @@ export async function worldAction(key){
    if(action==='confirm'){
       owner.locked=true;
       try{
-        const next=addToScene(source,card);
+        const next=addToScene(source,card,cards);
         await owner.onApply(next,source,card.name,owner.record.revision);
         if(owner===editor){owner.source=next;render(card.name+' added to '+next.scene.title+'.',index);}
       }finally{owner.locked=false;}

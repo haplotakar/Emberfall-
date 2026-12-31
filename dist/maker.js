@@ -1,4 +1,6 @@
 import {registerDefault} from './world-cast.js';
+import {openLinks,linkButton} from './links-ui.js';
+import {linksOf,keepLinks,withLinks,copyLinks,editableCards,worldKey,seedConnections,validateLinks} from './cast-links.js';
 import {titleAndStage} from './relationship-titles.js';
 import {weeks} from './weekly.js';
 import {snapshot} from './snapshot.js';
@@ -36,7 +38,7 @@ import {portraitModels,checkCatalog,defaultImage,validModel,supportsReference,ch
 import {apiPortrait,imageReference,native,applyPicture,illustration,portraitPrompt,receivePic,storyDraft,portraitFromFile} from './provider.js';
 
 let cfg,pc,sc,original,context,callback,pageId,editing,routeEditor,genre,selector,portraitDraft,formArt=false;
-let castWarning='';
+let castWarning='',pendingLinks=[];
 let nameStyle='world',nameFormat='given',suggestedNames=[],afterGender,sourcePicture='';
 const go=(act,label,cls='primary',ic='')=>btn('mk:'+act,label,ic,cls);
 const main=(title,content,next,label,prev='',other='')=>{panel(title,content,other+go(next,label),prev?'mk:'+prev:'',true);};
@@ -72,10 +74,11 @@ function err(message){
 export function wizard(action,s,finish,draft=null,options={}){
   cashDraft=null;balanceEdit=null;original=s;incomingCard=null;artStyle=preferredArt();context=draft?.context||action;editing='player';portraitDraft=null;formArt=false;sourcePicture='';nameStyle='world';nameFormat='given';
   drafting=['create','clone'].includes(context);
+  pendingLinks=options.connections||[];
   castWarning=options.skipped?.length?'Some defaults could not join this scene. '+options.skipped.map(x=>x.name+' ('+x.reason.toLowerCase()+')').join(', ')+'.':'';
   callback=async(story,updated)=>{
     const completed=drafting;drafting=false;clearTimeout(draftTimer);
-    await finish(story,updated,balanceEdit);
+    await finish(story,updated,balanceEdit,context==='default'?linksOf(editableCards(cfg)):undefined);
     if(completed)await setPref('setupDraft',null).catch(()=>{});
   };
   cfg=action==='create'||draft?blankConfig():structuredClone(options.config||s.config);
@@ -192,7 +195,9 @@ function character(){
       '<div class="pills">'+['Start over','Find a way home','Seek adventure','Make friends','Protect someone'].map(g=>go('goal:'+g,g,pc.goal===g?'active':'')).join('')+'</div>'+
       field('goal','What do you want?',c.goal,'maxlength=180');
   }else{
-    body+=field('role','Role',c.role,'maxlength=48')+cashLine+
+    body+=field('role','Role',c.role,'maxlength=48')+
+      ((context==='default'||drafting)&&!core.includes(editing)&&!c.sceneOnly?
+        linkButton('mk:links',editableCards(cfg),worldKey(editing,c)):'')+cashLine+
       (hasPhone(cfg)?toggle('sharedNumber','Already exchanged numbers',!!c.sharedNumber,'Add this person to your phone from the start. Otherwise you can exchange numbers in the story.'):'')+
       toggle('mainCharacter','Main character',!!c.mainCharacter,'Remember 500 recent and 2,000 important moments, plus 20 pins and a longer searchable history.')+go('askCast','Explore their background','secondary','journal')+lineage+formFields+appearance+
       (c.species!=='Human'||c.hidden?area('trueLook','True form',c.trueLook,'Their natural features…',3000):'')+
@@ -272,15 +277,15 @@ function saveCardFile(){
 }
 function addPerson(design){
   const n=nextId(cfg);editing=n;portraitDraft=null;formArt=false;
-  if(design){
-    cfg.cast[n]=structuredClone(design);
-    return character();
+  if(design)cfg.cast[n]=structuredClone(design);
+  else{
+    const live=context==='author'||context==='default';
+    cfg.cast[n]={...extraPerson(0),name:'',role:'',appearance:'',personality:'',portrait:'',dere:'Natural',week:'auto',
+      worldKey:uid(),...(['author','fresh','scene'].includes(context)?{sceneOnly:true}:{}),
+      ...(live&&cfg.atlas?{town:currentTown(original)}:{}),base:cfg.atlas?roleKey(cfg,'work',live?currentTown(original):local)||'':'',routine:'day',resides:false};
+    setGender(cfg.cast[n],'');
   }
-  const live=context==='author'||context==='default';
-  cfg.cast[n]={...extraPerson(0),name:'',role:'',appearance:'',personality:'',portrait:'',dere:'Natural',week:'auto',
-    worldKey:uid(),...(['author','fresh','scene'].includes(context)?{sceneOnly:true}:{}),
-    ...(live&&cfg.atlas?{town:currentTown(original)}:{}),base:cfg.atlas?roleKey(cfg,'work',live?currentTown(original):local)||'':'',routine:'day',resides:false};
-  setGender(cfg.cast[n],'');
+  if(context==='default')copyLinks(cfg,withLinks(editableCards(cfg),pendingLinks));
   character();
 }
 function castPage(){
@@ -288,6 +293,7 @@ function castPage(){
   const people=Object.entries(cfg.cast);
   main('Your cast',stage(4,4)+'<h3>Who’s in your world?</h3>'+desc(pc.name+' · '+formatMoney(cfg,startingMoney(cfg,pc,true)))+
     (people.length?desc('Tap a character to edit their appearance, voice, schedule or history.'):noteText('You can begin on your own. Add anyone you already know, or meet new people as you play.'))+
+    (editableCards(cfg).length>=2?linkButton('mk:network',editableCards(cfg)):'')+
     people.map(([key,c])=>'<div class="linepair"><button type="button" data-act="mk:edit:'+key+'" class="row">'+portrait(c)+'<span><b>'+esc(c.name)+'</b> · '+esc(c.role)+'<small>'+esc(c.relation==='partner'?titleAndStage(startingCommitments[c.commitment||'dating'],c):relations[c.relation][0])+' · '+esc(c.dere)+' · '+esc(formatMoney(cfg,startingMoney(cfg,c,false)))+'</small></span>'+icon('edit',17)+'</button>'+(!core.includes(key)?topbutton('remove:'+key,'close','Remove character'):'')+'</div>').join('')+
     (people.length<64?go('add','Add a character','secondary','plus'):'')+
     (cfg.atlas?desc('New people · '+encounterModes[cfg.encounters]):desc('These characters belong to the optional example.')),'sceneSetup',people.length?'Choose a scene':'Continue solo','heroBack');
@@ -408,8 +414,10 @@ function sceneWithContacts(viaModel){
   // elapsed turn or "met here" memory belongs to the previous scene.
   const base=snapshot(original);
   for(const id of added){
-    if(registerDefault(base,cfg.cast[id])!==id)throw Error('Unable to add this character.');
+    const design={...cfg.cast[id]};delete design.castLinks;
+    if(registerDefault(base,design)!==id)throw Error('Unable to add this character.');
   }
+  seedConnections(base,pendingLinks,added);
   return buildScene({...cfg,cast:base.config.cast},sc,base,viaModel);
 }
 function chooseOpening(mode,fromList=false){
@@ -571,7 +579,22 @@ async function executeAction(key,session,forgetKey){
         if(pageId==='character')saveCharacter();castPage();break;
       case 'addContact':makeContact();break;
       case 'add':addPerson();break;
-      case 'remove':delete cfg.cast[v];castPage();break;
+      case 'links':case 'network':{
+        const individual=a==='links';
+        if(individual){
+          saveCharacter();
+          if(!who().name?.trim())return err('Name this character before choosing connections.');
+        }
+        const list=editableCards(cfg),focus=individual?worldKey(editing,who()):null;
+        copyLinks(cfg,list);
+        const scroll=$('.pbody').scrollTop;
+        openLinks(list,{focus,design:context==='default',
+          save:async cards=>{copyLinks(cfg,cards);saveSetup(true);},
+          done:()=>{if(individual)character();else castPage();$('.pbody').scrollTop=scroll;saveSetup();}
+        });
+        break;
+      }
+      case 'remove':delete cfg.cast[v];copyLinks(cfg,keepLinks(editableCards(cfg)));castPage();break;
       case 'doneChar':saveCharacter();if(validChar()){
         if(sc.draftContact===editing){
           delete sc.draftContact;
@@ -592,6 +615,7 @@ async function executeAction(key,session,forgetKey){
         const names=[pc,...Object.values(cfg.cast)].map(c=>c.name.trim().toLowerCase());
         if(names.some(n=>!n)||names.length!==new Set(names).size)return err('Each character needs a unique name.');
         if(Object.values(cfg.cast).some(c=>!sexOf(c)&&cfg.atlas))return err('Pick a gender for each character first.');
+        validateLinks(editableCards(cfg));
         sc=sceneDefaults(cfg);if(sc.kind==='letter')sc.kind='daily';trimFocus();scenes();break;
       }
       case 'sceneBack':if(pageId==='romance')read(sc);scenes();break;
@@ -971,9 +995,9 @@ function queueDraft(){
   if(!drafting)return;
   clearTimeout(draftTimer);draftTimer=setTimeout(saveSetup,420);
 }
-function saveSetup(){
+function saveSetup(fromConnections=false){
   clearTimeout(draftTimer);
-  if(!drafting||!$('#panel').open||!$('#panel [data-act^="mk:"]'))return;
+  if(!drafting||!$('#panel').open||!fromConnections&&!$('#panel [data-act^="mk:"]'))return;
   if(pageId==='rules')captureRules();
   if(pageId==='character'&&$('[data-field=name]'))saveCharacter();
   if(pageId==='scene'||pageId==='romance')read(sc);

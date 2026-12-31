@@ -1,3 +1,5 @@
+import {blocksRomance,linkPair} from './cast-links.js';
+export {linkPair};
 import {titleFor} from './relationship-titles.js';
 import {seedOf} from './names.js';
 import {townOf,townInfo,local} from './locality.js';
@@ -11,7 +13,7 @@ const stageGaps=[0,1,4,14,12,90,45];
 const oldEnough=(r,t)=>t-r.since>=day*stageGaps[r.stage];
 function available(s,id,other){
  const p=s.people[id];
- if(p.dating||p.confessed||p.noRomance||p.relation==='family'||s.config.romance==='off'||s.scene?.newRomance===false)return false;
+ if(blocksRomance(p,other)||p.dating||p.confessed||p.noRomance||p.relation==='family'||s.config.romance==='off'||s.scene?.newRomance===false)return false;
  if(p.life.peer?.stage>=4&&(s.config.cast[other]?.residentId!==p.life.peer.person||townOf(s.config,s.config.cast[id])!==townOf(s.config,s.config.cast[other])))return false;
  return !Object.entries(p.life.connections||{}).some(([key,r])=>key!==other&&r.stage>=4);
 }
@@ -25,14 +27,6 @@ function willing(s,id,other,r){
    if(seedOf([s.config.populationSeed,'interest',id,other].join('|'))%10>=3)return false;
  }
  return seedOf([s.config.populationSeed,id,other,r.stage,Math.floor(s.time/day)].join('|'))%10<4;
-}
-export function linkPair(s,a,b,stage,turns=1){
- const changed={at:s.time,days:1,since:s.time,turns,stage};
- for(const [one,other] of [[a,b],[b,a]]){
-   const links=s.people[one].life.connections??={};
-   links[other]={...changed};
-   if(stage>=5)s.people[one].life.partnerId=other;
- }
 }
 export function peerExchange(s,a,b,delta){
  const x=s.people[a].life,y=s.people[b].life;
@@ -58,9 +52,9 @@ export function peerExchange(s,a,b,delta){
  Object.assign(y.connections[a],r);
  return next?stage:0;
 }
-export function peerContext(s,id){
+export function peerContext(s,id,privateTurn=true){
  const p=s.people[id],links=p.life.connections,other=p.life.partnerId;
- if(!links||!other)return;
+ if(!links||!other||!privateTurn&&p.castTies?.[other]?.quiet)return;
  const card=s.config.cast[other],relationship=peerStages[links[other].stage];
  return {name:card.name,relationship,title:titleFor(relationship,card)};
 }

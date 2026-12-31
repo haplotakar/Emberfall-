@@ -2,6 +2,7 @@ import {initialCards,inWorld,worldId,bundleDefaults,validateDefaultCast} from '.
 import {weeks} from './weekly.js';
 import {checkPastime} from './pastimes.js';
 import {checkPeerLinks} from './peer-bonds.js';
+import {validateLinks} from './cast-links.js';
 import {validateTowns} from './towns.js';
 import {pruneStrangers} from './stranger-memory.js';
 import {validateConnections,restoreNumbers} from './connections.js';
@@ -45,6 +46,7 @@ export async function worldCast(s){
   return saved||{revision:null,cards:initialCards(s.config)};
 }
 export async function saveWorldCast(s,revision,cards){
+  validateLinks(cards);
   const db=await openDB(),tx=db.transaction(['prefs','library'],'readwrite');
   const prefs=tx.objectStore('prefs'),key=castKey(worldId(s));
   const entry=tx.objectStore('library').get(s.id),current=prefs.get(key);
@@ -78,7 +80,7 @@ let lastFrame;
 const recordRange=id=>IDBKeyRange.bound([id,''],[id,'\uffff']);
 function rewindPoint(prior,s,change){
   const withoutArt={...prior,config:{...prior.config,placeImages:undefined,player:stripCard(prior.config.player),cast:Object.fromEntries(Object.entries(prior.config.cast).map(([k,c])=>[k,stripCard(c)]))}};
-  if(change?.castName)withoutArt.beforeCastChange='Before adding '+change.castName;
+  if(change?.castName)withoutArt.beforeCastChange=change.connection?'Before connecting '+change.castName:'Before adding '+change.castName;
   if(change?.key){
     const key=change.key;
     const original=prior.config.locations?.[key]||(!prior.config.atlas&&presets[prior.config.preset].names[placeKeys(prior.config).indexOf(key)]);

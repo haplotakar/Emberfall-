@@ -1,3 +1,5 @@
+import {worldKey,linksOf,keepLinks,seedConnections,validateLinks,validateSceneLinks} from './cast-links.js';
+export {worldKey};
 // A world shares starting cards. A scene owns its people, their knowledge,
 // money, decisions, phone, visits and current relationships. guest0 is a
 // local seat and may refer to entirely different people on two branches.
@@ -16,8 +18,6 @@ import {introduce,nextId} from './encounters.js';
 export const castLimit=64;
 const normal=value=>value.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
 export const worldId=s=>s.world||s.id;
-export const worldKey=(id,c)=>c.worldKey||(c.residentId!=null?
-  'resident:'+(c.town||local)+':'+c.residentId:'original:'+id+':'+normal(c.name));
 const fixed=cfg=>Object.entries(cfg.cast).filter(([id])=>core.includes(id));
 export const defaultLimit=cfg=>castLimit-fixed(cfg).length;
 
@@ -33,8 +33,8 @@ export function startingCard(cfg,id){
 export function initialCards(cfg){
  // Older worlds don't have a shared cast. Only designs made by the player
  // become defaults. A generated stranger must be deliberately selected.
- return Object.keys(cfg.cast).filter(id=>!core.includes(id)&&!cfg.cast[id].generated&&!cfg.cast[id].sceneOnly)
-   .map(id=>defaultCard(cfg,startingCard(cfg,id)));
+ return keepLinks(Object.keys(cfg.cast).filter(id=>!core.includes(id)&&!cfg.cast[id].generated&&!cfg.cast[id].sceneOnly)
+   .map(id=>defaultCard(cfg,startingCard(cfg,id))));
 }
 export function defaultCard(cfg,card){
  const c={...card};
@@ -85,7 +85,12 @@ export function prepareCast(cfg,cards,fresh){
    cast[key]=card;
    added.push(key);
  }
- return {config,added,skipped};
+ // Only connections between characters that joined can become active.
+ if(fresh){
+    const keys=new Set(Object.entries(cast).map(([id,c])=>worldKey(id,c)));
+    for(const c of Object.values(cast))if(c.castLinks)c.castLinks=c.castLinks.filter(x=>keys.has(x.to));
+ }
+ return {config,added,skipped,connections:linksOf(cards)};
 }
 export function registerDefault(s,card){
  const id=introduce(s,card,{source:'contact'});
@@ -98,14 +103,16 @@ export function registerDefault(s,card){
  }
  return id;
 }
-export function addToScene(original,design){
+export function addToScene(original,design,defaults=[design]){
  const card=inWorld(original.config,design),{id,reason}=matchCard(original.config,card);
  if(id||reason)throw Error(reason||'This character is already in the scene.');
  if(original.pending||original.pendingCheck||original.invite||original.trip||original.phone?.active)
     throw Error('Finish the pending turn, call or journey before adding a character here.');
  const next=snapshot(original);
  try{
-    registerDefault(next,card);
+    delete card.castLinks;
+    const added=registerDefault(next,card);
+    seedConnections(next,linksOf(defaults),[added]);
     // No simulated time, greeting, automatic visit or conversation.
     // A previous reply cannot be regenerated against a changed cast.
     delete next.lastReply;
@@ -147,8 +154,11 @@ export function validateDefaultCast(s,valid,checkPic){
     valid(!identities.has(key));identities.add(key);
     if(card.sceneOnly!=null)valid(typeof card.sceneOnly==='boolean');
   }
+  try{validateLinks(keys.map(id=>({...c.cast[id],worldKey:worldKey(id,c.cast[id])})));}catch{valid(false);}
+  validateSceneLinks(s,valid);
   if(s.defaultCast!=null){
     valid(Array.isArray(s.defaultCast)&&s.defaultCast.length<=defaultLimit(c));
+    try{validateLinks(s.defaultCast);}catch{valid(false);}
     const ids=new Set(),names=new Set();
     for(const card of s.defaultCast){
       valid(card&&identity(card)&&!ids.has(card.worldKey)&&core.includes(card.route));

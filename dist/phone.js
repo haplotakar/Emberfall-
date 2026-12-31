@@ -222,12 +222,13 @@ export function phoneRecall(s,id,words){
  if(shown)return 'I remember what you showed me. '+line.slice(0,230);
  return (incoming?'I said':'You said')+' “'+strip(line).slice(0,195)+'”. Is that the one you mean?';
 }
+import {connectionAnswer} from './cast-links.js';
 export function phoneReply(s,id,spoken,mode){
  const c=cast[id],p=s.people[id],a=spoken.toLowerCase().replaceAll('’',"'");
  const onCall=mode==='call';
  const pick=(...lines)=>lines[(p.topics[mode]||0)%lines.length];
  const [,place,task]=activity(id,s.time,s);
- const remembered=phoneRecall(s,id,spoken),direct=characterLine(s,id,spoken,mode);
+ const remembered=phoneRecall(s,id,spoken),direct=connectionAnswer(s,id,spoken,true)||characterLine(s,id,spoken,mode);
  const when=spoken.match(/\b(?:at|by|around|about|before|after)\s+((?:[0-2]?\d(?::[0-5]\d)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight)(?:\s?(?:am|pm|o'clock|o’clock))?)\b/i)?.[1];
  const name=offeredName(spoken);
  let line;

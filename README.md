@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Connect characters in 0.3.18
+
+During creation, open **Your cast → Character connections**. For an existing world, open **Edit world → Character connections**. Choose two default characters and one of 22 presets or **Custom connection**. Add their shared history and optionally give each one a different fact about the other. **Has heard of the other** starts with one person recognizing the other from a distance.
+
+A new scene starts with those connections. For a story already in progress, select the scene and use **Add to this scene** under a connection. You can undo this through **Rewind**. Editing a default leaves earned trust and memories in continuing stories intact.
+
 ## Edit the default cast in 0.3.17
 
 Open a saved world and tap **Edit world** on the scene picker, or tap the **globe → Edit world** during play. Choose **Add character**, design or import a card and tap **Save default**. **Choose from this scene** lets you reuse an existing character. On older saves, the editor starts with the characters you designed in the selected story. A world can also have an empty cast.

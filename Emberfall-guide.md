@@ -33,6 +33,20 @@ From the welcome screen, choose your world and tap **Edit world** on the scene p
 
 Tap a name to change the default design. The trash button removes a default from future starting casts. Both actions leave saved characters and their memories intact. You can leave the list empty. **Settings → Export current save** includes the world’s default designs with the selected story.
 
+## Give characters a shared past
+
+In a new world, make at least two people in **Your cast**. Tap **Character connections** there or in a character’s editor. For a saved world, use **Edit world → Character connections**.
+
+1. Tap **Add connection**. Choose who comes first and second. For **Parent & adult child**, the first person is the parent. For **Mentor & student**, the first person is the mentor. **Custom connection** lets you name both roles separately.
+2. Write what both remember in **Shared history**. For example, Kaede and Mio grew up in the same apartment building and buried a time capsule on the roof.
+3. Under **Personal knowledge**, write a different detail for each person. Kaede knows Mio writes novels under a pen name. Mio knows Kaede wants to study art in Kyoto. Leave either side blank if you want. The speaker’s private notes can inform one-on-one conversations, whispers, calls and texts. The notes stay out of group prompts. **Keep the connection private** also hides the pair’s role and shared history from group prompts. A model can still improvise or refer to something someone said aloud earlier.
+4. For a person who knows of someone without ever meeting them, choose **Has heard of the other**. Only the first person starts with that knowledge. Their first actual exchange turns the connection into an acquaintance.
+5. Tap **Save connection**. When working inside a character editor, save the character too. Choosing a connection never adds someone to the player’s phone.
+
+Fresh scenes use the world defaults. To add a connection to an existing story, use **Edit world**, select the scene and add both characters to its cast first. Under the connection, tap **Add to this scene** or **Update in this scene** and confirm. The change keeps shared time and earned trust. **Rewind** can restore the prior scene. Removing a connection from the defaults leaves existing stories intact.
+
+A character can have many ties, with one designed connection per pair and one committed cast partner at a time. Family and mentor ties stay platonic. The editor keeps the player’s relationship with each character separate. A character file contains their individual design. Use **Export current save** to carry the whole network, including personal notes, to another installation. Treat that backup as private.
+
 ## A living town
 
 - In **World rules**, choose a **Local population target** from 1,000 to 50,000. About 90% are there when the timeline opens. The rest arrive over two game weeks, or one week for a wave of newcomers.

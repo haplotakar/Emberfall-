@@ -1,4 +1,5 @@
 import {editWorld,worldAction} from './world-editor.js';
+import {linkAction} from './links-ui.js';
 import {prepareCast,worldKey,initialCards} from './world-cast.js';
 import {roles,playerRole} from './relationship-titles.js';
 import {deviceTest} from './device-test.js';
@@ -520,7 +521,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.17')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.18')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     choice('deviceTest','Device test','Time a temporary world on this device.','clock',arrow)+
     choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+
     choice('tryOutfit','Try an outfit','Compare full-length illustrations with Liora’s test card.','bag',arrow)+
@@ -542,7 +543,7 @@ function settingsPanel(){
     choice('checkpoint','Recover a checkpoint','Go back up to 12 turns without losing the current timeline.','refresh',arrow)+
     choice('export','Export current save','Contains memories, private thoughts, artwork and game state. No API keys.','journal',arrow)+
     choice('import','Import a save','Open an Emberfall JSON file as a new save.','bag',arrow)+
-    choice('editWorld','Edit world','Manage the default characters for new scenes.','world',arrow)+
+    choice('editWorld','Edit world','Manage default characters and connections.','world',arrow)+
     choice('clone','Customize a copy','Edit world rules, player and cast for a new timeline.','world',arrow)+managedKeys(),
     foot('saveSettings','Done','check'));
 }
@@ -575,7 +576,7 @@ async function worlds(){
   const draft=stored?await getPref('setupDraft'):null;
   panel('World menu','<h3>'+esc(s.config.title)+'</h3>'+minor(s.scene.title+' · '+s.name)+
     choice('selectScene','Select scene','Resume a saved scene or create a new one.','journal',arrow)+
-    choice('editWorld','Edit world','Add or edit default characters.','edit',arrow)+
+    choice('editWorld','Edit world','Edit default characters and connections.','edit',arrow)+
     choice('home','Exit world','Save your progress and return to Select world.','home',arrow)+
     choice('characters','Characters','Edit your character and everyone in this story.','group',arrow)+
     choice('facts','World details',s.config.atlas?.region||s.config.title,'map',arrow)+
@@ -602,11 +603,11 @@ async function openWorldEditor(id){
     }
     const base=s||await loadStory(id);
     if(!base)return toast('Select a saved world first.');
-    await editWorld(base,active,async(next,prior,name,revision)=>{
+    await editWorld(base,active,async(next,prior,name,revision,connection=false)=>{
       if(navigating||busy||active&&s!==prior)throw Error('Reopen Edit world to see the latest scene.');
       navigating=true;
       try{
-        await save(next,prior,{castName:name,background:!active,revision});
+        await save(next,prior,{castName:name,background:!active,revision,connection});
         if(active){
            s=next;undo=null;stored=true;activate(s.config);draw(false);
         }
@@ -693,6 +694,7 @@ async function route(key){
     case 'retryHome':return welcome();
     case 'editWorld':return openWorldEditor(k);
     case 'wc':return worldAction(key);
+    case 'cl':return linkAction(key);
     case 'selectScene':return pickScene(s.id);
     case 'saves':return pickScene(k);
     case 'startScene':{
@@ -732,6 +734,8 @@ async function route(key){
       wizard(a==='change'?key:a,s,async (newState,cfg,balanceEdit)=>{
         if(cfg){
           const before=k?s.config.cast[k]:s.config.player,after=k?cfg.cast[k]:cfg.player;
+          if(k&&after.relation==='partner'&&before.relation!=='partner'&&s.people[k]?.life?.partnerId)
+             throw Error(before.name+' already has a partner in this story.');
           renameVoice(s,k||'player',before.name,after.name);
           if(balanceEdit!=null)setBalance(s,k||'player',balanceEdit);
           if(k&&cfg.cast[k]){

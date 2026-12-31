@@ -2,6 +2,7 @@ import {asRemembered,playerLine} from './memory-names.js';
 import {roleNote} from './relationship-titles.js';
 import {activityContext as currentPastime} from './pastimes.js';
 import {peerContext} from './peer-bonds.js';
+import {castKnowledge,castGuidance,connectionAnswer} from './cast-links.js';
 import {townAt,currentTown,townInfo,townOf,localLocations} from './locality.js';
 import {contactRequest,contactAnswer,knownToPlayer} from './connections.js';
 import {placeKind,roleKey,isAddress} from './map.js';
@@ -254,6 +255,8 @@ export function talk(s,id,raw,requests,action=false){
     }
     const historyLine=heritageReply(s,id,a);
     if(historyLine){fixed=true;return historyLine;}
+    const tie=connectionAnswer(s,id,raw,quiet||present(s).length===1);
+    if(tie)return '“'+tie+'”';
     const direct=characterLine(s,id,raw);
     if(direct)return '“'+direct+'”';
     const daily=socialAnswer(s,id,a);
@@ -377,11 +380,12 @@ export function talk(s,id,raw,requests,action=false){
 export function dialoguePrompt(s,r){
   const hiddenCouple=!r.quiet&&r.witnesses.length>1&&discreet(s,r.id);
   const c=shieldBackground(s,r.id,inCostume(cast[r.id],garment(s,r.id))),p=s.people[r.id],romantic=!hiddenCouple&&eligible(s,r.id);
+  const connections=castKnowledge(s,r);
   const identity={
     name:c.name,age:c.age,role:c.role,gender:c.gender,pronouns:c.pronouns,
     personality:c.voice,style:c.style,archetype:c.dere,traits:vibeOf(s,r.id)[0],
     voiceNotes:c.answers,exampleLine:c.sample,priority:c.goal,interest:c.interest,
-    ownFunds:formatMoney(s.config,p.life.money),partner:peerContext(s,r.id),
+    ownFunds:formatMoney(s.config,p.life.money),partner:peerContext(s,r.id,r.quiet||r.witnesses.length===1),
     ...selfDescription(s,r.id,c),currentOutfit:c.outfits&&s.trip?.flyer!==r.id?garment(s,r.id).name:undefined,childhood:knownRoots(s,r.id),appearance:s.trip?.flyer===r.id?c.trueLook||'In dragon form':c.appearance,background:c.background
   };
   // Only effects of this action witnessed in the speaker's current location.
@@ -401,9 +405,9 @@ export function dialoguePrompt(s,r){
   const instructions=actorInstructions({actor:c.name,channel:remote,nearbyPhone,privateTurn:r.quiet||r.witnesses.length===1,shown:r.shown,initiative:r.initiative,
     goodbye:!remote&&farewell(r.input),romantic,fixed:r.fixed,lookup:!!plans,meeting,trip:!!s.trip});
   if(!remote&&!farewell(r.input)&&!r.enRoute)holdConversation(s,r.id);
-  return [{role:'system',content:instructions},
+  return [{role:'system',content:instructions+(connections?castGuidance:'')},
     {role:'user',content:JSON.stringify({
-      characterCard:shieldBackground(s,r.id,identity),voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
+      characterCard:shieldBackground(s,r.id,identity),castConnections:connections,voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
       yourHome:homeContext(s.config,r.id),
       town:onReturn?'In transit':townInfo(s.config,ownTown)?.city,
       neighborhood:!onReturn&&s.config.atlas?Object.fromEntries(localLocations(s.config,ownTown).filter(([k])=>placeKind(s.config,k)!=='veil'&&!isAddress(s.config,k))):undefined,

@@ -182,7 +182,11 @@ function rememberExchange(s,e,place,listeners,memory,add,visible){
  }
  const milestone=peerExchange(s,a,b,delta);
  if(milestone>=2){
-   for(const [one,other] of [[a,b],[b,a]])memory(s,one,'My connection with '+s.config.cast[other].name+' · '+peerStages[milestone]+'.','important',place);
+   for(const [one,other] of [[a,b],[b,a]]){
+     const secret=s.people[one].castTies?.[other]?.quiet;
+     const entry=memory(s,one,'My connection with '+s.config.cast[other].name+' · '+peerStages[milestone]+'.',secret?'private':'important',place);
+     if(secret&&entry)entry.partner=other;
+   }
  }
  if(!important&&delta>=0){
    // Offhand news is relayed only to a trusted conversational partner.

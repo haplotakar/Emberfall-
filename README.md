@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Acting on clues in 0.3.24
+
+Try **Power outage** in a modern world. Ask `Kaede, what do we do? *I glance toward the exit.*` if Kaede is in the room. She can answer while the light reveals a clue. You can keep talking or try `*I follow the emergency lights to the exit.*` A deliberate attempt can resolve the incident. Inspecting an elevator button, taking a step back from a robber or showing a wallet leaves the next decision with you.
+
+A robber can refer to a specific price already spoken. Checking on a friend gives them a chance to answer for themselves. **Cancel action** restores a pending message from an older build if you want to revise it.
+
 ## Chat during incidents in 0.3.23
 
 Start a scene with **+ → Start an incident** or continue an incident in an older save. Write `*I step between Kaede and the robber.* How much do you need? (I watch the exit.)` Tap **Cast** to speak privately or give someone present a turn. **My move** sets the skill, goal and optional outcomes for your next message. A character’s actions can change your options. If a witness actually calls for help, you can wait for it. If an opponent stands down, you can hear them out or let them go.
@@ -233,6 +239,8 @@ for suite in incident-chat incident-offline incidents staged-incident story-thre
   node "test/$suite.cjs" || exit 1
 done
 ```
+
+Run `node test/incident-update.cjs PATH` with 0.3.23 assets to recover a pending observation, hear a witness respond, reload and deliberately resolve the situation. `node test/dialogue-wire.mjs CLASSPATH` compares Android and JavaScript requests, including all 30 incident types. Compile `test/DialogueWire.java` and `test/RecallTest.java` with the app classes, putting a host `org.json` jar first on the runtime classpath. The test captures the POST locally.
 
 Run `node test/incident-upgrade.cjs PATH` with 0.3.22 assets to resume a pending encounter in the same database, complete an automatic three-person response and verify payment, Rewind and a separate unaffected save. The Android UI tests use scripted model deliveries. To exercise real local dialogue, use `node test/local-incidents.mjs HOST_RUNNER MODEL.gguf OUTPUT_DIRECTORY` with a host build of the Android runner. This writes fictional prompts and replies to the output directory for review.
 

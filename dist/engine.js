@@ -582,6 +582,6 @@ export function resolveCheck(s,value=null,random=Math.random,viaModel=false){
     drawn=true;
     return value===null?random():(value-.5)/20;
   },viaModel);
-  if(!drawn)throw new Error('That check is no longer available.');
+  if(!drawn)throw new Error('This move no longer needs a roll. Tap Cancel action to review and send it again.');
   return {...result,before};
 }

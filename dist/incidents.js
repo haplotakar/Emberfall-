@@ -1,6 +1,6 @@
 import {incidentBonus} from './incident-resolve.js';
 import {validPlan} from './incident-intents.js';
-import {openCast,validLive,hasMove,seenMove,stagePart,witnessesHere,cashNeed} from './incident-cast.js';
+import {openCast,validLive,hasMove,seenMove,stagePart,witnessesHere,cashNeed,asksPrice,checksOnPerson,asksForAdvice} from './incident-cast.js';
 import {customPremise,storyFor,scenePerspective} from './incident-stories.js';
 import {stagedArrival,validIdeas} from './incident-ideas.js';
 import {incidentKinds,allowedIncident,plans,threatLevels,encounterPace,surprisesAllowed} from './incident-catalog.js';
@@ -179,11 +179,15 @@ export function incidentContext(s,r){
  const perspective=scenePerspective(x,you,disarmed,yielded);
  const message=r.input||'';
  const words=r.action&&!message.includes('*')?'':message.replace(/\*[^*]*\*/g,' ').replace(/\s+/g,' ').trim();
- const question=you&&!x.adapted&&!yielded&&x.kind==='knife'&&/\bhow (?:much|many)\b/i.test(words);
+ const question=you&&!x.adapted&&!yielded&&x.kind==='knife'&&asksPrice(words);
+ const asked=!you&&!r.initiative&&(
+    checksOnPerson(words)?'The player is checking on you. Answer them about your own condition in character, with words or a visible sign.':
+    asksForAdvice(words)?'The player wants your advice. React to them with an idea grounded in what you see, or let them know if you are unsure. Do not carry out their choice.':null);
  const personalNeed=question&&!/(?:\b\d+\b|[$¥€£]\d)/.test(x.agenda)&&!/\d/.test(words)?cashNeed(s,x):null;
  return {event:x.title,perspective,visible:you&&!x.adapted&&!x.kind.startsWith('own')?perspective:x.hook||x.title,yourRole:you?x.role:'witness',
     ...(words&&r.action?{playerSaid:words.slice(0,750)}:{}),
     ...(question?{question:'The player asked how much you need. A question is not an offer. Name an amount or say exactly what you need. Honor anything you already agreed to.'}:{}),
+    ...(asked?{question:asked+(r.quiet?' Only the player hears this.':'')}:{}),
     ...(personalNeed?{suggestedAmount:personalNeed}:{}),
     othersHere:here.filter(id=>id!==r.id).slice(0,10).map(id=>labelFor(s,id)),
     observed:details.length?details:undefined,

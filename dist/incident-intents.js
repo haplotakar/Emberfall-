@@ -1,5 +1,5 @@
 import {storyFor,inspection,problemSkill,approachFor} from './incident-stories.js';
-import {witnessesHere,seenMove,hasMove,shortName} from './incident-cast.js';
+import {witnessesHere,seenMove,hasMove,shortName,asksPrice} from './incident-cast.js';
 import {present} from './world.js';
 import {knownToPlayer} from './connections.js';
 import {confidential} from './knowledge.js';
@@ -52,7 +52,7 @@ export const validPlan=m=>m&&Object.hasOwn(approaches,m.goal)&&Object.hasOwn(ski
 // transfer funds, cast a spell or make anyone run. Never inspect thoughts.
 const hypothetical=/^(?:(?:i|we) )?(?:don['’]?t|do not|never|won't|won’t|can't|cannot|would|could|might|should|want to|wish|start to think|imagine|if|unless|pretend|think|wonder|refuse|consider|plan|decide whether|ask|tell|say|whisper|talk about|suggest|discuss|promise|avoid|debate|remember|hope)\b|\b(?:instead of|as if|without|unless|about whether|if|not going to|not to|do not|doesn't|don't|won't)\b/;
 const calm=/\b(?:we can (?:talk|work|sort|figure|fix)|nobody (?:needs|has)|no one (?:needs|has)|i (?:don.t|won.t) (?:hurt|follow|chase)|it.s (?:okay|ok|alright|all right)|take (?:a )?breath|calm down|take it easy|let.s talk|easy there|put (?:that|it|the (?:knife|weapon)) down|lower (?:it|the|your)|drop (?:it|the|your)|i understand|i can help|let me help)\b/;
-const offer=/\b(?:how (?:much|many)|what (?:do|would) you (?:need|want)|i (?:can|could|will) (?:give|offer|lend|help|pay|buy)|i.ll (?:give|pay|help)|i (?:have|don.t have|don.t carry)|no (?:cash|money)|nothing on me)\b/;
+const offer=/\b(?:what (?:do|would) you (?:need|want)|i (?:can|could|will) (?:give|offer|lend|help|pay|buy)|i.ll (?:give|pay|help)|i (?:have|don.t have|don.t carry)|no (?:cash|money)|nothing on me)\b/;
 const danger=/\b(?:kill you|hurt you|make you (?:pay|regret)|or else|you.re dead|bring it on)\b/;
 const askHelp=/\b(?:call|find|get|send for|go for) (?:us |some |the |a )?(?:help|police|guards?|watch|medic|security|ambulance|911)\b/;
 // Remember the spoken part independently of the main action. These flags
@@ -64,9 +64,36 @@ export function spokenMoves(s,parsed,to){
  if(/\?|^(?:why|who|what|which|when|where|how)\b/.test(words))effects.push('listen');
  if(danger.test(words)&&!/\b(?:not|never|no one|nobody|won't|wouldn't|don't|can't|would never)\b/.test(words))effects.push('push');
  else if(calm.test(words))effects.push('ease');
- if(offer.test(words))effects.push('offer');
+ if(asksPrice(words)||offer.test(words))effects.push('offer');
  if(/\b(?:why|what happened|what's wrong)\b/.test(words))effects.push('reasonAsked');
  return effects;
+}
+// Require a physical target for ambiguous verbs. "Take a step back from
+// him" and "pull out my wallet for him" are not attempts to subdue him.
+function contact(line){
+ if(/^(?:disarm|tackle|restrain|grapple|subdue|overpower)\b/.test(line))return true;
+ if(/^take (?:the |his |her |their )?(?:knife|blade|sword|weapon|wrist)\b/.test(line))return true;
+ if(/^take (?:him|her|them) (?:down|by the (?:wrist|arm))\b/.test(line))return true;
+ const move=/^(?:pin(?: down)?|wrestle|fight|attack|punch|strike|kick|hit|shove|grab|catch|block|deflect|parry|sweep|slam|intercept|knock|twist|snatch|force|push|pull|wrench|slap) (?:at |for |hold of |onto |down |away |back )?/.exec(line);
+ if(!move)return false;
+ const target=line.slice(move[0].length);
+ if(/^(?:him|them|her)(?:$| (?:back|down|away|by|against|to|aside|in|and|from|off|out|with)\b)/.test(target))return true;
+ const object=target.replace(/^(?:(?:the )?(?:attacker|robber|mugger|bandit|assailant|thief|man|woman)'s |the |a |his |her |their )/,'');
+ return /^(?:raised |outstretched |armed |other |left |right |knife[- ]wielding )?(?:man|woman|knife|sword|weapon|blade|wrist|robber|attacker|assailant|bandit|arm|fist|thief|mugger)\b/.test(object);
+}
+// Movement of a hand, a wallet or a chair is not a dash for the door.
+function escaping(line){
+ if(/^(?:bolt|run|sprint|flee|escape)$|^pull .+? and run\b/.test(line))return true;
+ if(/^move away\b/.test(line))return false;
+ const movement=/^(?:dash|run|flee|sprint|duck|slip|dive|break|bolt|head|race|scramble|make a (?:dash|break)|sneak|move|rush) (?:quickly |straight |right |fast |safely |silently |carefully )?/.exec(line);
+ if(!movement)return false;
+ const direction=line.slice(movement[0].length).replace(/^(?:for|to|towards?|through|into|out of|to get|to reach|from) (?:the |an? |some |that |this |nearest |open |back |side |front ){0,3}/,'');
+ return /^(?:exit|safety|out|away|past|outside|door(?:way)?|cover|clear|escape|it)\b/.test(direction);
+}
+function callForAid(line){
+ const dial=line.replace(/^(?:take|pull|grab|raise|unlock|get|pick up)\b.{0,32}\b(?:phone|cell|radio|handset)\b.{0,30}\b(?:and|then) (?:i )?/,'');
+ return /^(?:dial|phone|call|radio|summon|send for) (?:for |the |some |a |an )*(?:alarm|112|110|119|999|911|police|security|guards?|help|ambulance|emergency services)\b/.test(dial)||
+   /^(?:sound|raise|activate|press|pull|trigger|set off) (?:the |an? )?(?:emergency |fire |panic )?(?:alarm|help button|panic button)\b/.test(line);
 }
 export function readAction(s,parsed,to,custom){
  const x=s.incident,t=storyFor(x),quiet=aside(parsed.visible);
@@ -104,14 +131,11 @@ export function readAction(s,parsed,to,custom){
    const protecting=named||others.includes(to)||/\b(friend|partner|companion|him|her|them|everyone)\b/.test(line);
    if(ally&&protecting&&/^(?:(?:get|stand|step|move|put myself|place myself|position myself|slide|come) (?:in |myself )?(?:between|in front of)|shield |cover |protect |defend |guide .+ (?:behind|away)|(?:grab|pull|push|usher|tug) .+ (?:behind|away|to safety|back))/.test(line))
       return {code:'shield',ally};
-   if(threat&&!seenMove(s,'yield')&&/^(?:(?:try to )?(?:disarm|restrain|tackle|pin down|wrestle|subdue|grapple|overpower|fight|attack|punch|strike|kick|hit|shove|grab|catch|block|deflect|parry|sweep|slam|intercept|knock|twist|snatch|take|force|push|pull|wrench|slap))\b/.test(line)&&
-      (/\b(?:knife|sword|weapon|blade|wrist|robber|attacker|assailant|bandit|him|her|them|arm|fist|thief|mugger)\b/.test(line)||/^(disarm|tackle|restrain|grapple|subdue|overpower)\b/.test(line))&&
-      !/\b(?:my |your )(?:knife|blade|weapon|sword|hand|arm)\b/.test(line)&&!mentioned(s,others,line,false)){
-        const weapon=/\b(disarm|knife|weapon|wrist|sword|blade)\b/.test(line);
-        return {code:weapon?'disarm':'intercept',skill:/^(?:tackle|restrain|grapple|wrestle|pin|overpower)\b/.test(line)?'Strength':'Melee'};
+   if(threat&&!seenMove(s,'yield')&&contact(line)&&!mentioned(s,others,line,false)){
+      const weapon=/\b(?:disarm|knife|weapon|blade|sword|wrist)\b/.test(line);
+      return {code:weapon?'disarm':'intercept',skill:/^(?:tackle|restrain|grapple|wrestle|pin|overpower)\b/.test(line)?'Strength':'Melee'};
    }
-   if(/^(?:dash|run|flee|back|sprint|duck|slip|dive|break|bolt|head|race|scramble|make a (?:dash|break)|sneak|move|pull .+? and run|take off)\b.*\b(?:exit|safety|out|away|past|outside|run|door|cover|clear|escape|it)\b/.test(line)||/^(?:bolt|run|sprint|flee|escape)$/.test(line))
-     return {code:'dash',skill:'Dexterity'};
+   if(escaping(line))return {code:'dash',skill:'Dexterity'};
    if(/^take (?:a |one )?(?:closer |better |good |second )?look\b/.test(line))return {code:'read'};
    if(!threat&&t.match?.test(line))return {code:'solve',skill:problemSkill(x)};
    if(!threat&&x.task&&line===norm(x.task))return {code:'solve',skill:problemSkill(x)};
@@ -121,13 +145,13 @@ export function readAction(s,parsed,to,custom){
    if(threat&&/^(?:talk .+ down|de-?escalate|negotiate|calm .+ down)\b/.test(line))return {code:'ease'};
    if(/^(?:bluff|pretend .+ is here|lie about|fake a call)\b/.test(line))return {code:'bluff',skill:'Persuasion'};
    if(/^(?:raise|lift|hold|show|spread|put|keep|open|turn)\b.{0,32}\b(?:hands|palms|arms|pockets)\b/.test(line))return {code:'hands'};
-   if(/^(?:back (?:up|off)|(?:take|move|step|inch|edge|give|put|keep|leave|create|make|shift)\b.*\b(?:distance|space|room|backwards?|back|away|side|apart|aside|between))/.test(line))return {code:'space'};
+   if(/^(?:back (?:up|off|away)|(?:take|move|step|inch|edge|give|put|keep|leave|create|make|shift)\b.*\b(?:distance|space|room|backwards?|back|away|side|apart|aside|between))/.test(line))return {code:'space'};
    if(/^(?:draw|brandish|unsheathe|threaten|intimidate|shout at|lunge at|snarl|growl|aim)\b/.test(line))return {code:'push'};
-   if(/^(?:look|inspect|study|watch|take in|scan|check|listen|read|examine|observe|assess|search|peer|feel around|focus|try to spot|pay attention|shine|notice)\b/.test(line))return {code:'read'};
+   if(/^(?:look|glance|peek|inspect|study|watch|take in|scan|check|listen|read|examine|observe|assess|search|peer|feel around|focus|try to spot|pay attention|shine|notice)\b/.test(line))return {code:'read'};
    if(/^(?:wait|freeze|stay (?:still|silent|quiet)|say nothing|hold (?:still|my breath)|pause|fall silent)\b/.test(line))return {code:'wait'};
    if(/^(?:calm|soothe|reassure|comfort|speak softly|reason with|keep my voice|lower my voice)\b/.test(line))return {code:'ease'};
    if(/^(?:hold|offer|show|pull|take|open|hand|give|reach|place|set|slide)\b.*\b(?:money|cash|wallet|coins?|yen|dollars?|euros?|credits?|gold|silver|notes?|bills?|purse|card|pockets?)\b/.test(line))return {code:'offer'};
-   if(/^(?:dial|phone|sound|raise|activate|press|call)\b.*\b(?:alarm|112|110|999|911|police|security|guard|help)\b/.test(line))return {code:'call',skill:'Persuasion'};
+   if(callForAid(line))return {code:'call',skill:'Persuasion'};
  }
  if(threat&&to===x.actor&&words){
     if(spokenMoves(s,parsed,to).includes('push'))return {code:'push'};
@@ -135,7 +159,7 @@ export function readAction(s,parsed,to,custom){
     if(words===norm(t.deal)||words===norm(approachFor(x,false).words)||hasMove(x,'ease')&&/\b(i (?:promise|won't|will not)|let (?:us|me|them) (?:go|pass)|put (?:it|the knife) (?:down|away)|we have a deal|you can (?:go|leave)|go ahead)\b/.test(words))
         return {code:'bargain',skill:'Persuasion'};
     if(offerPeace)return {code:'ease'};
-    if(offer.test(words))return {code:'offer'};
+    if(asksPrice(words)||offer.test(words))return {code:'offer'};
     if(words===norm(t.question))return {code:'listen'};
  }
  if(words&&/\?|^(?:why|who|what|which|when|where|how)\b/.test(words))return {code:'listen'};

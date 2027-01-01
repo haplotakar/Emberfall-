@@ -4,7 +4,7 @@ import {add,present,exchangeMemory} from './world.js';
 import {areaKey} from './rooms.js';
 import {labelFor,knownToPlayer} from './connections.js';
 import {seedOf} from './names.js';
-import {formatMoney} from './regions.js';
+import {formatMoney,moneyInfo} from './regions.js';
 import {physicalReply} from './physical.js';
 import {heardPerformance} from './memory.js';
 import {storyFor,inspectionBeat} from './incident-stories.js';
@@ -132,7 +132,7 @@ function witness(s,id,why,input='',variant=0){
  if(why==='pause')return make(he+' holds still, waiting for an answer.');
  if(['watch','reply','listen','read','improvise','hands','space','wait'].includes(why)){
    const spoken=input.replace(/\*[^*]*\*/g,' ');
-   if(/\b(?:are you (?:all right|alright|okay|ok|hurt|injured|safe)|you (?:all right|okay|ok)|did (?:they|he|she) hurt you|are you in pain)\b/i.test(spoken)){
+   if(checksOnPerson(spoken)){
      if(variant)return choose(s,id,[
         make(he+' nods once.',close?'I’m okay. Just stay where I can see you.':'I’m all right, thanks.'),
         make(he+' lets out a breath.',style==='blunt'?'I’m fine. Ask me again when this is over.':'Nothing hurts. I just need a second.'),
@@ -146,6 +146,16 @@ function witness(s,id,why,input='',variant=0){
      return make(he+' looks back the way you came.',x.kind==='elevator'?'We’re stuck until someone opens these doors.':seenMove(s,'gap')?'Now. While they’re looking away.':'Back the way we came, if we can get through.');
    if(/\b(?:are (?:they|you) (?:on the way|coming)|did you (?:call|get help)|have you called|how long (?:until|before) help)\b/i.test(spoken))
      return make(null,seenMove(s,'aid',id)===id?'Yes. I made the call. I don’t know how long they’ll take.':hasMove(x,'aid')||seenMove(s,'aid',id)?'Someone called for help. I don’t know when they’ll get here.':'I haven’t called anyone yet.');
+   if(asksForAdvice(spoken)){
+      if(!x.role){
+         const beat=inspecting(s,id,he);
+         if(beat&&!variant)return beat;
+      }
+      if(seenMove(s,'yield'))return make(he+' looks toward the way out.','Let them leave. We can talk once we’re clear.');
+      if(seenMove(s,'aid',id)||hasMove(x,'aid'))return make(he+' checks the time.','Help’s on the way. Stay with me until they get here.');
+      if(x.kind==='knife'&&!x.adapted)return make(he+' keeps '+his+' voice low.',style==='blunt'?'Keep talking. I’ll watch for a way out.':'Can we get some space first? I’ll move with you.');
+      return make(he+' looks back at you.',t.aid);
+   }
    if(/\b((?:did|can) you (?:see|hear)|notice|what happened|what do you think|your take|what should|what do we)\b/i.test(input))return make(null,t.detail);
    if(/\b(?:stay back|keep back|get (?:out|back|behind)|be careful|stay here|behind me)\b/i.test(input))return make(he+' takes a step back.',style==='blunt'?'Fine. Don’t do anything stupid.':close?'Only if you’re coming with me.':'Okay.');
    if(/\b(?:call|find|get|send for|go for) (?:us |some |the |a )?(?:help|police|guards?|watch|medic|security|ambulance|911)\b/i.test(spoken)){
@@ -167,7 +177,40 @@ function witness(s,id,why,input='',variant=0){
  ]);
 }
 
+// A direct question belongs to the listener, even when accompanied by
+// movement. A price cue must not turn a headcount into a demand for cash.
+export const checksOnPerson=words=>/\b(?:are you (?:all right|alright|okay|ok|hurt|injured|safe)|you (?:all right|okay|ok)|did (?:they|he|she) hurt you|are you in pain)\b/i.test(words);
+export const asksForAdvice=words=>/\b(?:what (?:do|should|can) (?:we|i) do|what now|what's (?:our|the) (?:plan|next move)|any ideas|what do you suggest)\b/i.test(words);
+export const asksPrice=words=>/\bhow (?:much(?=\s*(?:[?.!,]|$)| (?:money|cash|gold|more money|more cash|do you (?:actually |really )?(?:want|need)|would (?:it|you)|to (?:go|leave|get|let)|will (?:it|you|get)|are you (?:asking|short)|is (?:it|that|enough))\b)|many (?:yen|coins?|dollars?|euros?|credits?|gold|pounds?|bucks?)\b)/i.test(words);
+
+// Keep an amount the opponent actually said ahead of an estimated fare.
+// Read only the live speaker’s delivered words. A changed reply replaces
+// its old number and a player's counter-offer never becomes the demand.
+const denominations={JPY:'yen',USD:'dollars?|bucks?',GBP:'pounds?',EUR:'euros?',CAD:'dollars?',AUD:'dollars?',INR:'rupees?',gold:'gold|coins?',credits:'credits?'};
+function localQuote(cfg,line){
+ if(!line||/[?]|\b(?:not|never|instead of|if|unless|would|could|no more than|don.t|can.t)\b/i.test(line))return;
+ const {code,sign,factor}=moneyInfo(cfg);
+ const number='(\\d{1,3}(?:,\\d{3})+|\\d+)';
+ const prefix=sign&&sign.trim().replace(/[.*+?^$\x7b\x7d()|[\]\\]/g,'\\$&');
+ const marked=prefix?new RegExp('(?:^|[^\\p{L}\\p{N}])'+prefix+'\\s*'+number+'(?![.,]\\d|\\w)','iu').exec(line):null;
+ const named=new RegExp('(?:^|[^\\p{L}\\p{N}.,])'+number+'\\s*(?:'+(denominations[code]||code)+'|'+code+')\\b','iu').exec(line);
+ const n=Number((marked||named)?.[1]?.replaceAll(',',''));
+ if(Number.isSafeInteger(n)&&n>0&&n<=9000000*factor)return formatMoney(cfg,n/factor);
+}
+function statedPrice(s,x){
+ if(!x.actor||!x.live)return;
+ for(let i=s.log.length-1;i>=0;i--){
+    const r=s.log[i];if(r.time<x.at)break;
+    if(r.who!==x.actor||r.incidentTag!==x.live.tag||r.delivery||r.privatePart)continue;
+    for(const part of (r.beats||[]).slice().reverse()){
+       const price=part.kind==='speech'&&localQuote(s.config,part.text);
+       if(price)return price;
+    }
+ }
+}
 export function cashNeed(s,x){
+ const prior=statedPrice(s,x)||localQuote(s.config,x.agenda);
+ if(prior)return prior;
  const units=/fare|ticket|bus|train/i.test(x.agenda)?1:/rent|hospital|evict/i.test(x.agenda)?10:3;
  return formatMoney(s.config,units);
 }
@@ -201,7 +244,7 @@ function respondRole(s,id,input,why,variant=0){
  if(why==='wait')return make(he+' breaks the silence.',hasMove(x,'listen')?'Did you hear what I said?':t.again);
  if(/\b(?:your name|who are you|what do i call you)\b/.test(speech))return make(he+' looks away.','I’m not giving you my name.');
  if(knife){
-   if(/\b(?:how much|how many|what do you (?:want|need)|what (?:is it|exactly) (?:that )?you (?:want|need))\b/.test(speech)&&!/\b(?:why|what (?:do|did) you need (?:it|that) for)\b/.test(speech)){
+   if((asksPrice(speech)||/\b(?:what do you (?:want|need)|what (?:is it|exactly) (?:that )?you (?:want|need))\b/.test(speech))&&!/\b(?:why|what (?:do|did) you need (?:it|that) for)\b/.test(speech)){
      const amount=cashNeed(s,x);
      if(variant&&!yielded)return choose(s,id,[
        make(null,amount+'. Just that much.'),

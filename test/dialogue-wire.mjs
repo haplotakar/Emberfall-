@@ -8,6 +8,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chatMessages} from '../dist/conversation.js';
 import {localIndex} from '../dist/recall.js';
+import {incidentRequests} from './incident-wire.mjs';
 const cp=process.argv[2];
 if(!cp)throw Error('Pass the classpath for the compiled Android checks.');
 const dir=mkdtempSync(join(tmpdir(),'ember-wire-'));
@@ -53,6 +54,7 @@ try{
     })});
  }
  tests.push({system:'Draft a scene.',event:'A few words, no JSON.'});
+ tests.push(...incidentRequests());
  writeFileSync(input,JSON.stringify(tests));
  execFileSync('java',['-cp',cp,'app.fableweave.DialogueWire',input,output],{stdio:'inherit'});
  const captures=JSON.parse(readFileSync(output));

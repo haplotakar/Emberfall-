@@ -26,6 +26,10 @@ Open a scene and tap **+ → Start an incident**. The Journal has the same contr
 6. **Resolve a check.** Tap the incident title for quick checks. Story mode skips the die. With prompted rolls, roll on screen or enter your own result. Cancel to revise a move. A miss improves your chances next time. Three misses end the encounter. Protective magic follows the world’s cost rules. To pay a demand, tap **Choose amount** or open the incident title and choose **Hand over money**. Enter the amount in local currency and confirm. Asking about money or describing an offer leaves your balance alone.
 7. **Revisit a turn.** Regenerating the latest model reply keeps the die result and can change which follow-ups are possible. Tap **× → End now** to end an incident without a check. Leaving the area also ends it. **History** shows the outcome. **+ → Rewind** opens an earlier point as a separate scene.
 
+### Looking and acting
+
+During **Power outage**, try `Kaede, what do we do? *I glance toward the exit.*` with Kaede in the room. She can answer while you look for clues. Send `*I follow the emergency lights to the exit.*` when you decide to go. During a robbery you can step back, reach for a wallet or check on someone without committing to a fight or payment. If an older scene opens on a roll for a move you only meant as a gesture, use **Cancel action** to review the original message and send it again.
+
 ### Who writes the replies?
 
 The built-in opening is free. Under **Write the opening performance** you can supply the first movement and words yourself. With a dialogue model connected, **Let AI open the scene** uses one reply when you tap **Start now**. Saved arrival triggers and random interruptions use the built-in opening.

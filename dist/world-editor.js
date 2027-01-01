@@ -8,11 +8,13 @@ import {wizard} from './maker.js';
 import {familyConfig,linksOf,keepLinks,withLinks,applyConnection,touching,sceneCards,scenePair} from './cast-links.js';
 import {sceneHistory,withScenePast} from './past-ui.js';
 import {duration} from './shared-past.js';
+import {circleButton,openCircle} from './circle-ui.js';
+import {addCircle} from './circles.js';
 import {familyButton,openFamily} from './family-ui.js';
 import {designNames,namesLink,openNames} from './addressing-ui.js';
 import {openLinks,linkButton} from './links-ui.js';
 import {list,loadStory,worldCast,saveWorldCast} from './store.js';
-import {worldId,worldKey,defaultLimit,startingCard,defaultCard,inWorld,matchCard,prepareCast,addToScene} from './world-cast.js';
+import {worldId,worldKey,defaultLimit,startingCard,defaultCard,inWorld,matchCard,prepareCast,addToScene,addCast} from './world-cast.js';
 
 let editor;
 const back='wc:main';
@@ -67,6 +69,7 @@ function render(message='',focus=-1){
    '<div class="castHeading"><h3>Default characters</h3><span>'+cards.length+' / '+limit+'</span></div>'+
    secondary(subtitle)+(message?'<div class="castNotice" role="status">'+icon('check',17)+esc(message)+'</div>':'')+
    (cards.length?linkButton('wc:links',cards)+namesLink('wc:names'):'')+
+   (canAdd?circleButton('wc:circle',!cards.length):'')+
    (canAdd?familyButton('wc:family'):'')+
    (cards.length>5?searchBox:'')+
    (cards.length?'<div class="defaultList">'+rows+'</div><small id="noDefaults" hidden>No matches.</small>':
@@ -133,7 +136,7 @@ function design(index,existing,includeFamily=false){
        if((t.familyRoles||t.kind==='married')&&defaults.has(t.from===basis.worldKey?t.to:t.from))connections.push({...t,knows:'',knownBy:''});
     }
  }
- wizard('default',source,async(_,card,balance,links)=>{
+ wizard('default',source,async(_,card,balance,links,group=[])=>{
     if(owner!==editor)return;
     const issue=matchCard(config,card);
     if(issue.id||issue.reason)throw Error('Choose a unique name for this default character.');
@@ -141,7 +144,8 @@ function design(index,existing,includeFamily=false){
       throw Error('This name is already in the scene. Choose that character from the scene or enter a different name.');
     const next=cards.slice(),at=old?index:cards.length;
     next[at]=defaultCard(config,card);
-    if(await persist(owner,withLinks(next,links)))render(card.name+' saved as a default.',at);
+    for(const c of group)if(matchCard(cfg,c).reason==='Name already in use')throw Error(c.name+' is already in this scene. Suggest a different group.');
+    if(await persist(owner,withLinks([...next,...group],links)))render(card.name+(group.length?' and their circle saved as defaults.':' saved as a default.'),at);
  },null,{config,card:basis,connections});
 }
 export async function editWorld(source,active,onApply,done){
@@ -160,6 +164,34 @@ export async function worldAction(key){
    if(action==='done'){editor=null;return owner.done(source);}
    if(action==='main')return render();
    if(action==='sceneTools')return sceneTools();
+   if(action==='circle'){
+      const setup=prepareCast(source.config,cards,true);
+      if(setup.skipped.length)throw Error('Resolve skipped defaults before building a circle.');
+      return openCircle(setup.config,{reserve:source.config,allowed:new Set(cards.map(c=>c.worldKey)),scope:'Defaults for future scenes. Use Update saved scene to bring them into an existing story.',
+        cancel:()=>render(),save:async plan=>{
+          for(const c of plan.added)if(matchCard(source.config,c).reason==='Name already in use')throw Error(c.name+' is already in this scene. Suggest a different group.');
+          const next=withLinks([...cards,...plan.added],[...linksOf(cards),...plan.links]);
+          if(!await persist(owner,next))throw Error('Reopen the editor to see the latest defaults.');
+          render(plan.anchor.name+'’s circle saved. Use Update saved scene to bring them here.');
+        }});
+   }
+   if(action==='liveCircle')return openCircle(familyConfig(source),{live:source,scope:'Director view · Only this scene changes. Rewind restores the previous group.',
+     cancel:()=>sceneTools(),save:async plan=>{
+       await applyHere(owner,source,addCircle(source,plan),plan.anchor.name+'’s circle',false);
+       if(owner===editor)sceneTools(plan.anchor.name+'’s circle saved.');
+     }});
+   if(action==='bring'||action==='bringAll'){
+      const pending=cards.filter(c=>!matchCard(source.config,c).id);
+      if(!pending.length)throw Error('These characters are already here.');
+      if(pending.length+Object.keys(source.people).length>64)throw Error('This group exceeds 64 characters. Add individual defaults from Edit world.');
+      if(action==='bring')return panel('Bring in defaults?',secondary('These people join the cast of “'+source.scene.title+'”. Existing people keep their homes and history. No one is introduced to you automatically.')+
+        '<div class="tieStack">'+pending.map(c=>'<div class="familySummary">'+portrait(c)+'<div><b>'+esc(c.name)+'</b>'+secondary(relation(c))+'</div></div>').join('')+'</div>',
+        btn('wc:sceneTools','Cancel','','secondary')+btn('wc:bringAll','Add '+pending.length,'check','primary'),'wc:sceneTools');
+      const next=addCast(source,pending,linksOf(cards));
+      await applyHere(owner,source,next,'Default characters',false);
+      if(owner===editor)sceneTools('Added '+pending.length+' from your defaults.');
+      return;
+   }
    if(action==='liveFamily')return openFamily(familyConfig(source),{
      scope:'Adds a relative only to “'+source.scene.title+'”. Rewind keeps the previous version.',
      cancel:()=>sceneTools(),
@@ -277,6 +309,8 @@ function sceneTools(message=''){
  panel('Update saved scene','<div class="tieStack"><h3>'+esc(source.scene.title)+'</h3>'+
    secondary('Director view · Updates this scene only. Your other scenes and the starting cast stay as they were. Each change can be undone in Rewind.')+
    (message?'<div class="castNotice" role="status">'+icon('check',17)+esc(message)+'</div>':'')+
+   (cards.some(c=>!matchCard(cfg,c).id)?choice('wc:bring','Bring in missing defaults','Review everyone who would join this cast.','group',icon('chev',17),'tieDoor'):'')+
+   (people.length<64?circleButton('wc:liveCircle',!people.length):'')+
    (people.length<64?familyButton('wc:liveFamily'):'')+
    (people.length>=2?linkButton('wc:liveLinks',sceneCards(source)):'')+
    '<h3>Shared past</h3>'+(rows||secondary('Meet someone or add a connection first.'))+'</div>',

@@ -1010,3 +1010,24 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .chanceFields select{min-width:0;max-width:100%;text-overflow:ellipsis}
 .chanceFields h3{margin:8px 0 2px}
 #worldEvents summary{font-size:1rem}
+
+.circleAnchor,.circleMember>summary,.circleAddress{display:flex;align-items:center;gap:12px;min-width:0}
+.circleAnchor{background:radial-gradient(ellipse at top right,#493640 0%,#262634 62%,#222637);border:1px solid #55434b;border-radius:16px;padding:15px}
+.circleAnchor>span:nth-child(2),.circleMember>summary>span:nth-child(2){flex:1;min-width:0}
+.circleAnchor b{font:600 1.17rem/1.45 var(--text)}
+.circleAnchor>svg,.circleAddress{color:var(--gold)}
+.circleAnchor .face{width:54px;height:54px;border:2px solid var(--gold);align-self:center}
+.circleAnchor small,.circleMember small{display:block;margin-top:2px;line-height:1.4}
+.circleEditor h3{font-size:1rem;margin:0 0 9px}
+.circleEditor details{background:#1c2230}
+.circleEditor details>div{padding:4px 1px 13px}
+.circleMember+.circleMember{margin-top:8px}
+.circleMember>summary{padding:10px 0;color:#edece9;line-height:1.4}
+.circleMember>summary>.face{align-self:center}
+.circleMember[open] summary>.face svg{transform:none}
+.circleMember summary b{font-size:1rem}
+.circleMember ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.circleMember li{padding:7px 10px;background:#141925;border-radius:10px;font-size:.89rem}
+.circleMember .circleMemory{font:1rem/1.5 var(--text);margin:0;color:#dfdfe5}
+.circleAddress{gap:6px;font-size:.9rem}
+@media(max-width:355px){.circleMember>summary,.circleAnchor{gap:8px}.circleAnchor{padding:10px}.circleMember>summary{font-size:.9rem}}

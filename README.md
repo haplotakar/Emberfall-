@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Families and social circles in 0.3.34
+
+Open **Build their circle** on a character card or **Build my circle** on your own. Review the generated group before saving. Choose parents, up to three siblings and up to six social contacts, decide where the new family lives, and set who knows you. Their portraits are local illustrations based on appearance. Tap a face on the resulting map to explore. Returning to your view hides unknown people and private links.
+
+The same tool is available in the world wizard and **Edit world**. Use **Update saved scene → Bring in missing defaults** to add a whole default group to one existing timeline after review. Scene edits take one Rewind point. The generator checks existing ties and the 64-character cast limit. It never recursively generates an entire town as full cards.
+
 ## Spouses and family memories in 0.3.33
 
 Open a character’s **Connect a spouse** action to link two existing characters in the current timeline. For defaults, use **Character connections → Connect spouses**. The family wizard also generates a spouse or offers to connect a second parent to the first. A commitment changes both directions together. Prior interactions, private notes and trust stay attached to each person. Marriage does not assign a home, introduce strangers or exchange phone numbers.
@@ -291,6 +297,8 @@ Run `node test/dialogue-routing.cjs` to test a shared key, separate Android cred
 Run `node test/campaign.cjs PATH` with extracted 0.3.29 assets. It takes an existing timeline through a manual roll, a pause, all three play modes, a chapter decision and Rewind. `test/campaign.test.mjs` covers both endings of each story, legal moves and costs, companion presence, dice, travel, save validation and magic rules.
 
 Run `node test/reply-storage.cjs` to interrupt the save before and after a scripted model reply, retry the storage operation and reload a mixed turn without a second submission.
+
+Use `node test/circles.cjs PATH` with extracted 0.3.33 assets for an upgrade test of circle previews, optional acquaintances, older defaults, batch joins, privacy and Rewind. Omit PATH to seed a current save. The creation flow is also covered by `test/wizard.cjs`.
 
 Run `node test/spouses.cjs PATH` with the extracted 0.3.32 assets to check older families, adding a spouse in either direction, a friend’s parent, split recollections, edit invalidation, Rewind and saved cast isolation. The previous assets are optional.
 

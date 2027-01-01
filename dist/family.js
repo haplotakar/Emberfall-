@@ -70,7 +70,13 @@ const profiles=[
 const modernRoles=['Florist','Baker','Librarian','Accountant','Architect','Music teacher','Tailor','Café owner','Nurse','Museum guide','Photographer'];
 const fantasyRoles=['Apothecary','Cartographer','Scribe','Carpenter','Baker','Weaver','Gardener','Innkeeper','Herbalist','Glassblower','Bookbinder'];
 const hobbies=['growing herbs','sketching birds','collecting recipes','restoring old books','singing folk songs','carving small animals','teaching board games','making kites','spotting constellations','mending pottery'];
+export function generateAcquaintance(cfg,anchor,gender,key,seed=key){
+ return buildPerson(cfg,anchor,gender==='Female'?'sister':'brother',key,seed,false);
+}
 export function generateRelative(cfg,anchor,role,key,seed=key){
+ return buildPerson(cfg,anchor,role,key,seed,true);
+}
+function buildPerson(cfg,anchor,role,key,seed,relative){
  if(!Object.hasOwn(familyTypes(anchor),role))throw Error('Choose a family role that fits their ages.');
  const random=diceFor(seed+'|'+role),pick=items=>items[Math.floor(random()*items.length)];
  const [,gender,,,,gap]=roles[role];
@@ -80,14 +86,14 @@ export function generateRelative(cfg,anchor,role,key,seed=key){
  const age=Math.min(99999,Math.max(18,Math.min(gap<0?anchor.age-18:99999,anchor.age+offset+Math.floor(random()*11))));
  const job=pick(modernWorld(cfg.preset)?modernRoles:fantasyRoles);
  // Never infer hidden ancestry, a disguised form, powers or secrets.
- const same=!spouseRole(role)&&!anchor.hidden&&!/^(step|adoptive)/.test(role);
+ const same=relative&&!spouseRole(role)&&!anchor.hidden&&!/^(step|adoptive)/.test(role);
  const species=same&&Object.hasOwn(pools,anchor.species)&&anchor.species!=='Custom'?anchor.species:'Human';
  const c={...extraPerson(0),worldKey:key,age,role:job,style,dere,personality,sample,goal,species,custom:true,
     maxMana:pools[species],mana:pools[species],portrait:'',route:gender==='Female'?'nia':'marcus',
     interest:pick(hobbies),routine:'day',week:'auto',resides:false};
  setGender(c,gender);
  const parts=anchor.name.trim().split(/\s+/);
- const suffix=parts.length>1?' '+parts.at(-1):'';
+ const suffix=relative&&parts.length>1?' '+parts.at(-1):'';
  const taken=new Set([cfg.player,...Object.values(cfg.cast)].map(x=>x.name.toLowerCase()));
  const options=nameIdeas(cfg,c,'world',suffix?'given':'full',random,24);
  c.name=options.map(x=>x+suffix).find(x=>x.length<80&&!taken.has(x.toLowerCase()))||nameIdeas(cfg,c,'world','full',random,1)[0]||'';
@@ -172,4 +178,22 @@ export function familyDesign(cfg,{card,role,anchor,past,shared='',notes='',other
 export function addRelative(s,options){
  const {design,cards}=familyDesign(familyConfig(s),options);
  return addToScene(s,{...design,sceneOnly:true},cards);
+}
+
+// A suggested family connection must follow an actual, public sibling or
+// parent. Never infer one from a name, address or an undisclosed relationship.
+export function suggestedFamily(cfg,anchor,role,member,skip=[]){
+ if(anchor==='player'||!parentRole(role)&&!['sister','brother'].includes(role))return [];
+ const cards=familyCards(cfg),lookup=new Map(cards.map(c=>[c.worldKey,c])),proposals=[];
+ for(const t of linksOf(cards)){
+    if(t.quiet||t.to!==anchor&&t.from!==anchor)continue;
+    const key=t.to===anchor?t.from:t.to,peer=lookup.get(key);
+    if(!peer||skip.includes(key))continue;
+    const as=t.kind==='siblings'?role:t.kind==='parent'&&t.to===anchor&&!parentRole(role)?
+       role==='sister'?'daughter':'son':null;
+    const kind='kin:'+as;
+    if(!as||!Object.hasOwn(contactTypes(peer,member),kind))continue;
+    proposals.push({key,kind,name:peer.name,role:roleTitle(as),years:yearLimit(peer,member)});
+ }
+ return proposals;
 }

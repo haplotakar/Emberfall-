@@ -113,17 +113,25 @@ export function registerDefault(s,card){
  return id;
 }
 export function addToScene(original,design,defaults=[design]){
- let card=inWorld(original.config,design);
- const {id,reason}=matchCard(original.config,card);
- if(id||reason)throw Error(reason||'This character is already in the scene.');
+ return addCast(original,[design],linksOf(defaults));
+}
+// One snapshot, one save and one Rewind point even when several people
+// arrive together. Register all identities before resolving their links.
+export function addCast(original,designs,links,{existing=false}={}){
  if(original.pending||original.pendingCheck||original.invite||original.trip||original.phone?.active)
     throw Error('Finish the pending turn, call or journey before adding a character here.');
  const next=snapshot(original);
  try{
-    ({config:next.config,card}=houseMember(next.config,card));
-    delete card.castLinks;
-    const added=registerDefault(next,card);
-    seedConnections(next,linksOf(defaults),[added]);
+    const added=[];
+    for(const design of designs){
+       let card=inWorld(next.config,design);
+       const {id,reason}=matchCard(next.config,card);
+       if(id||reason)throw Error(reason||'This character is already in the scene.');
+       ({config:next.config,card}=houseMember(next.config,card));
+       delete card.castLinks;
+       added.push(registerDefault(next,card));
+    }
+    seedConnections(next,links,existing?null:added);
     // No simulated time, greeting, automatic visit or conversation.
     // A previous reply cannot be regenerated against a changed cast.
     delete next.lastReply;

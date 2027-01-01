@@ -4,7 +4,7 @@ import {uid} from './store.js';
 import {townOf,townKeys,townName,townAt} from './locality.js';
 import {placeKeys,isAddress} from './map.js';
 import {homeOf} from './residences.js';
-import {familyCards,contactTypes,familyTypes,roleTitle,generateRelative,familyDesign,familyYears,checkRelative,parentRole,spouseRole} from './family.js';
+import {familyCards,contactTypes,familyTypes,roleTitle,generateRelative,familyDesign,familyYears,checkRelative,parentRole,spouseRole,suggestedFamily} from './family.js';
 import {linksOf,isPartner} from './cast-links.js';
 import {generatePast,pastLabel,yearLimit,checkPast} from './shared-past.js';
 import {openPast,pastButton} from './past-ui.js';
@@ -50,7 +50,7 @@ const pastKind=k=>k.startsWith('kin:')?parentRole(k.slice(4))?'parent':spouseRol
 function roll(){
  const f=form;
  f.card=generateRelative(f.cfg,anchor(),f.role,f.key,uid());
- f.home=null;f.primary=null;f.other=[];
+ f.home=null;f.primary=null;f.other=[];f.linkFamily=true;
 }
 function relative(){
  const f=form,c=f.card,p=anchor();
@@ -143,6 +143,11 @@ const shared=(p,r)=>area('shared','A shared detail (optional)',r.shared,'A tradi
 function capturePrimary(){
  const r=read();
  Object.assign(primary(),{shared:r.shared,notes:r.notes||''});
+ if('linkFamily' in r)form.linkFamily=r.linkFamily;
+}
+function familySuggestions(){
+ const f=form;
+ return suggestedFamily(f.cfg,f.anchor,f.role,f.card,f.other.map(x=>x.key)).filter(x=>f.people.has(x.key));
 }
 function coParent(){
  const f=form;
@@ -155,11 +160,13 @@ function history(){
  const f=form,p=primary();
  const others=f.other.map((r,i)=>choice('fm:other:'+i,person(r.key).name+(r.key==='player'?' (you)':''),
      choicesFor(r.key)[r.kind]+' · '+pastLabel(r.past),'',icon('edit',17))).join('');
- const spouse=coParent();
+ const spouse=coParent(),suggestions=familySuggestions();
  const knowsPlayer=f.anchor==='player'||f.other.some(r=>r.key==='player');
  sheet(head(3,'Who do they know?',f.scope)+tag()+
     pastButton('fm:past',p.past,'Years with '+anchor().name)+shared(anchor(),p)+
     '<h3>Other connections</h3>'+hint('Give each person a different history. No one gets a phone number automatically.')+
+    (suggestions.length?toggle('linkFamily','Connect the rest of the family',!!f.linkFamily,
+       suggestions.map(x=>x.role+' of '+x.name).join(' · ')+'. Turn this off for separate histories. Add someone below to set a different connection.'):'')+
     (spouse?btn('fm:marry','Married to '+spouse[1].name+'?','heart','secondary'):'')+
     others+(candidates().length?btn('fm:add','Add someone they know','plus','secondary'):'')+
     (knowsPlayer?'':'<div class="tieNote">'+icon('group',17)+hint('You haven’t met '+f.card.name+' yet. Add yourself above if you know each other.')+'</div>'),
@@ -244,7 +251,12 @@ export async function familyAction(key){
    if(action==='save'){
       f.busy=true;
       try{
-        const result=familyDesign(f.cfg,{card:f.card,role:f.role,anchor:f.anchor,...f.home,...f.primary,other:f.other});
+        const other=f.other.slice();
+        if(f.linkFamily)for(const {key,kind,years} of familySuggestions()){
+           const type=kind==='kin:daughter'||kind==='kin:son'||parentRole(kind.slice(4))?'parent':'siblings';
+           other.push({key,kind,past:generatePast(f.cfg,person(key),f.card,years,type,f.key+key)});
+        }
+        const result=familyDesign(f.cfg,{card:f.card,role:f.role,anchor:f.anchor,...f.home,...f.primary,other});
         await f.save(result);
         if(form===f)form=null;
       }finally{f.busy=false;}

@@ -11,6 +11,8 @@ const {webview,shot,errors}=require('./mobile.cjs'),assert=require('node:assert/
  await click('mk:hero');await click('mk:gender:Female');await p.locator('[data-field=name]').fill('Kaede');await select('species','Dragon');await shot(p,'Origin');assert.equal(await answer(),36);await click('mk:portraits');await click('mk:pick:askynia');await click('mk:generate');await shot(p,'Portrait');await click('mk:portraits');await click('mk:editBack');await shot(p,'Player');
  await click('mk:cast');await shot(p,'Cast');
  for (const n of ['Iris','Fynn']){await click('mk:add');await click('mk:gender:'+(n==='Iris'?'Female':'Male'));await p.locator('[data-field=name]').fill(n);if(n==='Fynn')await click('mk:doneChar');else{await click('mk:types');await shot(p,'Personality');await click('mk:choose:Kuudere');assert.equal(await answer(),4);await click('mk:doneChar');}}
+ await click('mk:circle');await p.locator('.circleOptions summary').click();
+ await select('circleFriends','0');await click('circle:save');
  await click('mk:sceneSetup');assert.equal(await p.locator('[data-field=playStyle]').inputValue(),'hybrid');await click('mk:stories');await shot(p,'Adventures');await click('mk:choose:quest8');assert.equal(await answer(),4);await shot(p,'Scene');await click('mk:romance');await select('romance','slow');await select('dynamic','harem');await shot(p,'Romance');
  await click('mk:arc:guest0');await shot(p,'Arcs');await click('mk:choose:Childhood friends to lovers');assert.equal(await answer(),3);await click('mk:play');
  await p.locator('#input').fill('*I transform*');await p.locator('#send').click();await shot(p,'Dragon');
@@ -20,8 +22,8 @@ const {webview,shot,errors}=require('./mobile.cjs'),assert=require('node:assert/
    const db=await import('./store.js');
    const story=await db.loadStory(await db.getPref('active'));
    const record=await db.worldCast(story);
-   return {events:story.config.eventRules,style:story.config.playStyle,stored:!!record.revision,names:record.cards.map(c=>c.name),unique:new Set(record.cards.map(c=>c.worldKey)).size};
+   return {size:record.cards.length,parents:story.people.guest2.life.partnerId,sibling:story.people.guest4.castTies.guest0.kind,events:story.config.eventRules,style:story.config.playStyle,stored:!!record.revision,names:record.cards.slice(0,2).map(c=>c.name),unique:new Set(record.cards.map(c=>c.worldKey)).size};
  });
- assert.deepEqual(defaults,{events:{pace:'rare',groups:['everyday','travel','robbery'],hunters:'signs'},style:'hybrid',stored:true,names:['Iris','Fynn'],unique:2});
+ assert.deepEqual(defaults,{size:5,parents:'guest3',sibling:'siblings',events:{pace:'rare',groups:['everyday','travel','robbery'],hunters:'signs'},style:'hybrid',stored:true,names:['Iris','Fynn'],unique:5});
  console.log('Wizard, dragon mana, starting defaults and save passed');await browser.close();assert.deepEqual(errors,[]);
 })().catch(e=>{console.error(e,errors);process.exit(1)});

@@ -30,7 +30,7 @@ import {objective} from './adventure.js';
 export function portrait(c,cls=''){
   const key=c.portrait||'';
   const src=portraitKeys.includes(key)?avatarFile(key):/^data:image\/(png|webp|jpeg);base64,/.test(key)?key:'';
-  return '<span class="face '+cls+'">'+(src?'<img alt="" src="'+src+'">':c.generated&&(Number.isInteger(c.residentId)&&c.look||c.storyEnemy)?residentFace(c):icon('user',24))+'</span>';
+  return '<span class="face '+cls+'">'+(src?'<img alt="" src="'+src+'">':(c.generated&&(Number.isInteger(c.residentId)&&c.look||c.storyEnemy)||c.custom&&c.look&&c.worldKey?.startsWith('circle-'))?residentFace(c):icon('user',24))+'</span>';
 }
 export function stats(s){
   const cap=s.config.player.maxMana;

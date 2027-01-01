@@ -15,6 +15,8 @@ import {directionPanel,saveDirection} from './direction-ui.js';
 import {editWorld,worldAction} from './world-editor.js';
 import {familyConfig,applyConnection,sceneCards,scenePair} from './cast-links.js';
 import {openLinks,spouseButton,linkAction} from './links-ui.js';
+import {circleButton,openCircle,circleAction} from './circle-ui.js';
+import {addCircle} from './circles.js';
 import {familyButton,openFamily,familyAction} from './family-ui.js';
 import {namesLink,openNames,namesAction} from './addressing-ui.js';
 import {sceneHistory,pastAction} from './past-ui.js';
@@ -625,6 +627,7 @@ function who(id){
     choice('planEdit:'+id,'Make a plan','Set a time, location and activity.','hourglass',arrow)+
     namesLink('names:'+id)+
     (Object.keys(s.people).length>1?spouseButton(s,id):'')+
+    circleButton('buildCircle:'+id)+
     (Object.keys(s.config.cast).length<64?familyButton('family:'+id):'')+
     (known||p.castTies?choice('background:'+id,'Shared past','Years known and memories from before Day 1.','hourglass',arrow):'')+
     (known?choice('network:'+id,'Relationship map','Explore connections around '+name+'.','network',arrow):'')+
@@ -658,7 +661,7 @@ function player(){
     (c.goal?'<b>Your goal</b><p>'+esc(c.goal)+'</p>':'')+
     (s.config.magic?choice('magic','Abilities & mana',s.config.laws.regen+'% recovery per game hour.','drop',arrow):'')+
     (ids.length?namesLink('names:player','What you call people'):'')+
-    (ids.length<64?familyButton('family:player'):'')+
+    (ids.length<64?circleButton('buildCircle:player',true)+familyButton('family:player'):'')+
     '<h3>Relationships</h3>'+ids.map(id=>choice('who:'+id,labelFor(s,id),playerStage(s.people[id],s.config.cast[id]),'',portrait(dressed(s,id)))).join(''),
     foot('playerEdit','Edit character','edit'));
 }
@@ -791,7 +794,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.33')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.34')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
@@ -994,6 +997,16 @@ async function route(key){
     case 'cl':return linkAction(key);
     case 'names':return sceneNames(k);
     case 'cn':return namesAction(key);
+    case 'circle':return circleAction(k);
+    case 'buildCircle':{
+      const before=s;
+      return openCircle(familyConfig(s),{focus:k==='player'?'player':worldKey(k,s.config.cast[k]),live:s,scope:'Director view · Only this scene changes. Rewind restores the previous cast.',
+        cancel:()=>k==='player'?player():who(k),save:async plan=>{
+           const title=plan.anchor.name+'’s circle';
+           await saveBackground(before,addCircle(before,plan),title,false,'Saved '+title+'.');
+           showNetwork(s,'network:'+k+':director');
+        }});
+    }
     case 'spouse':{
       const before=s;
       return openLinks(sceneCards(s),{cfg:s.config,focus:worldKey(k,s.config.cast[k]),live:true,shortcut:true,

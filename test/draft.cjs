@@ -1,4 +1,4 @@
-const {webview,shot,errors}=require('./mobile.cjs');
+const {webview,shot,errors,untilSaved}=require('./mobile.cjs');
 const assert=require('node:assert/strict');
 (async()=>{
   const {page:p,browser}=await webview();
@@ -11,11 +11,14 @@ const assert=require('node:assert/strict');
   }throw Error('Unexpected question history');};
   const state=()=>p.evaluate(async()=>{const db=await import('./store.js');return db.loadStory(await db.getPref('active'));});
   const draft=()=>p.evaluate(async()=>(await import('./store.js')).getPref('setupDraft'));
-  const resume=async()=>{
+  const resume=async(personality=false)=>{
     await hit('close');
-    await p.waitForFunction(async()=>!!(await (await import('./store.js')).getPref('setupDraft')));
-    await p.reload();await p.waitForFunction(async()=>!!(await (await import('./store.js')).getPref('active')));
+    await untilSaved(p,personality?
+      async()=>(await (await import('./store.js')).getPref('setupDraft'))?.quiz?.answers?.trigger==='Patient silence':
+      async()=>!!(await (await import('./store.js')).getPref('setupDraft')));
+    await p.reload();await untilSaved(p,async()=>!!(await (await import('./store.js')).getPref('active')));
     await hit('resumeSetup');
+    await p.locator('#panel[open] [data-act^="mk:"]:visible').first().waitFor();
   };
   await hit('worlds');await hit('create');await hit('mk:preset:arcane');await hit('mk:qPick:1');
   await hit('mk:qCustom');await input('custom').fill('The daylight fae');await resume();
@@ -28,10 +31,10 @@ const assert=require('node:assert/strict');
   await resume();assert.ok(!JSON.stringify(await draft()).includes('DO-NOT-PERSIST-TEST'));await hit('mk:editBack');
   assert.equal(await input('name').inputValue(),'Sage');await hit('mk:cast');await hit('mk:add');
   await hit('mk:gender:Female');await input('name').fill('Mika');await input('species').selectOption('Half-elf');await next();await input('relation').selectOption('friend');await next();
-  await hit('mk:types');await hit('mk:choose:Dandere');await hit('mk:qPick:2');await resume();
+  await hit('mk:types');await hit('mk:choose:Dandere');await hit('mk:qPick:2');await resume(true);
   await next();await hit('mk:doneChar');await hit('mk:sceneSetup');await hit('mk:stories');await hit('mk:choose:rain');await next();
   await hit('mk:guest:guest0');await hit('mk:romance');await input('romance').selectOption('off');await hit('mk:play');
-  await p.waitForFunction(async()=>!(await (await import('./store.js')).getPref('setupDraft')));
+  await untilSaved(p,async()=>!(await (await import('./store.js')).getPref('setupDraft')));
   const s=await state();assert.equal(s.config.title,'Orchard Vale');assert.equal(s.config.cast.guest0.dere,'Dandere');assert.equal(s.config.cast.guest0.background.feature,'Fine pointed ears');assert.equal(s.config.cast.guest0.answers.trigger,'Patient silence');assert.equal(s.config.locations.tavern,'The Glasshouse');assert.ok(!JSON.stringify(s).includes('DO-NOT-PERSIST-TEST'));
   await browser.close();assert.deepEqual(errors,[]);console.log('Setup recovery across world, rules, character, voice and final scene passed. No API key in draft.');
 })().catch(e=>{console.error(e,errors);process.exit(1)});

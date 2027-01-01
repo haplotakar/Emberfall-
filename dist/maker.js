@@ -1,4 +1,6 @@
 import {temperamentQuestions} from './temperament.js';
+import {openCircle,circleButton} from './circle-ui.js';
+import {circleInWizard} from './circles.js';
 import {openFamily,familyButton} from './family-ui.js';
 import {openPast,pastButton} from './past-ui.js';
 import {checkPast} from './shared-past.js';
@@ -82,9 +84,9 @@ export function wizard(action,s,finish,draft=null,options={}){
   drafting=['create','clone'].includes(context);
   pendingLinks=options.connections||[];
   castWarning=options.skipped?.length?'Some defaults could not join this scene. '+options.skipped.map(x=>x.name+' ('+x.reason.toLowerCase()+')').join(', ')+'.':'';
-  callback=async(story,updated)=>{
+  callback=async(story,updated,group)=>{
     const completed=drafting;drafting=false;clearTimeout(draftTimer);
-    await finish(story,updated,balanceEdit,context==='default'?linksOf(editableCards(cfg)):undefined);
+    await finish(story,updated,balanceEdit,context==='default'?linksOf(group?.cards||editableCards(cfg)):undefined,group?.added);
     if(completed)await setPref('setupDraft',null).catch(()=>{});
   };
   cfg=action==='create'||draft?blankConfig():structuredClone(options.config||s.config);
@@ -222,7 +224,7 @@ function character(){
   }else{
     body+=field('role','Role',c.role,'maxlength=48')+
       ((context==='default'||drafting)&&!core.includes(editing)&&!c.sceneOnly?
-        linkButton('mk:links',editableCards(cfg),worldKey(editing,c)):'')+cashLine+
+        linkButton('mk:links',editableCards(cfg),worldKey(editing,c))+circleButton('mk:circleSelf'):'')+cashLine+
       (hasPhone(cfg)?toggle('sharedNumber','Already exchanged numbers',!!c.sharedNumber,'Add this person to your phone from the start. Otherwise you can exchange numbers in the story.'):'')+
       toggle('mainCharacter','Main character',!!c.mainCharacter,'Remember 500 recent and 2,000 important moments, plus 20 pins and a longer searchable history.')+go('askCast','Explore their background','secondary','journal')+lineage+formFields+appearance+
       (c.species!=='Human'||c.hidden?area('trueLook','True form',c.trueLook,'Their natural features…',3000):'')+
@@ -322,6 +324,7 @@ function castPage(){
   main('Your cast',stage(4,4)+'<h3>Who’s in your world?</h3>'+desc(pc.name+' · '+formatMoney(cfg,startingMoney(cfg,pc,true)))+
     (people.length?desc('Tap a character to edit their appearance, voice, schedule or history.'):noteText('You can begin on your own. Add anyone you already know, or meet new people as you play.'))+
     (editableCards(cfg).length>=2?linkButton('mk:network',editableCards(cfg)):'')+
+    (people.length<64?circleButton('mk:circle',!editableCards(cfg).length):'')+
     (people.length<64?familyButton('mk:family'):'')+
     people.map(([key,c])=>'<div class="linepair"><button type="button" data-act="mk:edit:'+key+'" class="row">'+portrait(c)+'<span><b>'+esc(c.name)+'</b> · '+esc(c.role)+'<small>'+esc(c.relation==='partner'?titleAndStage(startingCommitments[c.commitment||'dating'],c):relations[c.relation][0])+' · '+esc(c.dere)+' · '+esc(formatMoney(cfg,startingMoney(cfg,c,false)))+'</small></span>'+icon('edit',17)+'</button>'+(!core.includes(key)?topbutton('remove:'+key,'close','Remove character'):'')+'</div>').join('')+
     (people.length<64?go('add','Add a character','secondary','plus'):'')+
@@ -610,6 +613,22 @@ async function executeAction(key,session,forgetKey){
         if(pageId==='character')saveCharacter();castPage();break;
       case 'addContact':makeContact();break;
       case 'add':addPerson();break;
+      case 'circle':case 'circleSelf':{
+        const individual=a==='circleSelf';
+        if(individual){saveCharacter();if(!validChar())break;}
+        const list=editableCards(cfg),focus=individual?worldKey(editing,who()):null;
+        copyLinks(cfg,list);
+        const defaults=context==='default';
+        openCircle(cfg,{focus,allowed:new Set(list.map(c=>c.worldKey)),reserve:defaults?original.config:null,
+          scope:defaults?'Save this character and their circle as defaults for new scenes.':'New world · You choose who is present when the scene opens.',
+          cancel:individual?character:castPage,
+          save:async plan=>{
+            if(defaults)return callback(null,who(),plan);
+            cfg=circleInWizard(cfg,plan);pc=cfg.player;
+            castPage();saveSetup();
+          }});
+        break;
+      }
       case 'family':{
         openFamily(cfg,{scope:'New world · This relative will be part of your default cast.',cancel:castPage,
           save:result=>{

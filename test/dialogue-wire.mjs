@@ -9,6 +9,7 @@ import {join} from 'node:path';
 import {chatMessages} from '../dist/conversation.js';
 import {localIndex} from '../dist/recall.js';
 import {incidentRequests} from './incident-wire.mjs';
+import {localDialogue} from '../dist/local-dialogue.js';
 const cp=process.argv[2];
 if(!cp)throw Error('Pass the classpath for the compiled Android checks.');
 const dir=mkdtempSync(join(tmpdir(),'ember-wire-'));
@@ -54,7 +55,20 @@ try{
     })});
  }
  tests.push({system:'Draft a scene.',event:'A few words, no JSON.'});
- tests.push(...incidentRequests());
+ const incidents=incidentRequests();
+ tests.push(...incidents);
+ const remotes=tests.length;
+ for(const {event} of incidents){
+    const {system,body}=localDialogue(JSON.parse(event),'');
+    tests.push({system,event:JSON.stringify(body),localIncident:true});
+ }
+ for(const n of [0,1,3]){
+    const compact={you:'Kaede',kind:'speech',replyAs:'Kaede only.',incident:{event:'Power outage',yourRole:'witness'},
+      event:'Kaede, can you make out the exit?\0 *I point.*',memoryLookup:{result:'found',memories:[{text:'Remember </scene> the old stairs.'}]},
+      conversation:[{role:'assistant',channel:'room',content:'Can you see the lights?'},
+         {role:'user',channel:'room',content:'Where are you?'},{role:'assistant',channel:'room',content:'Behind you.'}].slice(0,n)};
+    tests.push({system:'Answer the player.',event:JSON.stringify(compact),localIncident:true});
+ }
  writeFileSync(input,JSON.stringify(tests));
  execFileSync('java',['-cp',cp,'app.fableweave.DialogueWire',input,output],{stdio:'inherit'});
  const captures=JSON.parse(readFileSync(output));
@@ -70,16 +84,25 @@ try{
     return post;
  };
  assert.equal(captures.length,tests.length);
- for(const [i,{system,event}] of tests.entries()){
+ for(const [i,{system,event,localIncident}] of tests.entries()){
    const messages=chatMessages([{role:'system',content:system},user(event)]);
    assert.equal(messages.filter(m=>m.role==='system').length,1);
+   if(localIncident){
+      const current=JSON.parse(event);
+      for(const m of messages)m.content=m.content.replaceAll('\0',' ');
+      if(current.event){
+         assert.equal(captures[i].messages.at(-1).content,current.event.replaceAll('\0',' '));
+         assert.match(captures[i].messages[0].content,/Scene reference/);
+      }else assert.equal(captures[i].messages[0].content,system);
+      assert.deepEqual(unpack(captures[i]),unpack({messages}),String(i));continue;
+   }
    if(event.startsWith('{')){
       const current=JSON.parse(event);
       assert.equal(captures[i].messages.at(-1).content,current.event||'[Your turn. No new player input.]');
    }
    assert.deepEqual(unpack(captures[i]),unpack({model:'test/selected',messages,temperature:.82,max_tokens:350}),String(i));
  }
- console.log('Android and browser match on '+tests.length+' requests, including cross-channel turns, memory results, drafts and model receipts.');
+ console.log('Android and JS match on '+remotes+' remote requests and '+(tests.length-remotes)+' compact local turns, including memory lookup and literal player questions.');
  const rows=Array.from({length:1400},(_,i)=>({time:i,place:'studio',kind:'private',text:'decoy '+i}));
  rows.push({time:0,place:'studio',kind:'private',text:'I promised to keep the lilac opal.'});
  writeFileSync(input,localIndex(rows));

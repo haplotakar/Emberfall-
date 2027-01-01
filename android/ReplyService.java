@@ -129,19 +129,27 @@ public final class ReplyService extends Service {
         if(!Main.available)throw new IOException("Local AI is unavailable.");
         File file=new File(getFilesDir(),"chat.gguf");
         if(!file.exists())throw new IOException("No local model installed.");
-        return new String(Main.localReply(bytes(file.getPath()),bytes(sys),localMessages(sys,event)),StandardCharsets.UTF_8);
+        LocalTurn turn=localTurn(sys,event);
+        return new String(Main.localReply(bytes(file.getPath()),turn.system,turn.history),StandardCharsets.UTF_8);
     }
     // The native template renderer takes complete user/assistant pairs
     // followed by today's user input. A NUL from dialogue is data, never
     // a role boundary. The system instruction is passed separately.
-    static byte[] localMessages(String sys,String event)throws JSONException{
-        JSONArray messages=chatMessages(sys,event);
+    static final class LocalTurn {
+        final byte[] system,history;
+        LocalTurn(String sys,String turns){
+            system=bytes(sys.replace('\0',' '));
+            history=bytes(turns);
+        }
+    }
+    static LocalTurn localTurn(String sys,String event)throws JSONException{
+        JSONArray messages=dialogueMessages(sys,event,true);
         StringBuilder turns=new StringBuilder();
         for(int i=1;i<messages.length();i++){
             if(i>1)turns.append('\0');
             turns.append(messages.getJSONObject(i).getString("content").replace('\0',' '));
         }
-        return bytes(turns.toString());
+        return new LocalTurn(messages.getJSONObject(0).getString("content"),turns.toString());
     }
     // Keep in sync with conversation.js. A role can only be user or assistant.
     // Never turn cross-channel context or a dropped line into assistant speech.
@@ -181,15 +189,23 @@ public final class ReplyService extends Service {
         }
         return messages.put(new JSONObject().put("role","user").put("content",event));
     }
-    // Keep the live utterance in the final user role on both passes.
-    // localMessages deliberately retains its compact JSON for llama.cpp.
-    static JSONArray cloudMessages(String sys,String event)throws JSONException{
+    // Put the actual player line last on both passes. Compact incident turns
+    // need the same split on device. Preserve the existing local call and
+    // text envelopes for the native channel grammar, and unvoiced openings.
+    static JSONArray dialogueMessages(String sys,String event,boolean local)throws JSONException{
         JSONArray messages=chatMessages(sys,event);
         JSONObject last=messages.getJSONObject(messages.length()-1),ctx;
         try{ctx=new JSONObject(last.getString("content"));}catch(JSONException ignored){return messages;}
-        JSONObject card=ctx.optJSONObject("characterCard");
-        if(card==null||card.optString("name","").isEmpty()||!(ctx.opt("event") instanceof String)||ctx.optString("kind","").isEmpty())return messages;
+        if(!(ctx.opt("event") instanceof String)||ctx.optString("kind","").isEmpty())return messages;
         String line=ctx.getString("event");
+        if(local){
+            JSONObject incident=ctx.optJSONObject("incident");
+            if(line.isEmpty()||incident==null||incident.optString("yourRole","").isEmpty()
+                    ||ctx.optString("you","").isEmpty()||ctx.optString("replyAs","").isEmpty())return messages;
+        }else{
+            JSONObject card=ctx.optJSONObject("characterCard");
+            if(card==null||card.optString("name","").isEmpty())return messages;
+        }
         boolean initiative=ctx.optBoolean("initiative",false);
         if(line.isEmpty()&&!initiative)return messages;
         ctx.remove("event");
@@ -209,7 +225,7 @@ public final class ReplyService extends Service {
             conn.setRequestMethod("POST");conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type","application/json");
             conn.setRequestProperty("Authorization","Bearer "+j.key);
-            JSONArray messages=cloudMessages(sys,event);
+            JSONArray messages=dialogueMessages(sys,event,false);
             JSONObject data=new JSONObject().put("model",j.model).put("messages",messages).put("temperature",.82).put("max_tokens",350);
             byte[] payload=bytes(data.toString());
             conn.setFixedLengthStreamingMode(payload.length);

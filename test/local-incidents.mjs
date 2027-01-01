@@ -35,6 +35,11 @@ global.EmberNative={
        return '';
     }
     const full=chatMessages([{role:'system',content:system},{role:'user',content:user}]);
+    if(request.event){
+       assert.equal(full.at(-1).role,'user');
+       assert.equal(full.at(-1).content,request.event);
+       assert.ok(full[0].content.includes('<scene>'));
+    }
     const file=join(dir,key);
     writeFileSync(file,full.map(t=>t.content.replaceAll('\0',' ')).join('\0'));
     const run=spawnSync(runner,[model,file],{encoding:'utf8',maxBuffer:8*1024*1024});

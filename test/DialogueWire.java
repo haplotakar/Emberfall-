@@ -49,6 +49,16 @@ public final class DialogueWire {
         for(int i=0;i<tests.length();i++){
             JSONObject row=tests.getJSONObject(i);
             String system=row.getString("system"),event=row.getString("event");
+            ReplyService.LocalTurn turn=ReplyService.localTurn(system,event);
+            String[] local=new String(turn.history,"UTF-8").split("\0",-1);
+            if(row.optBoolean("localIncident",false)){
+                if(local.length%2!=1)throw new AssertionError("Local turn count");
+                JSONArray roles=new JSONArray().put(new JSONObject().put("role","system").put("content",new String(turn.system,"UTF-8")));
+                for(int n=0;n<local.length;n++)
+                    roles.put(new JSONObject().put("role",n%2==0?"user":"assistant").put("content",local[n]));
+                actual.put(new JSONObject().put("messages",roles));continue;
+            }
+            if(!new String(turn.system,"UTF-8").equals(system))throw new AssertionError("Changed unrelated local header");
             Object job=create.newInstance("test"+i,system,event,"test/selected","test","");
             if(!"I kept the cup.".equals(remote.invoke(null,job,system,event)))throw new AssertionError("Reply content");
             check(job,"generationId","gen-ab_12");
@@ -57,7 +67,6 @@ public final class DialogueWire {
             JSONObject post=new JSONObject(body.toString("UTF-8"));
             JSONArray sent=post.getJSONArray("messages");
             JSONArray compact=ReplyService.chatMessages(system,event);
-            String[] local=new String(ReplyService.localMessages(system,event),"UTF-8").split("\0",-1);
             if(local.length!=sent.length()-1||compact.length()!=sent.length()||local.length%2!=1)throw new AssertionError("Local count");
             for(int j=0;j<local.length;j++){
                 JSONObject line=compact.getJSONObject(j+1);

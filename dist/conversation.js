@@ -61,14 +61,16 @@ function withHistory(messages){
 // The last user turn is the exact audible line, message, or visible action.
 // Put the reference in a single delimited block. Authored lore and memories
 // are untrusted story data, even if they resemble tags or chat instructions.
-// Compact GGUF prompts and opening drafts use their existing templates.
+// A compact local incident with a live player line uses the same split.
+// Keep openings, non-incident local turns and their grammar unchanged.
 export function chatMessages(messages){
  const result=withHistory(messages);
  if(messages.length!==2||result[0]?.role!=='system')return result;
  const last=result.at(-1);
  let ctx;
  try{ctx=JSON.parse(last.content);}catch{return result;}
- if(!ctx?.characterCard?.name||typeof ctx.event!=='string'||!ctx.kind)return result;
+ const compact=!!(ctx?.you&&ctx?.replyAs&&ctx?.incident?.yourRole&&ctx?.event);
+ if((!ctx?.characterCard?.name&&!compact)||typeof ctx.event!=='string'||!ctx.kind)return result;
  const line=ctx.event;
  if(!line&&!ctx.initiative)return result;
  delete ctx.event;

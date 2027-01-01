@@ -1,11 +1,11 @@
-// Resume an active 0.3.24 confrontation. A suggestion stays editable, the
+// Resume an active 0.3.24 or 0.3.25 confrontation. A suggestion stays editable, the
 // other witnesses have no access to whispers, and only real help counts.
 const {webview,shot,selectLatest,errors,untilSaved}=require('./mobile.cjs');
 const {bridge,controls}=require('./held-replies.cjs');
 const assert=require('node:assert/strict'),path=require('node:path');
 
 (async()=>{
- if(!process.argv[2])throw Error('Provide the extracted 0.3.24 assets.');
+ if(!process.argv[2])throw Error('Provide the extracted 0.3.24 or 0.3.25 assets.');
  const {page:p,browser}=await webview(bridge,false,true);
  p.setDefaultTimeout(60000);
  const {hit,state,jobs,wait,finish,settled,submit}=controls(p);
@@ -75,7 +75,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
    const done=await state();assert.equal(done.incidentLog[0].result,'resolved');
    assert.equal(done.notes,before.notes);assert.equal(done.coins,before.coins);
    assert.equal((await jobs()).length,5);assert.deepEqual(errors,[]);
-   console.log('0.3.24 save, advice, whispered hold, edit, reload, private call and deliberate resolution passed.');
+   console.log('Earlier save, advice, whispered hold, edit, reload, private call and deliberate resolution passed.');
  }catch(e){await shot(p,'Failed');console.error(e);throw e;}
  finally{await browser.close();}
 })().catch(()=>{process.exitCode=1;});

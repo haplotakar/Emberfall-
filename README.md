@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Local incident dialogue in 0.3.26
+
+When a player speaks or acts during an incident, Android now sends the exact visible line as the local model’s last message. This helps it distinguish a new question from a bystander’s earlier words. The scene, speaker’s knowledge, and any recalled memories travel separately as reference material. Earlier dialogue pairs keep their actual speakers. The change also applies when collecting a background turn. The local phone and text formats are unchanged.
+
+The duplicate filter remains active. If a model repeats a line, a retry is up to you. Emberfall does not silently spend an extra OpenRouter reply.
+
 ## Answering people in 0.3.25
 
 In a robbery with Kaede present, ask `Kaede, should we call the police?` If she offers, try `Yes, please.` or `Not yet.` The chat also gives you two editable answers. A private offer keeps your short answer between you. If someone else speaks first, use **Cast** to address Kaede directly.
@@ -246,9 +252,9 @@ for suite in incident-chat incident-offline incidents staged-incident story-thre
 done
 ```
 
-Run `node test/incident-signals.cjs PATH` with 0.3.24 assets to test a public offer, a private hold, editing the signal, reload and a confirmed call.
+Run `node test/incident-signals.cjs PATH` with 0.3.24 or 0.3.25 assets to test a public offer, a private hold, editing the signal, reload and a confirmed call.
 
-Run `node test/incident-update.cjs PATH` with 0.3.23 assets to recover a pending observation, hear a witness respond, reload and deliberately resolve the situation. `node test/dialogue-wire.mjs CLASSPATH` compares Android and JavaScript requests, including all 30 incident types. Compile `test/DialogueWire.java` and `test/RecallTest.java` with the app classes, putting a host `org.json` jar first on the runtime classpath. The test captures the POST locally.
+Run `node test/incident-update.cjs PATH` with 0.3.23 assets to recover a pending observation, hear a witness respond, reload and deliberately resolve the situation. `node test/dialogue-wire.mjs CLASSPATH` compares Android and JavaScript requests, including all 30 incident types. Compile `test/DialogueWire.java` and `test/RecallTest.java` with the app classes, putting a host `org.json` jar first on the runtime classpath. The test checks the bytes delivered to the local dialogue runner and captures the OpenRouter POST locally.
 
 Run `node test/incident-upgrade.cjs PATH` with 0.3.22 assets to resume a pending encounter in the same database, complete an automatic three-person response and verify payment, Rewind and a separate unaffected save. The Android UI tests use scripted model deliveries. To exercise real local dialogue, use `node test/local-incidents.mjs HOST_RUNNER MODEL.gguf OUTPUT_DIRECTORY` with a host build of the Android runner. This writes fictional prompts and replies to the output directory for review.
 

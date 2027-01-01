@@ -4,11 +4,11 @@
 
 | Installed app | Update path | What happens to the world |
 | --- | --- | --- |
-| Regular Emberfall (`app.fableweave`) up to 0.3.19 | Regular 0.3.25 | Same private database and signing identity on the supplied test builds |
-| Regular Emberfall 0.3.20 to 0.3.24 | Regular 0.3.25 | Choose Automatic or Standard only at any time |
+| Regular Emberfall (`app.fableweave`) up to 0.3.19 | Regular 0.3.26 | Same private database and signing identity on the supplied test builds |
+| Regular Emberfall 0.3.20 to 0.3.25 | Regular 0.3.26 | Choose Automatic or Standard only at any time |
 | Emberfall Blood (`app.emberfall.blood`) | Experimental Blood 0.3.20-blood.1 | Separate app and private database |
 
-The [original 0.3.20 source](https://github.com/haplotakar/Emberfall-/tree/7492547ef1cf533f3291cf09018abcf043f92da4) and its APK contain only the standard town engine. The regular 0.3.21 to 0.3.25 APKs bundle both town engines. The Blood experiment also compiles individual character rules and has a separate native comparison lab. Choose **Standard only** in the regular app if you prefer the original simulation. Android generally blocks installing an older build over a newer one.
+The [original 0.3.20 source](https://github.com/haplotakar/Emberfall-/tree/7492547ef1cf533f3291cf09018abcf043f92da4) and its APK contain only the standard town engine. The regular 0.3.21 to 0.3.26 APKs bundle both town engines. The Blood experiment also compiles individual character rules and has a separate native comparison lab. Choose **Standard only** in the regular app if you prefer the original simulation. Android generally blocks installing an older build over a newer one.
 
 Before updating, use **Settings → Export current save** for each scene you want to back up. Choose **Update** when opening the newer APK. Keep the app installed. Removing it or clearing storage can erase its private database, keys and artwork. A build you sign yourself needs the original signing key to update an installation.
 

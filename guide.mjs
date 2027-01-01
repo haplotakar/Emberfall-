@@ -20,6 +20,36 @@ Starting with 0.3.21, open **Settings → World engine**. **Automatic (hybrid)**
 
 If the scene predates towns, open it and choose **Settings → World engine → Add residents to this scene**. Choose a population and tap **Add residents**. The town starts at your current time with your original places. Your cast and memories carry over. **Rewind → Before adding town residents** opens a separate copy of the earlier scene.
 
+## Stage an incident
+
+Open a scene and tap **+ → Start an incident**. The Journal has the same control. Pick an adversary, obstacle, or a situation specific to your setting. Choose **Your own idea** to write a custom antagonist or obstacle.
+
+1. Try **Armed robbery · knife**. Edit the opening to describe what people can see and hear. Set the pressure and choose a new stranger, someone present, a returning antagonist, or narration only. A new character has a private motive and a separate memory. Your phone stays unchanged until you exchange numbers.
+2. Tap **Start now** for an immediate interruption. To stage one for later, choose **Save for later**, select the place and room, and tap **Set arrival trigger**. Leave and reenter that room to start it. Looking around does not count as entering. The trigger clears after it runs. The saved setup keeps the same character for a later appearance. Reopen it under **Start an incident → Saved incidents**.
+3. Tap the incident above the message box to choose an action. Try **Assess the situation** to gain an advantage, talk to someone, flee, call for help or use an appropriate spell. You can type \`*I assess the situation*\` and add a spoken question in the same message. A private thought in parentheses stays private. A check can end the encounter before a character speaks.
+4. Story mode skips rolls. With prompted rolls you can use the animated die or enter your own result. A miss makes the next attempt easier. Three misses end the encounter. Protective magic uses the world's cost rules. Handing over money is an explicit choice using your character’s wallet.
+5. Tap **End incident** to stop. Leaving the area ends the encounter too. **History** shows outcomes. **+ → Rewind** opens a previous point in a separate scene.
+
+Random interruptions are off initially. **Surprises** lets you choose the frequency and kinds of unexpected public encounters. A saved arrival trigger is a separate, explicit choice that can include a private room. No AI request is made just for starting an incident. Characters you generate count toward the 64 detailed character limit. At the limit you can use narration or an available character.
+
+## Stories, memories and relationships
+
+- **Journal → Story leads → Look for leads** offers local problems, including follow-ups to an incident. Read the deadline and destination, then take one lead at a time. Leads use the game clock and keep your primary quest separate.
+- **Journal → Relationship map** starts with your own circle. Filter by relationship or find a person by name or role. Tap a portrait, then **Center on** to explore their connections. The map distinguishes what you saw from a private relationship. **Reveal private ties** opens the Director view for this visit. Viewing the map changes no memories or introductions.
+- **Characters → Edit → Inner life** lets you set expectations, boundaries, habits and responses to pressure. The character’s **Inner life** panel shows changes that have grown out of experiences in this story. **Life story** lets you inspect, correct and remove lasting recollections for someone you know. A correction belongs to that character.
+- **Journal → Independent life** lets you enable social gatherings, review major changes and allow personal gifts. An invitation does not move you. Major work or household changes wait for approval. A gift can use the character’s own savings and a remembered preference.
+- **+ → Nearby → In this room** shows physical details such as posture, what someone is holding and actions in progress. You can correct a detail when the parser misunderstands an action.
+
+## Conversation and phone controls
+
+**Settings → Conversation settings** starts with one speaker at a time and asks before another takes a turn. Automatic multi-person replies are optional for the session. Every extra speaker may cost a model reply. The app checks for repeats and some contradictions locally. Optional second opinions have a separate allowance and can share limited dialogue context with a reviewer if you choose one. Always check the source on a reply if you are unsure which model answered.
+
+In modern settings, open the phone and tap its gear. **Immediate replies** keeps the earlier behavior. **Follow their schedule** lets a busy person leave messages unread or return a call later. Advance game time to let them catch up. You choose when to get the reply or answer a callback.
+
+- **Text only** sends one message without asking a model to answer. Send several, then request one reply to the batch. **Add to turn** combines a private text with what you say and do in the scene. Tap the pencil in a thread to set a nickname visible only on your phone.
+- **Groups → New group** needs two to eight contacts. Each reader has their own availability. Pick who should write the next AI text. The request uses the group transcript and the speaker’s public details. It excludes their direct messages and private memory search. **Invite** proposes a public meetup. People can be busy or have to change plans. Travel there yourself.
+- The picture button can share scenery, your character portrait when available or a photo you pick. The in-game phone keeps the most recent 16 pictures per story. Full backups and rewind records may also contain them. Only the caption goes to the dialogue model. Describe what you want the character to notice. A picture-free backup leaves the caption in the conversation.
+
 ## Test a world on your phone
 
 Open **Settings → Device test** from the welcome screen. Start with **12,000 local residents** and **16 detailed characters**. Tap **Run on this device** and leave Emberfall in the foreground. When it says **Reload verified**, note **Typical turn with saving** and **Slower turn**. Try **50,000** and **64** to check the upper settings. Repeat on a cool phone with the same world type for a closer comparison.

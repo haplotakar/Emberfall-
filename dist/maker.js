@@ -1,3 +1,4 @@
+import {temperamentQuestions} from './temperament.js';
 import {openFamily,familyButton} from './family-ui.js';
 import {openPast,pastButton} from './past-ui.js';
 import {checkPast} from './shared-past.js';
@@ -226,6 +227,7 @@ function character(){
       (c.relation!=='stranger'||context.startsWith('change:')&&knownToPlayer(original.people[editing])?
         pastButton('mk:past',c.playerPast,'Your shared past'):'')+
       choice('mk:types','Personality · '+c.dere,dere[c.dere][0],'heart',icon('chev',18))+
+      choice('mk:temperament','Inner life',c.temperament?Object.keys(c.temperament).length+' answers · Review or edit':'Closeness, boundaries, ambitions and habits.','spark',icon('chev',18))+
       area('personality','Personality and motives',c.personality,'What do they want? What do they hide?')+
       sel('style','Speaking style',arr(styles),c.style)+area('sample','Example dialogue',c.sample,'A line in their voice. The AI uses it for style.')+
       sections('voiceDesign','Voice & mannerisms',
@@ -660,6 +662,17 @@ async function executeAction(key,session,forgetKey){
       }
       case 'sceneBack':if(pageId==='romance')read(sc);scenes();break;
       case 'stories':read(sc);genre='All';browse('story');break;
+      case 'temperament':{
+        saveCharacter();
+        const c=who();
+        ask('Inner life',temperamentQuestions,c.temperament,answers=>{
+           if(Object.keys(answers).length)c.temperament=answers;
+           else delete c.temperament;
+           c.custom=true;character();
+        },character,'temperament');
+        if(c.temperament)quizReview();
+        break;
+      }
       case 'types':saveCharacter();genre='All';browse('types');break;
       case 'filter':genre=v;browse(selector);break;
       case 'choose':
@@ -845,7 +858,7 @@ function showQuestion(){
   pageId='question';
   const {title,questions,answers,n,kind}=quiz,item=questions[n],answer=answers[item.key];
   const choices=resolveChoices(item,answers),other=!!answer&&!choices.includes(answer),long=choices.length>15,large=choices.length>8;
-  const world=kind==='world',flex=world||kind==='look',eyes=kind==='look'&&item.key==='eyes';
+  const world=kind==='world',flex=world||kind==='look'||kind==='temperament',eyes=kind==='look'&&item.key==='eyes';
   const render=names=>names.map(name=>{
      if(eyes)return '<button type="button" class="row swatch '+(answer===name?'selected':'')+'" data-act="mk:qPick:'+choices.indexOf(name)+'" aria-pressed="'+(answer===name)+'"><i aria-hidden="true" style="background:'+eyeColors[name]+'"></i><b>'+esc(name)+'</b>'+(answer===name?icon('check',16):'')+'</button>';
      const detail=(item.key==='country'||item.key==='earth')?countryInfo(name)?.[2]:'';
@@ -882,7 +895,9 @@ function quizAction(a,v){
   if(custom&&a!=='qSkip'&&a!=='qPick')record(z,item.key,custom);
   if(a==='qReview')return quizReview();
   if(a==='qFill'){
-    z.answers=z.kind==='world'?fillWorld(cfg.preset,z.answers):completeLook(cfg,who(),z.answers);
+    if(z.kind==='temperament'){
+      for(const q of z.questions)if(!z.answers[q.key])z.answers[q.key]=choose(q.options);
+    }else z.answers=z.kind==='world'?fillWorld(cfg.preset,z.answers):completeLook(cfg,who(),z.answers);
     return quizReview();
   }
   if(a==='qBack'){

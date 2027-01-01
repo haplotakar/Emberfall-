@@ -137,3 +137,27 @@
 .typingView .envelope .ib{height:36px;min-height:36px}
 .typingView.shortTyping .inCall{padding-block:3px}
 @media(hover:hover){.phoneLink:hover svg,.callIcon:hover,.revealBtn:hover{color:#ffd599}.phonePerson button:first-child:hover b{color:var(--gold)}.acceptCall:hover{color:#102927;filter:brightness(1.09)}.endCall:hover{background:#82424c;color:#fff}}
+
+/* Group messages, receipt lines and local photo sharing. */
+.smsName small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.phoneReview>*{flex-shrink:0;min-width:0}
+.phoneReview .field{margin:0}
+.chatEmpty{display:grid;text-align:center;gap:10px;margin:34px 10px;color:#dfebff}
+.handset .smsFooter>.ib,.handset .sendOnly{min-height:44px;color:#b3dafb;font-size:.87rem;padding:7px 6px;gap:6px}
+.handset .smsFooter>.ib{color:#ffd89c;width:42px}
+.handset .sendOnly:disabled{color:#8994a8;opacity:.8}
+.handset .phoneTabs button{font-size:.88rem}
+.phoneTabs button:first-child{flex:1.3}
+.smsMeta,.seenLine{flex-wrap:wrap;overflow-wrap:anywhere;row-gap:0}
+.seenLine,.groupSender{font-size:.77rem;line-height:1.32;margin:5px;color:#b4bed1}
+.groupSender{color:#aaddff;font-weight:600}
+.sent .seenLine{text-align:right}
+.chatMeet,.groupPick{padding:13px;margin:10px 0;border:1px solid #39495e;border-radius:17px;background:#1d2737;display:grid;gap:5px}
+.chatMeet b{display:flex;align-items:center;gap:7px;color:#ffda9e}
+.groupPick .pills{overflow-x:auto;max-width:100%;margin:0;padding:0;flex-wrap:wrap}
+.groupPick .pills button{max-width:100%;font-size:.9rem;overflow-wrap:anywhere;min-height:42px}
+.groupPick .pills svg{flex:none;color:#ffd190}
+#photoPreview,.smsPicture{width:100%;margin:0 auto;object-fit:contain;max-height:32dvh;border-radius:12px;background:#0f1522}
+.smsPicture{display:block;width:min(225px,55vw);margin:0 0 6px;max-height:32dvh}
+#photoFile{max-width:100%}
+@media(max-width:400px){.phoneTabs button svg{display:none}.handset .smsFooter{gap:4px}.handset .smsFooter .primary{padding:9px}.smsMeta{gap:6px}.handset .smsName{gap:6px}.handset .smsName .face{height:35px;width:35px}}

@@ -837,3 +837,48 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 }
 .sceneHistoryRow{display:flex;flex-direction:column;gap:7px;min-width:0}
 .sceneHistoryRow>.secondary{font-size:.88rem;color:var(--gold)}
+
+#suggestions .dangerChoice {background:#3a252a;color:#ffc0b6;border:1px solid #93574b;}
+#situations .row svg {color:#edc084;}
+
+/* Branch-local relationship map */
+.tone-all,.tone-center{--tone:var(--gold)}
+.tone-family{--tone:#92e5ce}
+.tone-romance{--tone:#f6a8b5}
+.tone-friends{--tone:#9fcfff}
+.tone-work{--tone:#c7b3ff}
+.tone-local{--tone:#edc58d}
+.tone-tension{--tone:#fea480}
+.tone-met{--tone:#b4bdd2}
+.netTop,.netPages,.netKeys,.netFilters{display:flex;align-items:center;gap:8px}
+.netTop,.netPages{justify-content:space-between}
+.netTop>div{min-width:0;overflow-wrap:anywhere}
+.netTop h3{font:600 1.35rem var(--text);margin:3px 0}
+#mapBody:not([hidden]),.netRows,.netResults:not([hidden]),.netSummary,.netEmpty{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.netFilters{overflow-x:auto;overscroll-behavior-inline:contain;position:relative;margin:0 -2px;padding:2px;scrollbar-width:none}
+.netFilters button,.netKey{flex:none;white-space:nowrap;border-radius:24px;padding:7px 12px;border:1px solid var(--line);font-size:.86rem;background:#1c2331}
+.netFilters [aria-pressed=true],.netKey{border-color:var(--tone);color:var(--tone)}
+.netWheel{isolation:isolate;position:relative;aspect-ratio:1/1.03;min-height:330px;max-width:420px;width:100%;margin:0 auto;background:radial-gradient(ellipse at center,#393442 0,#1b2332 43%,#111724 77%);border:1px solid #303b4f;border-radius:24px}
+.netWheel>svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.netWheel .orbit{fill:none;stroke:#404b60;stroke-width:.22}
+.netStroke{stroke:var(--tone);stroke-width:.44;opacity:.77}
+.netStroke.peer{stroke-dasharray:1.2 1.5;stroke-width:.4;opacity:.6}
+.netPerson{width:25%;position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;gap:1px;min-width:0}
+.netPerson .face,.netRow .face,.netDetail .face,.netEmpty .face{align-self:center;border:2px solid var(--tone);box-shadow:0 0 0 3px #151c2a}
+.netPerson .face{margin-bottom:2px;width:clamp(38px,12vw,54px);height:clamp(38px,12vw,54px)}
+.netPerson.tone-center .face{width:clamp(49px,15vw,65px);height:clamp(49px,15vw,65px)}
+.netPerson b,.netPerson small{background:#161d2b;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:1px 4px;border-radius:6px;line-height:1.2;display:block}
+.netPerson b{font-size:.86rem}
+.netPerson small{font-size:.72rem;color:var(--tone);white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.netPerson[style*="left:50.00%"]{width:40%}
+.netPages button{font-size:.9rem}
+.netRows .netRow small{color:var(--tone)}
+.netRow .face,.netResults .face{width:38px;height:38px;align-self:center}
+.netEmpty{text-align:center;padding:25px 8px;justify-items:center}
+.netKeys{flex-wrap:wrap}
+.netDetail{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:12px;padding:16px 0;overflow-wrap:anywhere}
+.netDetail div{display:grid;gap:10px;justify-items:center}
+.netDetail svg,.directorNote{color:var(--tone,var(--gold))}
+.netSummary{padding:16px;border-radius:16px;background:#202836;overflow-wrap:anywhere}
+.netSummary h3{margin:0;font-size:1.24rem}
+@media(max-width:380px){.netPerson b{font-size:.77rem}.netPerson small{font-size:.68rem}.netPerson .face{height:38px;width:38px}#panel:has(.netTop) .pfoot button{font-size:.86rem;padding:8px 12px}#panel:has(.netTop) .pbody{padding:14px}}

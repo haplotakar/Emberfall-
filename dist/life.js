@@ -1,3 +1,4 @@
+import {workDone} from './community.js';
 import {freeDay} from './weekly.js';
 import {townOf} from './locality.js';
 import {planInfluence} from './decisions.js';
@@ -77,6 +78,7 @@ export function interaction(s,cast,activity,memory,add,witness){
       const plan=l.plans.find(p=>p.to===s.time);
       if(plan&&activity(id,s.time-1,s)[1]===plan.loc&&activity(id,s.time-1,s)[2]===plan.task){
         const money=l.money,energy=l.energy;
+        workDone(s,id,plan.goal);
         l.money+=plan.goal==='income'?6:plan.goal==='duty'?3:0;
         l.energy=Math.min(100,Math.max(0,l.energy+(plan.goal==='rest'?40:-29)));
         if(s.config?.atlas)recordDecision(s,id,{option:plan.goal==='rest'?'recover':plan.goal,why:plan.goal,place:plan.loc,energy:l.energy-energy,money:l.money-money});

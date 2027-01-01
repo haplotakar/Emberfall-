@@ -1,3 +1,4 @@
+import {privateHabit} from './temperament.js';
 import {hasNumber} from './connections.js';
 // Generate an opportunity, never dialogue, during a clock step. The
 // player may ignore it or spend one normal turn opening it. This module
@@ -92,7 +93,7 @@ function opportunity(s,id,near,task,onlyScheduled,scheduled){
  if(news)return {id,channel,reason:'news',priority:56,newsAt:news.time};
  // They need a real bond and some time apart. Stagger the free moments
  // across days and personalities so the same friend doesn't always lead.
- const interval=agreed(p,'checkIns')?1:reserved?4:meters.attachment>=70||c.goal==='social'?2:3;
+ const interval=agreed(p,'checkIns')?1:Math.max(1,(reserved?4:meters.attachment>=70||c.goal==='social'?2:3)+privateHabit(p,c));
  if(meters.attachment<42||t-Math.max(p.lastContact,p.lastInitiative??0)<interval*day||t%day!==breaks[n%breaks.length])return;
  const ring=!near&&!reserved&&meters.attachment>=65&&t%day>=1080&&n%3===0;
  return {id,channel:ring?'call':channel,reason:'checkIn',...(intent?{intent}:{}),priority:25+Math.floor((meters.attachment+meters.curiosity)/10)};

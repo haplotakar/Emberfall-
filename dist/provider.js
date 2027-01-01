@@ -1,4 +1,8 @@
+import {deliverGroup} from './group-messages.js';
+import {physicalReply} from './physical.js';
 import {localDialogue} from './local-dialogue.js';
+import {varyGestures,inspectAnswer,checkFacts} from './continuity.js';
+import {secondOpinion,reviewReasons} from './reply-review.js';
 import {perform} from './performance.js';
 import {heardReply} from './inner-life.js';
 import {followThrough} from './commitments.js';
@@ -10,7 +14,7 @@ import {openingNarration} from './scenes.js';
 import {cardPortrait,kreaPayload,directionText,defaultStyle} from './portrait-card.js';
 import {pictureLook} from './appearance.js';
 import {presets,avatarFile,portraitKeys} from './settings.js';
-import {cast,exchangeMemory} from './world.js';
+import {cast,exchangeMemory,present} from './world.js';
 import {receipt,checkReply,chatMessages} from './conversation.js';
 import {askMemory,finishMemory,recallRequest,isLookupOutput,noRecall,localIndex,memoryContext,searchBank} from './recall.js';
 import {keepImportant,speakerMemory} from './memory.js';
@@ -114,8 +118,8 @@ export async function respond(session,s,r,signal,key,resuming=false){
   }else{
     if(resuming)throw new Error('Generation was interrupted.');
     const allowed=session?.memoryCheck===true&&(!bridge||!!bridge.startCharacterReply);
-    const data=memoryContext(s,r,original,allowed);
-    const short=session.type==='local'&&localDialogue(data.body,limit);
+    const data=r.groupId?{body:original,remaining:[]}:memoryContext(s,r,original,allowed);
+    const short=!r.groupId&&session.type==='local'&&localDialogue(data.body,limit);
     const body=short?short.body:data.body,remaining=data.remaining;
     if(short)messages[0].content=short.system;
     const instructions=messages[0].content;
@@ -145,12 +149,22 @@ export async function respond(session,s,r,signal,key,resuming=false){
   const mode=r.beside?.channel||row?.channel||false;
   const content=isLookupOutput(raw)?noRecall:raw;
   const delivery=r.beside?splitPhoneReply(s,r,content):null;
-  const {text,beats}=delivery?.only?{text:'',beats:[]}:
-      perform(delivery?.body??content,s,r.id,mode);
+  const {text,beats,trimmed}=delivery?.only?{text:'',beats:[]}:
+      varyGestures(perform(delivery?.body??content,s,r.id,mode),original);
   if(matches!==null&&!signal.aborted)s.people[r.id].lastRecall={time:s.time,matches};
   if(signal.aborted)return;
-  if(!delivery?.only)checkReply(mode?phoneLine(text,mode):text,original);
   const source=receipt(r.backend||session?.type,r.model||session?.model,metadata);
+  if(!delivery?.only){
+    checkReply(mode?phoneLine(text,mode):text,original);
+    checkFacts(original,beats);
+    const concern=inspectAnswer(original,beats);
+    if(concern)source.concern=concern;
+    if(trimmed)source.trimmed=true;
+    const verdict=!resuming&&await secondOpinion(call,session,original,text,concern,signal);
+    if(signal.aborted)return;
+    if(verdict&&Object.hasOwn(reviewReasons,verdict))throw Error('Second opinion flagged the reply. '+reviewReasons[verdict]+' Retry to request a new take.');
+    if(verdict)source.review=verdict;
+  }
   if(matches!==null)source.matches=matches;
   // These are counts of material sent, not a claim the model used it.
   // Never copy prompts, private messages or keys into the receipt.
@@ -175,16 +189,18 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,deliv
   if(beats&&!row.channel)row.beats=beats;
   else delete row.beats;
   row.text=text;row.literal=true;row.source=source;delete row.delivery;delete row.problem;
+  if(r.groupId)return deliverGroup(s,r,row,first);
+  physicalReply(s,r,present(s),beats,first);
   if(delivery)applyPhoneReaction(s,r,row,delivery);
   if(row.channel==='text'){
     if(!row.phoneKey)markPhone(s,row,r.id,'text');
   }
-  if(!r.fixed||r.beforeDecision)replyIntent(s,r,row,!first);
+  if(!r.side&&(!r.fixed||r.beforeDecision))replyIntent(s,r,row,!first);
   if(first&&r.initiative&&row.channel==='text')followThrough(s,r.id,'text','npc',r.contactPromise);
-  if(first&&r.initiative)deliveredContact(s,r.id,r.outreachReason);
-  heardReply(s,r,row);
+  if(first&&r.initiative&&!r.side)deliveredContact(s,r.id,r.outreachReason);
+  if(!r.side)heardReply(s,r,row);
   if(row.channel)refreshText(s,row);
-  notePlace(s,row,!r.departed&&!r.enRoute&&!row.channel&&!row.shownKey,r.travelRequest);
+  if(!r.side)notePlace(s,row,!r.departed&&!r.enRoute&&!row.channel&&!row.shownKey,r.travelRequest);
   for(const id of r.witnesses){
     const p=s.people[id];
     if(first){

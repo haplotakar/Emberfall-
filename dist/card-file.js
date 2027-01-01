@@ -1,3 +1,4 @@
+import {validTemperament} from './temperament.js';
 // A portable character design. Relationships, schedules, world history,
 // memories, private thoughts and credentials are never part of this format.
 import {lineageQuestions} from './questions.js';
@@ -46,6 +47,7 @@ function design(c){
  d.form=d.hidden?text(c.form,60,true):speciesOf(d);
  expect(Number.isSafeInteger(d.maxMana)&&d.maxMana>=0&&d.maxMana<=999999,'Check the character’s mana limit.');
  expect(styles.includes(d.style)&&typeof d.dere==='string'&&Object.hasOwn(dere,d.dere),'Check the personality and voice.');
+ if(c.temperament!=null){expect(validTemperament(c.temperament),'Check the character’s inner life.');d.temperament={...c.temperament};}
  // Only appearance answers with defined questions travel with the character.
  if(c.look){
    expect(typeof c.look==='object'&&!Array.isArray(c.look));
@@ -94,9 +96,9 @@ export function useCharacter(target,card,player){
  const c=design(card);
  // Copy only portable fields. World-specific behavior and relationships are
  // chosen in the destination editor, never supplied by the imported file.
- for(const k of ['look','generatedAppearance','generatedTrue','knows','awareness','roots','interest','mannerisms','textStyle','callStyle','care','answers'])delete target[k];
+ for(const k of ['look','generatedAppearance','generatedTrue','knows','awareness','roots','interest','mannerisms','textStyle','callStyle','care','answers','temperament'])delete target[k];
  if(player){
-   for(const k of ['role','personality','sample','style','dere','interest','mannerisms','textStyle','callStyle'])delete c[k];
+   for(const k of ['role','personality','sample','style','dere','interest','mannerisms','textStyle','callStyle','temperament'])delete c[k];
  }else if(!c.role)c.role='Resident';
  Object.assign(target,c,{mana:c.maxMana});
  return target;

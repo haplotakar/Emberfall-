@@ -1,5 +1,7 @@
 // Cross-release replay on extracted Android assets. No network or stored
-// player data. First argument must be regular 0.3.20, with the family tools.
+// player data. Use regular 0.3.20 for the original cross-release check,
+// or pass --living as the fourth argument to compare two independent copies
+// of 0.3.22 with Standard and Automatic and the new story systems enabled.
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
@@ -17,10 +19,15 @@ async function edition(folder){
  }
  return tools;
 }
+const living=lab==='--living';
 const editions=[await edition(prior),await edition(trial)];
-if(lab)editions.push(await edition(lab));
+if(lab&&!living)editions.push(await edition(lab));
 const [regular,hybrid]=editions;
-assert.equal(regular.population.townEngine,undefined);
+if(living){
+  assert.equal(await regular.population.townEngine.ready,true);
+  regular.population.townEngine.select('standard');
+  hybrid.population.townEngine.select('auto');
+}else assert.equal(regular.population.townEngine,undefined);
 assert.ok(regular.population.validTarget(target));
 assert.equal(await hybrid.population.townEngine.ready,true);
 function seed(e){
@@ -43,7 +50,24 @@ function seed(e){
  s.id='festival';s.world='tokyo';s.savedAt=1780704000000;s.away='paused';
  return JSON.stringify(s);
 }
-const raw=seed(regular);
+let raw=seed(regular);
+if(living){
+ const s=open(regular,raw);
+ const get=module=>import(pathToFileURL(resolve(prior,module+'.js')));
+ const {saveIdea,runIdea}=await get('incident-ideas'),{beginIncident}=await get('incidents');
+ const {newChat,inviteGroup}=await get('group-messages'),{handset}=await get('handset');
+ (await get('community')).changeLife(s,{society:true,changes:true,gifts:true});
+ const plan=saveIdea(s,'knife',{name:'Sora Mori',level:'normal'});
+ const encounter=runIdea(s,plan.key,beginIncident);
+ const resolved=regular.engine.play(s,{mode:'do',text:'Talk them down',incident:'talk'},()=>.82,false).s;
+ assert.equal(resolved.incidentLog[0].result,'resolved');
+ assert.equal(encounter.actor,resolved.incidentIdeas[0].opts.actor);
+ handset(resolved).timing='life';
+ newChat(resolved,'Tea club',['guest1','guest2','guest3']);
+ inviteGroup(resolved,'g1','park',120);
+ (await get('story-threads')).refreshThreads(resolved);
+ raw=JSON.stringify(resolved);
+}
 function open(e,raw){
  const s=e.store.readSave(raw);e.settings.activate(s.config);return s;
 }
@@ -93,6 +117,14 @@ for(let day=0;day<30;day++){
  }
 }
 const s=worlds[1],status=hybrid.population.townEngine.status();
+if(living){
+ const first=regular.population.townEngine.status();
+ assert.equal(first.bloodRuns,0);
+ assert.ok(first.standardRuns>0&&s.community.events.length);
+ assert.ok(s.phone.groups[0].invitation.present);
+ assert.equal(s.incidentLog[0].result,'resolved');
+ assert.equal(s.people[s.incidentLog[0].who].antagonist,true);
+}
 assert.equal(s.population.count,target);assert.equal(s.people.guest0.castTies.guest7.past.years,21);
 assert.ok(status.bloodRuns>0&&status.standardRuns>0&&status.state==='ready');
 console.log(JSON.stringify({days:30,steps,reloads,checks,target,cast:Object.keys(s.people).length,decisions:s.population.turns,

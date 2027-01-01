@@ -1,3 +1,6 @@
+import {refreshThreads} from './story-threads.js';
+import {reconcileIncident} from './incidents.js';
+import {removeCommunityPlace} from './community.js';
 import {snapshot} from './snapshot.js';
 import {activePopulation,validTarget} from './population.js';
 import {townOf,townAt,sameTown} from './locality.js';
@@ -144,6 +147,7 @@ function archive(s,before,key){
 }
 function cleanLinks(s,before,key,removed){
  const name=before.config.locations[key];
+ for(const g of s.phone?.groups||[])if(g.invitation?.place===key&&(removed||isAddress(s.config,key)))delete g.invitation;
  for(const row of [...s.log,...(s.phone?.book||[])]){
    if(row.visitPlace===key&&(removed||!isAddress(s.config,key)))delete row.visitPlace;
    if(removed&&row.planChange?.place===key)delete row.planChange;
@@ -174,6 +178,7 @@ export function applyMapChange(before,cfg,{key,removed=false,continueAt}={}){
  }
  if(key)cleanLinks(s,before,key,removed);
  const changedRole=key&&(!prev.locations[key]||placeKind(prev,key)!==placeKind(cfg,key));
+ if(key&&(removed||changedRole))removeCommunityPlace(s,key);
  activate(cfg);
  for(const [id,p] of Object.entries(s.people)){
    if(key&&p.life.meeting?.place===key&&(removed||changedRole))delete p.life.meeting;
@@ -181,6 +186,8 @@ export function applyMapChange(before,cfg,{key,removed=false,continueAt}={}){
       (removed||changedRole)&&p.life.plans.some(a=>a.loc===key))planDay(s,cast,id);
  }
  reconcileRooms(s);
+ if(s.incident)reconcileIncident(s);
+ if(s.threads)refreshThreads(s);
  if(s.pastime&&(s.pastime.place!==s.place||s.pastime.room!==(s.room||'main')))delete s.pastime;
  if(s.last&&!present(s).includes(s.last)&&s.phone?.active?.id!==s.last)s.last=null;
  delete s.lastReply;

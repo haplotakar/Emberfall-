@@ -25,6 +25,13 @@ export function splitFrame(story){
  for(const [id,p] of Object.entries(people))parts['actor.'+id]=JSON.stringify(p);
  if(population)core.population=splitTown(parts,'local',population);
  if(townPopulations)core.townPopulations=Object.fromEntries(Object.entries(townPopulations).map(([id,p])=>[id,splitTown(parts,id,p)]));
+ if(core.phone?.images){
+   const images={};
+   for(const [id,data] of Object.entries(core.phone.images)){
+     parts['photo.'+id]=data;images[id]=null;
+   }
+   core.phone={...core.phone,images};
+ }
  parts.core=JSON.stringify(core);
  return parts;
 }
@@ -43,6 +50,9 @@ export function joinFrame(index,lookup){
    return value;
  };
  const s=JSON.parse(read('core'));
+ if(s.phone?.images)for(const id of Object.keys(s.phone.images)){
+   if(s.phone.images[id]===null&&/^p\d+$/.test(id))s.phone.images[id]=read('photo.'+id);
+ }
  const config=read('config');
  // Escape the sentinel in literal text, so even an imported object with
  // a matching property name will round-trip as ordinary JSON.

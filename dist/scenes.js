@@ -1,3 +1,4 @@
+import {endIncident} from './incidents.js';
 import {snapshot} from './snapshot.js';
 import {linksOf,editableCards,seedConnections} from './cast-links.js';
 import {introduceByName,labelFor} from './connections.js';
@@ -69,7 +70,8 @@ export function buildScene(cfg,options,prev=null,viaModel=false){
   activate(config);
   const s=linked?snapshot(prev,config):newStory(config);
   useModel(s,viaModel);
-  delete s.lastReply;delete s.pending;delete s.invite;delete s.trip;delete s.pastime;
+  if(s.incident)endIncident(s,'left','',[],true);
+  delete s.physical;delete s.lastReply;delete s.pending;delete s.invite;delete s.trip;delete s.pastime;
   if(s.phone?.active){
     if(s.phone.active.mode==='call')endCall(s);
     delete s.phone.active;

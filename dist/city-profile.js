@@ -23,7 +23,7 @@ export const tradeLimits=Object.fromEntries(Object.entries(mixes).map(([name,wei
  return [name,limits];
 }));
 function district(cfg,town){
- const place=townInfo(cfg,town);
+ const place=townInfo(cfg,town)||{};
  if(town!==local&&Object.hasOwn(mixes,place.focus))return place.focus;
  const land=[place.land,place.district].join(' ');
  if(/university|academy|college|archives/i.test(land))return 'campus';

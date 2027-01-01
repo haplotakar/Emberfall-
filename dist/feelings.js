@@ -1,3 +1,5 @@
+import {noteImpression} from './life-story.js';
+import {learnFrom} from './temperament.js';
 // Each timeline owns these records. A feeling ages in world minutes. No
 // wall timers, random rolls or per-tick subtraction when the app is closed.
 import {eligible} from './romance.js';
@@ -51,6 +53,9 @@ export function feel(s,id,kind,detail=''){
  // Repeating a compliment in a single conversation is not a new bond.
  const repeat=['kept','broken','ownKept','ownBroken','met','missed'].includes(kind)?0:kind==='kindness'?180:90;
  if(previous&&s.time-previous.at<repeat)return false;
+ const before={ease:p.development?.ease,security:p.development?.security};
+ learnFrom(p,kind,s.time);
+ noteImpression(s,id,before,kind);
  registerIncident(p,s.time,kind);
  const values=incidents[kind][3];
  for(const [name,n] of Object.entries(values)){

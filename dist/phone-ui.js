@@ -1,3 +1,5 @@
+import {contactName,readyContacts,availableCallbacks,canRead} from './handset.js';
+import {groupUnread,groupById} from './group-messages.js';
 import {contactTitle} from './relationship-titles.js';
 import {hasNumber,labelFor} from './connections.js';
 import {$,ib,btn,choice,icon,esc,panel,toast,area,sel} from './ui.js';
@@ -24,6 +26,11 @@ export function detach(s,clear=false){
  if(clear&&state.queued)state.drafts.delete(state.queued.id);
  delete state.queued;
 }
+export function clearDraft(s,id){
+ const state=edits(s);
+ state.drafts.delete(id);
+ if(state.queued?.id===id)detach(s);
+}
 export function attach(s,id,text){
  if(!canUsePhone(s)||!hasNumber(s,id)||!text.trim()||text.length>1800)return false;
  const state=edits(s);state.queued={id,text:text.trim()};state.drafts.set(id,text);
@@ -38,29 +45,43 @@ export function queuedNote(s,ai){
 }
 export function phoneButton(s){
  if(!hasPhone(s.config))return '';
- const unread=unreadCount(s);
+ const unread=unreadCount(s)+groupUnread(s)+availableCallbacks(s).length+readyContacts(s).length;
  return '<button data-act="phone" class="toplink phoneLink" aria-label="Phone'+(unread?' · '+unread+' unread':'')+'">'+icon('mobile',22)+'<span>Phone</span>'+(unread?'<i>'+Math.min(99,unread)+'</i>':'')+'</button>';
 }
 const stamp=t=>'Day '+day(t)+' · '+clock(t);
-const phoneHead=(s,title,back='',tools='')=>{
+export const phoneHead=(s,title,back='',tools='')=>{
  const signal='<svg aria-hidden="true" width="45" height="14" viewBox="0 0 45 14" fill="currentColor"><path d="M1 13V9H4V13ZM6 13V7H9V13ZM11 13V4H14V13ZM16 13V1H19V13Z"/><rect x="25" y="2" width="17" height="10" rx="2" fill="none" stroke="currentColor"/><rect x="27" y="4" width="12" height="6" rx="1"/><path d="M43 5h2v4h-2Z"/></svg>';
  return '<div class="phoneStatus" aria-hidden="true"><span>'+esc(clock(s.time))+'</span><i></i>'+signal+'</div>'+
    '<div class="phead">'+(back?ib(back,'back','Back'):'')+title+tools+ib('close','close','Put phone away')+'</div>';
 };
-function launch(html){
+export function launch(html){
  panel('Phone','','');const p=$('#panel');p.className='handset';
  p.style.removeProperty('--phone-height');p.style.removeProperty('--phone-top');p.innerHTML=html+'<div class="phoneHome" aria-hidden="true"></div>';
 }
 const count=n=>n?'<span class="messageCount">'+n+'</span>':'';
 function callButton(s,id){
- return canUsePhone(s)?ib('dial:'+id,'phone','Call '+labelFor(s,id),'callIcon'):'';
+ return canUsePhone(s)?ib('dial:'+id,'phone','Call '+contactName(s,id),'callIcon'):'';
 }
 function personRow(s,id,last,summary){
  const role=contactTitle(s,id);
- return '<div class="phonePerson"><button type="button" data-act="sms:'+id+'">'+portrait(dressed(s,id))+'<span><b>'+esc(labelFor(s,id))+'</b><small>'+(role?'<span class="phoneRelation">'+esc(role)+'</span> · ':'')+esc(summary)+'</small></span>'+
+ return '<div class="phonePerson"><button type="button" data-act="sms:'+id+'">'+portrait(dressed(s,id))+'<span><b>'+esc(contactName(s,id))+'</b><small>'+(role?'<span class="phoneRelation">'+esc(role)+'</span> · ':'')+esc(summary)+'</small></span>'+
   '<span class="phoneWhen">'+(last?'<time>'+esc(day(last.time)===day(s.time)?clock(last.time):'Day '+day(last.time))+'</time>':'')+count(unreadCount(s,id))+'</span></button>'+callButton(s,id)+'</div>';
 }
-export function phoneHome(s,tab='messages'){
+export const phoneTabs=tab=>'<div class="phoneTabs">'+[['phone','Messages','message'],['mobile:groups','Groups','group'],['phone:calls','Calls','phone']].map(([key,label,glyph])=>btn(key,label,glyph,tab===key?'selected':'','aria-pressed="'+(key===tab)+'"')).join('')+'</div>';
+export const displayedCaption=row=>row.photo?row.text.replace(/^\[Photo\] /,''):row.text;
+export function photoView(s,row){
+ const url=row.photo&&s.phone?.images?.[row.photo];
+ return typeof url==='string'&&url.startsWith('data:image/jpeg;base64,')?'<img class="smsPicture" alt="Story photo" loading="lazy" src="'+esc(url)+'">':'';
+}
+function pendingCalls(s,ai,id){
+ if(!canUsePhone(s))return '';
+ const calls=availableCallbacks(s).filter(k=>!id||id===k);
+ const texts=readyContacts(s).filter(k=>!id||id===k);
+ const cost=ai?' · 1 AI reply':'';
+ return calls.map(k=>choice('mobile:back:'+k,contactName(s,k)+' is calling back','Answer the call'+cost,'phone')).join('')+
+    texts.map(k=>choice('mobile:reply:'+k,contactName(s,k)+' read your messages','Get their response'+cost,'message')).join('');
+}
+export function phoneHome(s,tab='messages',ai=false){
  const calls=tab==='calls',ids=Object.keys(s.config.cast).filter(id=>hasNumber(s,id));
  const newest=new Map();
  for(const item of s.phone?.book||[])newest.set(item.id,item);
@@ -75,10 +96,10 @@ export function phoneHome(s,tab='messages'){
  const empty=ids.length?'<div class="emptyPhone">'+icon('phone',32)+'<b>No recent calls</b><small>Tap the phone icon beside a name in Messages to call.</small></div>':
   '<div class="emptyPhone">'+icon('message',38)+'<b>No contacts yet</b><small>Exchange numbers in person or give someone yours. You can also start a scene with a call or text.</small>'+
   (canUsePhone(s)?btn('author','Create a character','plus','secondary'):'')+'</div>';
- launch(phoneHead(s,'<h2>Phone</h2>')+
-   '<div class="phoneTabs">'+btn('phone','Messages','message',calls?'':'selected')+btn('phone:calls','Calls','phone',calls?'selected':'')+'</div>'+
+ launch(phoneHead(s,'<h2>Phone</h2>','',ib('mobile:options','settings','Phone settings'))+
+   phoneTabs(calls?'phone:calls':'phone')+
    (ids.length>5&&!calls?'<input id="findContact" type="search" placeholder="Find a contact" aria-label="Find a contact" autocomplete="off">':'')+
-   '<section class="phoneList">'+(records||empty)+'<small id="noContact" hidden>No matching contact.</small></section>'+
+   '<section class="phoneList">'+pendingCalls(s,ai)+(records||empty)+'<small id="noContact" hidden>No matching contact.</small></section>'+
    '<div class="phoneHint">'+icon('lock',15)+'<span>'+(!canUsePhone(s)?'Read only until you finish the current action.':'Only people you exchanged numbers with. Private until you show a text.')+'</span></div>');
  const filter=$('#findContact');
  if(filter)filter.oninput=()=>{
@@ -96,10 +117,10 @@ function bubble(s,row,highlight){
  const own=row.who==='you',shown=row.shown?.map(id=>labelFor(s,id)).join(', ');
  const show=canUsePhone(s)?'<button type="button" class="revealBtn" data-act="showText:'+row.key+'" aria-label="Show message from '+esc(own?'you':labelFor(s,row.id))+' at '+esc(clock(row.time))+'">'+icon('eye',15)+' Show</button>':'';
  return '<div class="smsLine'+(own?' sent':'')+(highlight?' highlighted':'')+'" id="sms-'+row.key+'">'+
-   '<div class="smsWords">'+esc(row.text)+'</div>'+relationshipChip(s,row)+planChip(row)+visit+'<div class="smsMeta"><time>'+esc(clock(row.time))+'</time>'+(row.source?btn('smsReceipt:'+row.key,backendName(row.source.backend),'','viaModel'):'')+show+'</div>'+
+   '<div class="smsWords">'+photoView(s,row)+esc(displayedCaption(row))+'</div>'+relationshipChip(s,row)+planChip(row)+visit+'<div class="smsMeta"><time>'+esc(clock(row.time))+'</time>'+(own&&(row.queued||row.readAt!=null)?'<span>'+esc(row.readAt==null?'Sent':(day(row.readAt)===day(row.time)?'Read '+clock(row.readAt):'Read day '+day(row.readAt)))+'</span>':'')+(row.source?btn('smsReceipt:'+row.key,backendName(row.source.backend),'','viaModel'):'')+show+'</div>'+
    (shown?'<small class="sharedWith">Shown to '+esc(shown)+'</small>':'')+'</div>';
 }
-export function openMessages(s,id,key=0){
+export function openMessages(s,id,key=0,ai=false){
  if(!hasNumber(s,id))return;
  const c=cast[id],state=edits(s),rows=thread(s,id);
  let priorDay=0;
@@ -111,13 +132,15 @@ export function openMessages(s,id,key=0){
  const draft=state.drafts.get(id)||'',other=state.queued&&state.queued.id!==id;
  const compose=canUsePhone(s),replies=compose&&replyChoices(s,id,'text');
  const relation=contactTitle(s,id);
- const title='<div class="smsName">'+portrait(dressed(s,id))+'<div><b>'+esc(labelFor(s,id))+'</b><small>'+(relation?esc(relation)+' · ':'')+(present(s).includes(id)?'In the same room · Private texts':'Private messages')+'</small></div></div>';
- launch(phoneHead(s,title,'phone',callButton(s,id))+
+ const status=!canRead(s,id)&&compose?'Away · Texts wait':present(s).includes(id)?'In the same room · Private texts':'Private messages';
+ const title='<div class="smsName">'+portrait(dressed(s,id))+'<div><b>'+esc(contactName(s,id))+'</b><small>'+(relation?esc(relation)+' · ':'')+status+'</small></div></div>';
+ launch(phoneHead(s,title,'phone',ib('mobile:edit:'+id,'edit','Edit contact nickname')+callButton(s,id))+
   '<div class="smsHistory" tabindex="0" aria-label="Messages with '+esc(labelFor(s,id))+'">'+(messages||
   '<div class="emptyPhone">'+portrait(dressed(s,id),'large')+'<b>'+esc(labelFor(s,id))+'</b><small>Start a private conversation.<br>Only '+esc(labelFor(s,id))+' will receive your text.</small></div>')+
-   (replies&&!key?'<div class="pills talkReplies">'+replies+'</div>':'')+'</div>'+
-  (compose?'<div class="smsCompose"><textarea id="smsInput" aria-label="Text to '+esc(labelFor(s,id))+'" rows="1" maxlength="1800" placeholder="Message '+esc(labelFor(s,id))+'…">'+esc(draft)+'</textarea>'+
-     '<div class="smsFooter"><small>'+(other?'Replaces the attached text.':'Send from the scene when ready.')+'</small>'+
+   pendingCalls(s,ai,id)+(replies&&!key?'<div class="pills talkReplies">'+replies+'</div>':'')+'</div>'+
+  (compose?'<div class="smsCompose"><textarea id="smsInput" aria-label="Text to '+esc(labelFor(s,id))+'" rows="1" maxlength="1800" placeholder="Message '+esc(contactName(s,id))+'…">'+esc(draft)+'</textarea>'+
+     '<div class="smsFooter">'+ib('mobile:photo:dm:'+id,'picture','Send photo')+
+     btn('mobile:drop:'+id,'Text only','','sendOnly')+
      btn('attachText:'+id,other?'Replace text':'Add to turn','plus','primary')+'</div></div>':
   '<div class="phoneHint">Finish your current action to write or show a message.</div>'));
  const input=$('#smsInput'),area=$('.smsHistory'),selected=key&&document.getElementById('sms-'+key);
@@ -128,6 +151,7 @@ export function openMessages(s,id,key=0){
      input.style.height='auto';input.style.height=Math.min(116,input.scrollHeight)+'px';
      if(bottom)area.scrollTop=area.scrollHeight;
      $('[data-act="attachText:'+id+'"]').disabled=!input.value.trim();
+     $('[data-act="mobile:drop:'+id+'"]').disabled=!input.value.trim();
    };
    input.oninput=()=>{
      state.drafts.set(id,input.value);
@@ -146,7 +170,7 @@ export function reviewMessage(s,key,to=''){
  const from=labelFor(s,row.id),mine=row.who==='you',available=present(s).filter(id=>canShow(s,key,id));
  const header='<h2>Show one message</h2>',back=to?'showText:'+key:'sms:'+row.id+':'+key;
  const before='<small>'+esc((mine?'You → '+from:from+' → You')+' · '+stamp(row.time))+'</small>';
- const text='<div class="reviewText">'+before+'<p>'+esc(row.text)+'</p></div>';
+ const text='<div class="reviewText">'+before+photoView(s,row)+'<p>'+esc(displayedCaption(row))+'</p></div>';
  const choices=available.map(id=>choice('chooseViewer:'+key+':'+id,labelFor(s,id),cast[id].role,'',portrait(dressed(s,id)))).join('');
  const confirm=to&&available.includes(to);
  launch(phoneHead(s,header,back)+'<div class="phoneReview">'+text+
@@ -155,6 +179,13 @@ export function reviewMessage(s,key,to=''){
    '</div>'+(confirm?'<div class="shareDecision">'+btn(back,'Cancel','','secondary')+btn('revealText:'+key+':'+to,'Show message','eye','primary')+'</div>':''));
 }
 export function notification(s,row,busy=false){
+ if(row.groupId){
+    const group=groupById(s,row.groupId),m=group?.messages.find(m=>m.no===row.groupNo);
+    if(!m)return '';
+    const retry=!busy&&s.lastReply&&s.log[s.lastReply.index]===row?ib('regenerate','refresh','Regenerate reply','retry'):'';
+    return '<div class="smsNote'+(m.who==='you'?' sentNote':'')+(m.unread?' newNote':'')+'"><button type="button" data-act="mobile:chat:'+group.id+'">'+
+      icon('group',18)+'<span><b>'+esc(group.title)+'</b><small>'+esc(m.who==='you'?'You sent a group text':contactName(s,m.who)+' · Group text')+'</small></span><time>'+esc(clock(m.time))+'</time>'+icon('chev',16)+'</button>'+retry+'</div>';
+ }
  const peer=cast[row.peer],mine=row.who==='you',entry=messageByKey(s,row.phoneKey);
  if(!peer||!entry)return '';
  const unread=entry.unread;

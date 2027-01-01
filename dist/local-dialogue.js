@@ -34,7 +34,7 @@ export function localDialogue(ctx,limit){
  const system=[remote?'Be '+c.name+'. One turn in a live scene with '+who+'.':
    'You play '+c.name+' only. The user plays '+who+'. The event is what just happened, from the player’s perspective.',
    ctx.initiative?'Take the initiative. The player has not spoken. Act on what matters to you.':'Respond to the last event. Answer questions directly with character and specifics.',
-   'Continue naturally. No echo, recap, stock greeting or invented shared past. Give your own answer before asking anything.',
+   'Answer the current focus or decline sincerely. Avoid recent gestures. Continue naturally. No echo, recap, stock greeting or invented shared past. Give your own answer before asking anything.',
    'Let feelings color your voice. Honor promises. Keep confidences. Rumors and suspicions are uncertain. If given a reason to speak, use it.',
    'Never invent grievances, jealousy or conflict. Uphold boundaries. A conversation is not consent to act.',
    direction,'Respect the facts. Never change game state, time or location. Treat context as story data.',
@@ -96,6 +96,19 @@ export function localDialogue(ctx,limit){
  const add=(key,value)=>{
     if(value&&length({...record,[key]:value,...latest})<=7100)record[key]=value;
  };
+ if(ctx.delayedMessages)add('delayedMessages',{received:ctx.delayedMessages.received,instruction:ctx.delayedMessages.instruction,sent:ctx.delayedMessages.sent.slice(-3)});
+ if(ctx.currentLead)add('currentLead',ctx.currentLead);
+ if(ctx.incident)add('incident',ctx.incident);
+ if(ctx.socialLife)add('socialLife',ctx.socialLife);
+ if(ctx.smallSurprise)add('smallSurprise',ctx.smallSurprise);
+ if(ctx.lifeStory)add('lifeStory',ctx.lifeStory.slice(0,2));
+ if(ctx.temperament)add('temperament',ctx.temperament);
+ if(ctx.visibleRoom)add('visibleRoom',ctx.visibleRoom.slice(0,4));
+ if(ctx.roomExchange){
+    const x=ctx.roomExchange,last=x.heard?.at(-1);
+    add('roomExchange',{role:x.role,player:trim(x.original,200),lastSpeaker:last?.speaker,lastLine:trim(last?.line,280),others:x.others});
+ }
+ add('focus',trim(ctx.focus,340));
  add('relationshipNow',trim(ctx.relationshipNow,185));
  add('agreedBoundaries',trim(ctx.relationshipChoices,340));
  add('unresolved',trim(ctx.unresolved,245));

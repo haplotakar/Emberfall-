@@ -1,4 +1,4 @@
-const {webview,shot,errors}=require('./mobile.cjs'),assert=require('node:assert/strict');
+const {webview,untilSaved,shot,errors}=require('./mobile.cjs'),assert=require('node:assert/strict');
 (async()=>{
   const {page:p,browser}=await webview();
   p.setDefaultTimeout(60000);
@@ -7,7 +7,7 @@ const {webview,shot,errors}=require('./mobile.cjs'),assert=require('node:assert/
   const save=()=>p.evaluate(async()=>{
     const db=await import('./store.js');return db.loadStory(await db.getPref('active'));
   });
-  await p.waitForFunction(async()=>!!(await (await import('./store.js')).getPref('active')));
+  await untilSaved(p,async()=>!!(await (await import('./store.js')).getPref('active')));
   const a=await save();await send('*I cast a light spell* (Keep this secret.)');
   await p.locator('.rollRequest').waitFor();await shot(p,'Check');
   const q=await save();assert.ok(q.pendingCheck);assert.equal(q.mana,a.mana);assert.equal(q.turn,a.turn);
@@ -33,10 +33,10 @@ const {webview,shot,errors}=require('./mobile.cjs'),assert=require('node:assert/
   await p.locator('.diceStage').waitFor({state:'detached'});assert.equal((await save()).log.filter(r=>r.die).length,2);
   await act('settings');await p.locator('[data-field=dice]').selectOption('auto');await p.locator('[data-field=animation]').selectOption('off');await act('saveSettings');
   await send('*I cast another light spell*');
-  await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).mana===90;});
+  await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).mana===90;});
   assert.equal(await p.locator('.diceStage').count(),0);assert.equal((await save()).log.filter(r=>r.die).length,3);
   await act('settings');await p.locator('[data-field=dice]').selectOption('story');await act('saveSettings');await send('*I cast light*');
-  await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).mana===85;});
+  await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).mana===85;});
   assert.equal((await save()).log.filter(r=>r.die).length,3);
   await p.setViewportSize({width:1020,height:920});
   await p.evaluate(async()=>{

@@ -81,6 +81,7 @@ const recordRange=id=>IDBKeyRange.bound([id,''],[id,'\uffff']);
 function rewindPoint(prior,s,change){
   const withoutArt={...prior,config:{...prior.config,placeImages:undefined,player:stripCard(prior.config.player),cast:Object.fromEntries(Object.entries(prior.config.cast).map(([k,c])=>[k,stripCard(c)]))}};
   if(change?.populate)withoutArt.beforeMapChange='Before adding town residents';
+  if(change?.storyLabel)withoutArt.beforeAction='Before · '+change.storyLabel;
   if(change?.reviewName)withoutArt.beforeRelationship='Before recording a relationship with '+change.reviewName;
   if(change?.castName)withoutArt.beforeCastChange=change.connection?'Before connecting '+change.castName:'Before adding '+change.castName;
   if(change?.key){
@@ -230,7 +231,7 @@ export async function erase(id){
 export const saveLimit=96*1024*1024;
 const piece=128*1024;
 export function exportSave(s,bridge,compact=false){
-  const data=JSON.stringify(s,compact?(key,v)=>key==='placeImages'?undefined:
+  const data=JSON.stringify(s,compact?(key,v)=>['placeImages','images','photoSerial','photo'].includes(key)?undefined:
     (key==='portrait'||key==='illustration')&&typeof v==='string'&&v.startsWith('data:image/')?'':v:undefined);
   if(data.length>saveLimit)throw Error('Save exceeds 96 MiB.');
   if(bridge?.beginSave){

@@ -1,3 +1,13 @@
+import {cast,spots,ids} from './world-registry.js';
+export {cast,spots,ids};
+import {groupAt,chatClock} from './group-messages.js';
+import {waitingForPhone,tickPhone} from './handset.js';
+import {storyClock,advanceStories} from './story-threads.js';
+import {reconcileIncident,onNewArrival} from './incidents.js';
+import {stepCommunity,gatheringAt} from './community.js';
+import {considerSurprises} from './surprises.js';
+import {recordHeard} from './life-story.js';
+import {reconcilePhysical} from './physical.js';
 import {heardName} from './memory-names.js';
 import {weeklyAt,freeDay} from './weekly.js';
 import {returnActivity,returnStops} from './return-travel.js';
@@ -22,21 +32,6 @@ import {appointment,meetEnd} from './social.js';
 import {offerSite,discoveryText} from './discovery.js';
 import {travelMode,travelTime,localNotes} from './geography.js';
 // All times are game minutes since midnight on the first day.
-export const spots = {
-  tavern: {name:'Riverside Tavern', aliases:/\b(tavern|bar|inn|pub)\b/i, scene:'Logs settle in the hearth. A line of wet boots steams beside it, and the air smells of baked apples and peat.'},
-  market: {name:'Market Square', aliases:/\b(market(?:place)?|square|bazaar|shops?)\b/i, scene:'Blue awnings stretch between the crooked houses. A money changer’s sign creaks above a long row of stalls.'},
-  docks: {name:'Moonlit Docks', aliases:/\b(docks?|harbou?r|piers?|quay|wharf|river(?:bank)?|boats?|skiff)\b/i, scene:'The river tugs at the mooring lines. Beside a blue skiff, a little brass-bound box is wedged between the pilings.'}
-};
-export const cast = {
-  elara: {name:'Elara', role:'Tavern keeper', age:30, voice:'Dry wit, direct, observant. Treats her late father’s tavern as a home for anyone who needs one. Slow to trust.', 
-    schedule:[[0,null,'Asleep'],[420,'market','Choosing fruit'],[540,'tavern','Baking bread'],[720,'tavern','Serving lunch'],[1020,'tavern','Tending the bar'],[1380,'tavern','Closing up']]},
-  marcus:{name:'Marcus',role:'Town guard',age:34, voice:'Wry, steady and kind. Keeps his word, values evidence and notices small details. Enjoys awful jokes.',
-    schedule:[[0,null,'Off duty'],[360,'docks','Checking cargo'],[660,'market','Walking the beat'],[1080,'tavern','Off duty'],[1215,'docks','On patrol'],[1380,null,'Off duty']]},
-  nia:{name:'Nia',role:'River courier',age:26,voice:'Quick, daring, playful. Knows the river better than the streets. Wants to own a boat one day.',
-    schedule:[[0,null,'Asleep'],[480,'market','Taking deliveries'],[840,'docks','Unloading cargo'],[1230,'market','Collecting orders'],[1320,'tavern','Warming up'],[1410,null,'Asleep']]},
-  darius:{name:'Darius',role:'Moneylender',age:48,voice:'Precise and calculating, always civil. Has a weakness for flattery. Protects his reputation.',
-    schedule:[[0,null,'At home'],[540,'market','Keeping accounts'],[1200,'tavern','Making a call'],[1260,'market','Balancing the books'],[1380,null,'At home']]}
-};
 export const items = {
   bread:{name:'Bread',info:'Restores 3 health.',icon:'bread'},
   tonic:{name:'Herbal tonic',info:'Restores 6 health.',icon:'flask'},
@@ -45,7 +40,6 @@ export const items = {
   flower:{name:'Starflower',info:'A small blue flower from the market. Give it to someone nearby.',icon:'flower'},
   token:{name:'Hearth token',info:'A gift from Elara. Drinks at the tavern are on the house.',icon:'flame'}
 };
-export const ids = Object.keys(cast);
 export const day=dayOf;
 export const clock=clockAt;
 export function activity(id,t,s){
@@ -76,6 +70,12 @@ export function activity(id,t,s){
       return [0,null,'Away',remote?'Contacted you by phone.':'Respecting a private meeting.'];
   }
   if(meeting)return [0,meeting.place,meeting.task,meeting.reason];
+  if(s?.phone?.groups){
+    const chat=groupAt(s,id,t);
+    if(chat)return chat;
+  }
+  const outing=s&&gatheringAt(s,id,t);
+  if(outing)return [outing.at,outing.place,outing.title,'Meeting a group of friends.'];
   if(plan)return [0,plan.loc,plan.task,plan.reason];
   if(s?.config?.atlas&&usual[2]==='Having lunch between classes'&&(day(t)+seedOf(id))%2===0)
     return [usual[0],roleKey(s.config,'tavern',townOf(s.config,cast[id])),'Having lunch near campus','Getting out between classes.'];
@@ -141,6 +141,7 @@ export function exchangeMemory(s,listener,text,{id,channel,quiet,witnesses,place
   }
   m.partner=id;
   if(!quiet&&witnesses?.length===1)m.oneToOne=true;
+  if(verb)recordHeard(s,listener,m);
   return m;
 }
 export function makePerson(){return {trust:28,affection:0,anger:0,memories:[],important:[],topics:{},seen:false,met:false};}
@@ -226,6 +227,9 @@ export function advance(s,minutes,witness=true){
   for(let d=day(start)-1;d<day(end);d++){
     const ticks=new Set([0,390,465,480,510,785,1120,1280,1380,750,900,950,1020,1125,meetEnd,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...weeklyAt(cast[id],d*1440).map(a=>a[0]),s.people[id].visit?.until%1440||0,s.people[id].dismissed?.until%1440||0,...planTimes(s.people[id]),...contactTimes(s.people[id],d)])]);
     if(s.config?.atlas)for(const minute of [720,...dailyBoundaries])ticks.add(minute);
+    if(s.lifeOptions?.society)ticks.add(1250);
+    if(s.threads)storyClock(s,ticks,d);
+    if(s.phone?.groups)chatClock(s,ticks,d);
     if(s.config?.atlas?.towns)for(const id of ids)returnStops(s,id,d,ticks);
     if(s.pastime){
       const q=s.pastime;
@@ -234,13 +238,16 @@ export function advance(s,minutes,witness=true){
       }
     }
     const decisions=s.config?.atlas?decisionQueue(cast,ids,d,start,end):new Map();
-    for(const m of [...new Set([...ticks,...decisions.keys()])].sort((a,b)=>a-b)){
+    const reading=[];
+    if(waitingForPhone(s))for(let n=0;n<1440;n+=10)reading.push(n);
+    for(const m of [...new Set([...ticks,...decisions.keys(),...reading])].sort((a,b)=>a-b)){
       let t=d*1440+m;
       if(t<=start||t>end)continue;
       s.time=t;
       // At a personal decision boundary, only visit the people who are
       // due. Shared deadlines, encounters and appointments run first.
-      if(!ticks.has(m)){discretionaryStep(s,decisions.get(m),activity,notice);continue;}
+      if(!ticks.has(m)){discretionaryStep(s,decisions.get(m),activity,notice);if(reading.length&&m%10===0)tickPhone(s);continue;}
+      if(s.threads)advanceStories(s);
       if(m===0) for(let p of Object.values(s.people))p.anger=Math.max(0,p.anger-5);
       const before=s.trip?[s.trip.id]:ids.filter(id=>sameArea(s,id,t-1));
       if(s.pastime){
@@ -277,13 +284,18 @@ export function advance(s,minutes,witness=true){
       pruneStrangers(s);
       interaction(s,cast,activity,memory,add,witness);
       discretionaryStep(s,decisions.get(m),activity,notice);
-      const after=present(s);
+      let after=present(s);
+      if(s.lifeOptions?.society){
+        stepCommunity(s,activity,after,add,memory,witness);
+        if([1125,1170,1220].includes(m))after=present(s);
+      }
       dressForDay(s,activity,(id,item,why)=>{
         const visible=witness&&(id==='player'||after.includes(id));
         const line=(id==='player'?'You change':cast[id].name+' changes')+' into '+item.name+'.';
         if(visible){add(s,'event',line+' · '+why,{literal:true});for(const other of after)memory(s,other,line);}
         else if(id!=='player')memory(s,id,'I changed into '+item.name+'. '+why+'.');
       });
+      if(s.physical)reconcilePhysical(s,after);
       const enter=after.filter(id=>!before.includes(id)),exit=before.filter(id=>!after.includes(id));
       const movement=(list,verb)=>{
         if(!list.length||!witness)return;
@@ -295,6 +307,8 @@ export function advance(s,minutes,witness=true){
       eventAt(s,witness);
       movement(exit,'leave');
       if(witness)observe(s);
+      if(reading.length||s.phone?.groups)tickPhone(s);
+      considerSurprises(s,activity,after);
       considerContact(s,after,activity,witness);
     }
   }
@@ -306,6 +320,8 @@ export function advance(s,minutes,witness=true){
     for(const id of ids)s.people[id].mana=Math.min(cast[id].maxMana,s.people[id].mana+gain(cast[id].maxMana));
   }
   s.time=end;pruneStrangers(s);
+  if(s.incident)reconcileIncident(s);
+  if(s.physical)reconcilePhysical(s,present(s));
   if(witness&&changes.length)add(s,'event',present(s).length?names(present(s))+' '+(present(s).length>1?'are':'is')+' here now.':'The place is quiet now.');
   if(!present(s).includes(s.last))s.last=null;
   forgetExpired(s,present(s));
@@ -316,7 +332,8 @@ export function awayMinutes(s,now=Date.now()){
   let elapsed=Math.max(0,(now-s.savedAt)/60000);
   return s.away==='live'?Math.min(10080,Math.floor(elapsed)):s.away==='slow'?Math.min(10080,Math.floor(elapsed/6)):0;
 }
-export function arrival(s){
+export function arrival(s,entered=false){
+  if(s.physical)reconcilePhysical(s,present(s));
   s.hereSince=s.time;activePopulation(s);
   const idsHere=present(s);
   let line=areaKey(s)!=='main'||s.config?.atlas?.roomEdits?.[s.place]?.main?roomNotes(s)||spots[s.place].scene:spots[s.place].scene;
@@ -327,6 +344,7 @@ export function arrival(s){
   if(idsHere.length)line+=' '+idsHere.map(id=>cast[id].name+' is '+activity(id,s.time,s)[2].toLowerCase()+'.').join(' ');
   else if(!s.config?.atlas)line+=' There’s nobody here to talk to.';
   add(s,'narrator',line,s.config?.atlas?{literal:true}:{});
+  if(entered)onNewArrival(s);
   observe(s);
 }
 export function roadside(s,to){
@@ -351,7 +369,7 @@ export function travel(s,to,onArrival){
   advance(s,cost,false);roadside(s,to);s.place=to;s.last=null;delete s.room;delete s.awaitAddress;
   add(s,'event',spots[to].name+' · '+cost+' min '+travelMode(s.config),{literal:true});
   onArrival?.();
-  arrival(s);
+  arrival(s,true);
   if(!s.quest.resolved&&to===storyKey(s.config,'docks'))clue(s,2);
 }
 export function parseWait(str,t){
@@ -405,6 +423,8 @@ export function partWays(s,id){
  p.dismissed={since:s.time,until:Math.max(s.time+30,until),...(s.config.atlas?.towns?{fromTown:currentTown(s)}:{})};
  memory(s,id,'We said goodbye at '+locationLabel(s)+' and went our separate ways.');
  s.last=null;s.awaitAddress=true;
+ if(s.physical)reconcilePhysical(s,present(s));
+ if(s.incident?.actor===id)reconcileIncident(s);
  add(s,'event',cast[id].name+' heads off.',{literal:true});
 }
 // A knock costs a minute. Only someone who is actually inside, awake and
@@ -449,6 +469,6 @@ export function moveRoom(s,{room,title,description},companion=null){
    memory(s,companion,'We left '+old+' and went to '+roomTitle(s)+' together.');
  }
  add(s,'event',roomTitle(s)+(companion?' with '+cast[companion].name:'')+' · '+duration+' min',{literal:true});
- arrival(s);
+ arrival(s,true);
  return true;
 }

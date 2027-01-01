@@ -1,3 +1,4 @@
+import {inclination} from './temperament.js';
 // Relationship-specific affordances. Recompute these from the current
 // timeline on every decision and at delivery. A stale invitation never
 // survives a breakup, a new boundary, a change of route or a rejection.
@@ -61,7 +62,7 @@ export function relationshipOptions(s,id,state){
  if(!p.met||mode==='space')return [];
  const d=p.life.decisions;
  const items=[];
- const offer=(key,weight,why)=>items.push({code:everyday[key].code,weight,why});
+ const offer=(key,weight,why)=>items.push({code:everyday[key].code,weight:weight+inclination(p,s.config.cast[id],key),why});
  const {meters:m,moods}=state||feelings(s,id);
  const health=relationshipHealth(s,id);
  const strain=health.discuss||m.resentment>=8||p.anger>=12||moods.some(e=>['missed','ownBroken','broken','slight'].includes(e.kind));

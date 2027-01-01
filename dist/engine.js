@@ -1,3 +1,9 @@
+import {confidential} from './knowledge.js';
+import {askGroup} from './group-messages.js';
+import {playThread} from './story-threads.js';
+import {incidentMove,tryIncident} from './incidents.js';
+import {observeBody} from './physical.js';
+import {startGroup,takeFloor,groupLine} from './group-talk.js';
 import {snapshot} from './snapshot.js';
 import {exchangeMinutes,pastimeCommand,participating,remaining} from './pastimes.js';
 import {activityCommand,watchParty} from './leisure.js';
@@ -8,7 +14,7 @@ import {playerHome,placeKind,roleKey,storyKey,startKey} from './map.js';
 import {laterPlan} from './plan-language.js';
 import {roomMove,farewell,areaKey} from './rooms.js';
 import {homeReference,homeOf} from './residences.js';
-import {moveRoom,partWays,useModel,atDoor,knock} from './world.js';
+import {moveRoom,partWays,useModel,atDoor,knock,playerMemory} from './world.js';
 import {clothingTurn,prepareForTrip} from './clothing.js';
 import {onRoad,inviteTurn,notePlace} from './journey.js';
 import {investigate} from './heritage.js';
@@ -22,7 +28,7 @@ import {dialoguePrompt} from "./dialogue.js";
 import {currentContact,motivation,openingWords,deliveredContact} from './initiative.js';
 import {meetingNow} from './plans.js';
 import {followThrough} from './commitments.js';
-import {acceptIncoming,connected,finishContactTurn,sendText,showText,canUsePhone,validText} from './phone.js';
+import {acceptIncoming,continuePhone,connected,finishContactTurn,sendText,showText,canUsePhone,validText} from './phone.js';
 import {cast,ids,spots,items,begin,clock,day,add,adjust,advance,arrival,clamp,clue,grant,memory,note,observe,parseWait,present,travel} from './world.js';
 import {answer,targetOf,talk,settle} from './dialogue.js';
 
@@ -233,7 +239,7 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
 
 // Apply a complete turn to a copy. A failed or interrupted AI request never has
 // to run the clock, inventory changes, or random checks a second time.
-export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null,routeKey=null,residentId=null},random=Math.random,viaModel=false){
+export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null,routeKey=null,residentId=null,incident=null,thread=null},random=Math.random,viaModel=false){
   activate(prev.config);
   if(sms){
     if(!canUsePhone(prev)||!validText(prev.config,sms)||!hasNumber(prev,sms.id))throw Error('That text can’t be sent right now.');
@@ -245,7 +251,8 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     const physical=prev.place===next.place&&areaKey(prev)===areaKey(next)&&!next.trip&&
       present(prev).includes(sms.id)&&present(next).includes(sms.id)?interpret(text.slice(0,2500),mode).actions.join(' '):'';
     sendText(next,sms,result.requests,answer,dialoguePrompt,physical);
-    notePlace(next,result.requests.at(-1).row,false);
+    const remote=result.requests.at(-1);
+    if(remote?.channel==='text')notePlace(next,remote.row,false);
     if(next.time===prev.time&&!next.trip&&!next.invite&&!result.activityHandled)advance(next,exchangeMinutes(next,sms.text));
     observe(next);
     return result;
@@ -257,6 +264,23 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   if(s.invite)return {s,requests};
   // A voluntary next beat costs one character turn. It contains no
   // invented player dialogue or action, and never runs from a timer.
+  if(lead?.groupId){
+    s.turn++;askGroup(s,lead,requests);
+    return {s,requests};
+  }
+  if(lead?.delayed||lead?.callback){
+    s.turn++;
+    continuePhone(s,lead,requests,answer,dialoguePrompt);
+    advance(s,exchangeMinutes(s));observe(s);return {s,requests};
+  }
+  if(lead?.group){
+    const {id}=lead;
+    const {exchange,circle}=takeFloor(s,id);
+    answer(s,id,'',viaModel?'':groupLine(s,id,exchange),requests,{initiative:true,side:true,motivation:exchange.role});
+    const r=requests[0];r.exchange=exchange;r.circle=circle;
+    r.prompt=dialoguePrompt(s,r);
+    return {s,requests,group:true};
+  }
   if(lead){
     const {id,channel=null}=lead;
     const cue=lead.outreach?currentContact(s,present(s)):null;
@@ -300,6 +324,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   const {visible,thoughts}=parsed;
   const action=parsed.mode==='do';
   const finish=()=>{observe(s);return {s,requests};};
+  if(action&&!s.trip)observeBody(s,present(s),'player',parsed.actions,target||s.last);
   if(connected(s)){
     finishContactTurn(s,parsed,requests,answer,dialoguePrompt);
     for(const r of requests)notePlace(s,r.row,false);
@@ -315,6 +340,28 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   s.turn++;
   const userRow=add(s,'you',visible,{action,segments:parsed.segments,target:target&&present(s).includes(target)?target:null});
   if(s.trip){onRoad(s,userRow,requests);return finish();}
+  if(action&&thread){playThread(s,thread,check,random);return finish();}
+  if(action&&!routeKey&&s.incident){
+    const decision=incidentMove(s,a,incident);
+    if(decision){
+      const listeners=present(s),to=mixed&&targetOf(s,parsed.spoken.join(' '),target);
+      const whispered=confidential(visible)||/\b(?:whisper|whispering|murmur|quietly|privately|aside|under my breath)\b/i.test(visible);
+      const heard=whispered?listeners.filter(id=>id===to):listeners;
+      const x=s.incident;
+      tryIncident(s,decision,check,random);
+      // Keep any accompanying speech and the visible action, even when a
+      // successful check ends the encounter. The roll preview is disposable.
+      if(mixed&&to&&heard.includes(to)&&present(s).includes(to)&&requests.viaModel){
+         answer(s,to,visible,'',requests,{action:true,quiet:whispered,side:true,audience:heard});
+         const r=requests[0];
+         r.outcome=x===s.incident?x.latest:s.incidentLog?.[0]?.outcome;
+         r.prompt=dialoguePrompt(s,r);
+      }else{
+         for(const id of heard)playerMemory(s,id,mixed?'said':'acted',visible.slice(0,520),whispered?'private':'witnessed',x.place);
+      }
+      return finish();
+    }
+  }
   // A tap on a map card already names an exact place. Don't reinterpret
   // labels such as "Garden House" or "May's flat" as movement dialogue.
   if(routeKey&&action&&s.config.atlas&&Object.hasOwn(spots,routeKey)){
@@ -437,6 +484,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     // An action can consume resources or succeed before a greeting in the same message.
     talk(s,id,visible,requests,false);
   }
+  if(requests.length===1)startGroup(s,requests[0]);
   for(let r of requests)r.prompt=dialoguePrompt(s,r);
   if(id&&requests.length&&farewell(visible)){
     requests.forEach(r=>{r.departed=true;});
@@ -523,7 +571,7 @@ export function stageTurn(s,turn,random=Math.random,viaModel=false){
     return play(s,turn,spec=>{if(spec)throw new CheckRequired(spec);return random();},viaModel);
   }catch(signal){
     if(!(signal instanceof CheckRequired))throw signal;
-    const pendingCheck={...signal.spec,turn:{text:turn.text,mode:turn.mode||'say',target:turn.target||null,...(turn.sms?{sms:{...turn.sms}}:{})}};
+    const pendingCheck={...signal.spec,turn:{text:turn.text,mode:turn.mode||'say',target:turn.target||null,...(turn.incident?{incident:turn.incident}:{}),...(turn.thread?{thread:turn.thread}:{}),...(turn.sms?{sms:{...turn.sms}}:{})}};
     return {s:{...s,pendingCheck},requests:[],waiting:true};
   }
 }

@@ -72,6 +72,7 @@ export function wear(s,id,key,reason='Chosen by hand'){
  const c=personCard(s,id),item=key==='base'?everyday:c?.outfits?.[key];
  if(!item||item.archived||wornKey(s,id)===key||!remainingChanges(s,id)||s.trip&&(id==='player'||id===s.trip.id)||s.pendingCheck||s.invite)return false;
  const day=Math.floor(s.time/1440),old=s.attire?.[id];
+ if(s.physical?.poses?.[id])delete s.physical.poses[id].wear;
  const count=(old?.day===day?old.count:0)+1;
  s.attire={...s.attire,[id]:{key,count,day,time:s.time,reason,previous:wornKey(s,id)}};
  return true;

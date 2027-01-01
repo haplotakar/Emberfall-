@@ -291,8 +291,8 @@ export function stepTrip(s,skip=false,quiet=false){
    p.visit={since:s.time,until:s.time+90,place:to,task:'Spending time with you',reason:'You came here together.'};
    const fact='Arrived at '+spots[to].name+' with '+name+'. '+mode+'.';
    add(s,'event',fact,{literal:true});note(s,fact);
-   memory(s,id,'I went to '+spots[to].name+' with the traveler. '+mode+'.','important');
-   arrival(s);s.last=id;
+   memory(s,id,'I went to '+spots[to].name+' with '+(p.knownName||s.name||'my companion')+'. '+mode+'.','important');
+   arrival(s,true);s.last=s.incident?.actor||id;
    if(to==='docks'&&!s.quest.resolved)clue(s,2);
  }else if(!quiet&&s.usingModel){
    const view=mode===flight?'The rooftops thin out below.':/foot|horse|bicycle/.test(mode)?'The path curves ahead.':'A familiar turn brings the destination into view.';

@@ -1,3 +1,4 @@
+import {inclination,learnFrom} from './temperament.js';
 import {participating} from './pastimes.js';
 import {townOf} from './locality.js';
 import {fieldWeight} from './city-profile.js';
@@ -155,10 +156,10 @@ export function decide(s,id,activity,inspect=false){
  if(!ctx.studying){
     const prepare=d?.goal?.kind==='challenge'&&!d.goal.experiments&&energy<54;
     if(energy<85)offer('rest',prepare?108:tired?86:energy<56?35:7,prepare?'pursuit':'energy');
-    if(ctx.tags.includes('outside'))offer('clearHead',tired?60:10,'rest');
+    if(ctx.tags.includes('outside'))offer('clearHead',(tired?60:10)+inclination(p,c,'clearHead'),'rest');
     if(ctx.atHome)offer('stretch',tired?64:11,'rest');
     if(l.money<9||l.loan)offer('budget',d?.budgetAt!=null&&s.time-d.budgetAt<day?3:61,'cash');
-    if(p.anger>10)offer('reflect',40,'tension');
+    if(p.anger>10)offer('reflect',40+inclination(p,c,'reflect'),'tension');
  }
  if(ctx.ready||ctx.studying||c.goal==='duty')offer('prioritize',ctx.ready?36:13,'duty');
  if(!ctx.studying&&!tired&&(s.time-(d?.bondAt??-day)>=720)&&s.time-(p.lastInitiative??-day)>=120){
@@ -168,7 +169,7 @@ export function decide(s,id,activity,inspect=false){
    }
  }
  if(!tired&&!ctx.ready){
-   const profile=[c.interest,c.role,c.personality].filter(Boolean).join(' ').slice(0,700);
+   const profile=[c.interest,c.role,c.temperament?.ambition,c.temperament?.habit,c.personality].filter(Boolean).join(' ').slice(0,700);
    const full=d&&Object.values(d.active).filter(r=>s.time-r.time<=30*day).length>=6;
    // Occasionally explore a less familiar field. Normal choices still
    // favor the person's interests and ongoing projects. A rotating seed
@@ -227,6 +228,7 @@ export function chooseActivity(s,id,activity){
    if(method===7){
      outcome='finish';
      d.finished++;d.completedAt=s.time;d.latest=a.key;
+     learnFrom(s.people[id],'success',s.time);
      delete d.active[a.key];
    }else{
      outcome=failed?'snag':d.active[a.key]?.snag?'recover':progress===5?'ready':

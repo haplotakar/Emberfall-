@@ -12,6 +12,7 @@ export function pruneStrangers(s){
  const recent=m=>m.time>=cutoff;
  for(const p of Object.values(s.people)){
    if(knownToPlayer(p))continue;
+   if(p.album)p.album.entries=p.album.entries.filter(recent);
    for(const list of ['memories','important','older']){
      if(p[list]?.some(m=>!recent(m)))p[list]=p[list].filter(recent);
    }

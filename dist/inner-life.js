@@ -1,3 +1,9 @@
+import {threadContext} from './story-threads.js';
+import {incidentContext} from './incidents.js';
+import {communityContext} from './community.js';
+import {giftContext} from './surprises.js';
+import {lifeContext} from './life-story.js';
+import {characterContext} from './temperament.js';
 import {titleAnswer} from './relationship-titles.js';
 import {connectionTurn,connectionReply,connectionContext} from './connections.js';
 // Boundary between visible game events and a single actor's inner life.
@@ -49,6 +55,12 @@ export function personalContext(s,r){
     promisedContact:contact?{yourWords:contact.text,via:contact.channel,when:dayTime(contact.time),
        daysAgo:dayOf(s.time)-dayOf(contact.time)}:undefined,
     acquaintance:!privateTurn&&discreet(s,r.id)?undefined:connectionContext(s,r),
+    currentLead:threadContext(s,r),
+    incident:incidentContext(s,r),
+    socialLife:communityContext(s,r,privateTurn),
+    smallSurprise:giftContext(s,r,privateTurn),
+    lifeStory:lifeContext(s,r,privateTurn),
+    temperament:characterContext(s,r,privateTurn),
     feelings:feelingContext(s,r.id,privateTurn),
     relationshipNow:bondContext(s,r.id,privateTurn),
     relationshipChoices:relationshipNotes(s,r.id,r.input,privateTurn),

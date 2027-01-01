@@ -1,3 +1,4 @@
+import {validTemperament} from './temperament.js';
 import {worldKey,linksOf,keepLinks,seedConnections,validateLinks,validateSceneLinks} from './cast-links.js';
 export {worldKey};
 // A world shares starting cards. A scene owns its people, their knowledge,
@@ -186,6 +187,7 @@ export function validateDefaultCast(s,valid,checkPic){
         delete card.reuseArt;
       }
       checkPic(card);
+      if(card.temperament!=null)valid(validTemperament(card.temperament));
       for(const key of ['species','style','history','personality','appearance','sample','base','homeKey','goal','routine','gender','pronouns']){
         if(card[key]!=null)valid(typeof card[key]==='string');
       }

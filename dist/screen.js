@@ -1,3 +1,6 @@
+import {activeLead} from './thread-ui.js';
+import {inDanger} from './incidents.js';
+import {offerable} from './surprises.js';
 import {residentFace} from './resident-look.js';
 import {activityBar} from './pastime-ui.js';
 import {currentTown,townName,local} from './locality.js';
@@ -86,6 +89,7 @@ function outreachCard(s,here,ai){
    '<div class="pairs">'+btn('passContact'+suffix,'Not now','','light')+btn('acceptContact'+suffix,label,ic,'primary')+'</div>'+
    '<small>'+esc(cost)+'</small></aside>';
 }
+import {availableGroup} from './group-talk.js';
 export function refresh(s,mode,target,busy,ai,scroll=true){
   activate(s.config);
   const here=present(s),time=s.time%1440,active=connected(s),ringing=active?.mode==='ring';
@@ -122,7 +126,14 @@ export function refresh(s,mode,target,busy,ai,scroll=true){
   }
   const replies=!busy&&!s.pendingCheck&&!s.invite&&!s.trip&&(active?.mode==='call'||!active&&here.length===1)?
     replyChoices(s,active?.id||lead,active?'call':'room'):'';
-  $('#suggestions').innerHTML=replies+prompt+suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('')+controls.join('');
+  const join=busy?'':availableGroup(s,here).map(id=>btn('groupReply:'+id,'Let '+labelFor(s,id).split(' ')[0]+' answer'+(ai?' · 1 AI reply':''),'group','pill')).join('');
+  const gift=!busy&&here.length===1&&offerable(s,here[0],here)?btn('gift:'+here[0],labelFor(s,here[0]).split(' ')[0]+' has a gift','spark','pill'):'';
+  const situation=!busy&&inDanger(s)&&!active&&!s.pendingCheck&&!s.invite?btn('incident',s.incident.title,'do','pill dangerChoice'):'';
+  const inScene=situation?situation+(s.incident.actor?btn('to:'+s.incident.actor,'Speak to them','chat','pill'):'')+
+    (ai&&s.incident.actor?btn('lead:'+s.incident.actor,'Let them respond · 1 AI reply','spark','pill'):'')+
+    (here.length?btn('nearby','Nearby','group','pill'):''):'';
+  const leadButton=!active&&!s.pendingCheck&&!busy&&!s.trip&&!s.invite?activeLead(s):'';
+  $('#suggestions').innerHTML=inScene||gift+join+leadButton+replies+prompt+suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('')+controls.join('');
   setMode(s,mode,target,ai,active);
   $('#send').innerHTML=icon(busy?'close':'send',21);
   $('#send').setAttribute('aria-label',busy?'Stop generation':'Send');

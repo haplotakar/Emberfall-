@@ -1,3 +1,13 @@
+import {mobileAction} from './handset-ui.js';
+import {showNetwork} from './network-ui.js';
+import {leadLink,threadsAction} from './thread-ui.js';
+import {incidentAction,incidentLink} from './incident-ui.js';
+import {livingAction,societyLink} from './living-ui.js';
+import {albumLink,albumAction} from './life-story-ui.js';
+import {characterChanges,temperamentQuestions} from './temperament.js';
+import {physicalSheet,poseSheet,savePose} from './physical-ui.js';
+import {automaticSpeaker} from './group-talk.js';
+import {directionPanel,saveDirection} from './direction-ui.js';
 import {editWorld,worldAction} from './world-editor.js';
 import {linkAction} from './links-ui.js';
 import {familyButton,openFamily,familyAction} from './family-ui.js';
@@ -234,7 +244,20 @@ async function generate(resuming=false){
   ending=false;
   await commit();
   if(stored)for(const id of keys)native()?.ackReply(id);
-  busy=false;controller=null;draw();
+  busy=false;controller=null;
+  if(!resuming&&stored&&failed<0&&!r.variant&&requests.length===1){
+    const id=automaticSpeaker(s);
+    if(id)return continueGroup(id,true);
+  }
+  draw();
+}
+async function continueGroup(id,automatic=false){
+  if(!s||busy||navigating)return;
+  try{
+    const turn=stageTurn(s,{lead:{id,group:true}},Math.random,!!sessionAI);
+    if(automatic){turn.before=undo;turn.automatic=true;}
+    return finishTurn(turn);
+  }catch(e){draw(false);toast(e.message);}
 }
 async function send(turn){
   if(busy){controller?.abort();return;}
@@ -242,12 +265,12 @@ async function send(turn){
   let result;
   try{result=stageTurn(s,turn,Math.random,!!sessionAI);}catch(e){toast(e.message);return;}
   if(turn.sms)detach(s,true);
-  if(!turn.show&&!turn.lead){$('#input').value='';$('#input').style.height='';}
+  if(!turn.show&&!turn.lead&&!turn.incident&&!turn.thread){$('#input').value='';$('#input').style.height='';}
   close();
   if(result.waiting){s=result.s;draw();await commit();return;}
   return finishTurn(result);
 }
-async function storyChoice(fn,reviewName){
+async function storyChoice(fn,label,relationship=false){
   if(!s||s.pendingCheck||busy||navigating)return;
   const next=snapshot(s);
   try{
@@ -255,7 +278,7 @@ async function storyChoice(fn,reviewName){
     if(fn(next)===false){activate(s.config);return toast('This choice is no longer available.');}
   }catch(e){activate(s.config);return toast(e.message);}
   next.turn++;observe(next);
-  return finishTurn({s:next,requests:[],reviewName});
+  return finishTurn({s:next,requests:[],change:label?(relationship?{reviewName:label}:{storyLabel:label}):null});
 }
 async function finishTurn(result,manual=false){
   close();
@@ -267,17 +290,22 @@ async function finishTurn(result,manual=false){
   if(result.requests.length){
     // Save each speaker's own prompt. A mixed turn can have a local reply
     // and a private text. Each generation receives only its own prompt.
-    const packed=r=>({id:r.id,index:s.log.indexOf(r.row),witnesses:r.witnesses,shown:r.shown,datingRequest:r.datingRequest,relationshipEdit:r.relationshipEdit,contactRequest:r.contactRequest,disclosure:r.disclosure,beside:r.beside,channel:r.channel,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,promiseEdits:r.promiseEdits,contactPromise:r.contactPromise,outreachReason:r.outreachReason,questionTopic:r.questionTopic,questionEdit:r.questionEdit,initiative:r.initiative,travelRequest:r.travelRequest,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
+    const packed=r=>({id:r.id,groupId:r.groupId,stageBefore:r.stageBefore,side:r.side,circle:r.circle,index:s.log.indexOf(r.row),witnesses:r.witnesses,shown:r.shown,datingRequest:r.datingRequest,relationshipEdit:r.relationshipEdit,contactRequest:r.contactRequest,disclosure:r.disclosure,beside:r.beside,channel:r.channel,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,promiseEdits:r.promiseEdits,contactPromise:r.contactPromise,outreachReason:r.outreachReason,questionTopic:r.questionTopic,questionEdit:r.questionEdit,initiative:r.initiative,travelRequest:r.travelRequest,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
     const first=result.requests[0],second=result.requests.find(r=>r!==first&&r.channel==='text');
     const r=second&&!sessionAI?second:first;
     s.lastReply=packed(r);
+    if(result.automatic)s.lastReply.started=true;
     if(sessionAI){
       if(second&&r!==second)s.lastReply.follow=packed(second);
       return generate();
     }
     s.lastReply.started=true;
   }
-  draw();await commit(undo,result.reviewName?{reviewName:result.reviewName}:null);
+  const extra=!sessionAI&&s.lastReply?.circle&&automaticSpeaker(s);
+  if(!extra)draw();
+  await commit(result.automatic?null:undo,result.change||null);
+  if(extra&&stored)return continueGroup(extra,true);
+  if(extra)draw();
 }
 function nearby(){
   const people=present(s);
@@ -286,6 +314,7 @@ function nearby(){
     (s.config.atlas&&s.place===playerHome(s.config)&&!sharesHome(s.config)?minor('You live alone. Nobody will appear here unless invited.'):'')+
     '' ,
     btn('characters','Characters','group','secondary')+btn('travel','Travel','map','primary'));
+  if(!s.trip)$('.pbody').insertAdjacentHTML('afterbegin',choice('physical','In this room','Positions, expressions and actions in progress.','eye',arrow));
   if(s.config.atlas){
     if(canSeeResidents(s))$('.pbody').insertAdjacentHTML('beforeend',choice('strangers:here:0:all:nearby','People passing through','Look around without starting a conversation.','group',arrow));
     if(canMeet(s)&&(s.place!==playerHome(s.config)||sharesHome(s.config)))$('.pbody').insertAdjacentHTML('beforeend',choice('meet','Meet someone',s.place===playerHome(s.config)?'Look for someone who lives here.':'Introduce a new person here.','group',arrow));
@@ -426,8 +455,22 @@ function who(id){
     choice('planEdit:'+id,'Make a plan','Set a time, location and activity.','hourglass',arrow)+
     (Object.keys(s.config.cast).length<64?familyButton('family:'+id):'')+
     (known||p.castTies?choice('background:'+id,'Shared past','Years known and memories from before Day 1.','hourglass',arrow):'')+
+    (known?choice('network:'+id,'Relationship map','Explore connections around '+name+'.','network',arrow):'')+
+    albumLink(s,id)+choice('growth:'+id,'Inner life','Director view · Traits and changes over time.','spark',arrow)+
     choice('change:'+id,'Edit character','Portrait, personality and voice.','edit',arrow)+choice('mind:'+id,'Character memory','Director view · Savings '+formatMoney(s.config,p.life.money),'journal',arrow),
     here?foot('to:'+id,'Talk to '+name,'chat'):'','nearby');
+}
+function development(id){
+  const c=s.config.cast[id],p=s.people[id],t=c.temperament||{};
+  const lines=characterChanges(p),answers=temperamentQuestions.filter(q=>t[q.key]);
+  panel('Inner life','<h3>'+esc(c.name)+'</h3>'+
+    minor('Director view · Private to this character')+
+    '<h3>Changes through play</h3>'+
+    (lines.length?lines.map(line=>'<p>'+esc(line)+'</p>').join(''):minor('No lasting change yet. Patterns across several days can affect confidence, openness and trust.'))+
+    '<h3>Character traits</h3>'+
+    (answers.length?answers.map(q=>'<p>'+minor(q.label)+esc(t[q.key])+'</p>').join(''):
+    minor('Their personality and voice come from the original card. Choose Inner life in Edit character to add optional details.')),
+    btn('change:'+id,'Edit character','edit','primary'),'who:'+id);
 }
 function mind(id){memoryPanel(s,id,commit);}
 function player(){
@@ -462,6 +505,8 @@ function journal(){
   panel('Journal','<h3>'+esc(s.scene.title)+'</h3>'+hintLine(currentAim(s))+planLink(s)+promiseLink(s)+
     btn('scene','Start another scene','spark','secondary')+choice('player','Your character',s.name+' · '+speciesOf(s.config.player),'user',arrow)+
     choice('characters','Characters','View and edit your whole cast.','group',arrow)+
+    choice('network','Relationship map','See who knows whom.','network',arrow)+
+    incidentLink(s)+leadLink(s)+societyLink(s)+choice('living','Independent life','What can happen as time passes.','hourglass',arrow)+
     (s.config.atlas?choice('townLife','Town life','Population, visitors and daily routines.','world',arrow):'')+
     '<h3>Recent events</h3>'+(s.journal.slice(0,60).map(m=>'<div>'+minor('Day '+day(m.time)+' · '+clock(m.time)+' · '+(m.formerPlace||spots[m.place]?.name||'Elsewhere'))+'<p>'+esc(displayFor(s,themeText(m.text)))+'</p></div>').join('')||minor('Important discoveries and decisions will appear here.'))+
     area('notes','Private notes',s.notes||'','Record a clue or a plan…',5000),foot('notes','Save notes','check'));
@@ -555,6 +600,7 @@ function actions(){
   if(connected(s))return panel('On a call',minor('Only plain speech reaches the caller. Use *actions* or (thoughts) for what happens on your side.')+
     (sessionAI?choice('lead:'+connected(s).id+':call','Let them speak','Uses one AI reply on the call.','spark',arrow):'')+
     btn('hangup','Hang up','hangup','endCall')+(undo?btn('undo','Undo last turn','back','light'):'')+btn('settings','Settings','settings','secondary'));
+  if(!s.trip&&!s.invite)handy.unshift(['incident',s.incident?'Current incident':'Start an incident','do']);
   if(hasPhone(s.config))handy.unshift(['phone','Phone','mobile']);
   if(atShop(s))handy.unshift(['shopOutfit','Shop for clothes','bag']);
   if(native()?.listPictures)handy.push(['studio','Portrait studio','eye']);
@@ -570,7 +616,8 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.21')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.22')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+    choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
     choice('deviceTest','Device test','Compare town engines on this device.','clock',arrow)+
     choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+
@@ -601,10 +648,13 @@ function help(){
   panel('How to play','<h3>Write it in one message</h3>'+hintLine('*I sit down.* (I hope nobody saw me.) Hi, how was your day?')+
    '<p>Plain text is spoken. Use *stars* for actions and (parentheses) for private thoughts. Do and Think work on the whole message. The engine never shows thoughts to characters.</p>'+
    '<h3>Who can hear you?</h3><p>Tap a portrait to address someone. Others nearby can still listen. Choose Whisper to speak privately.</p>'+
+   '<h3>Adversaries and obstacles</h3><p>Tap + → Start an incident to choose an encounter. Edit the opening and select a character, a new stranger or narration only. Start now or tap Save for later to set a one-time arrival trigger for a particular room. Surprise incidents start off. An incident never orders an AI reply by itself.</p>'+
+   '<p>Use the incident button above your keyboard to assess the situation, act or end the encounter. You can speak and act in your own words. Rolls use your current dice settings. Journal → Story leads has extra adventures and follow-ups.</p>'+
+   '<h3>Connections</h3><p>Journal → Relationship map shows who you know. Select a portrait to center on someone else. Reveal private ties opens the Director view. Edit a character’s Inner life to shape their voice and reactions. Life story holds personal memories you can correct.</p>'+
    '<h3>World engine</h3><p>Automatic uses Blood for larger town updates. Your current world works as it is. Choose Settings → World engine for Standard only or to see which engine handled the last update.</p>'+
    '<h3>Test this device</h3><p>Open Settings → Device test. Pick a world, population and cast size. Keep Emberfall open until you see Reload verified. The test uses a separate, temporary database. It never contacts a model or changes your saves.</p>'+
    '<h3>Meeting people</h3><p>Journal → Town life shows the local population. Tap a nearby stranger and choose Say hello. Learn their name before looking for them among people you know. Director view can show details that your character hasn’t learned.</p>'+
-   (!s||hasPhone(s.config)?'<h3>Phone</h3><p>In modern worlds, ask for a number or give someone yours in person. Starting a scene with a text or a call establishes that contact.</p><p>Choose a contact and write a private message. Everything in the phone is sent as typed. Tap Add to turn, then add words, actions or thoughts in the scene and press Send. You can also leave the scene box blank. Tap a notification to read the reply.</p><p>Tap Show below a message, choose someone nearby and confirm. Only that message becomes part of their memory. On a call, only spoken words reach the caller. Tap Hang up to return to the room.</p><p>Use Text or Call when creating a scene to choose who contacts you first. The phone is part of the story and never uses your device contacts.</p>':'')+
+   (!s||hasPhone(s.config)?'<h3>Phone</h3><p>In Phone settings, choose Follow their schedule to let people get back to you after work, class or sleep. Text only sends without ordering a reply. Use Groups to invite contacts to meet or share a photo. A dialogue model receives only the caption. Photos stay in your story and full backups.</p><p>In modern worlds, ask for a number or give someone yours in person. Starting a scene with a text or a call establishes that contact.</p><p>Choose a contact and write a private message. Everything in the phone is sent as typed. Tap Add to turn, then add words, actions or thoughts in the scene and press Send. You can also leave the scene box blank. Tap a notification to read the reply.</p><p>Tap Show below a message, choose someone nearby and confirm. Only that message becomes part of their memory. On a call, only spoken words reach the caller. Tap Hang up to return to the room.</p><p>Use Text or Call when creating a scene to choose who contacts you first. The phone is part of the story and never uses your device contacts.</p>':'')+
    '<h3>Your world</h3><p>Tap the globe for Select scene or Exit world. Every scene keeps its own progress. The book holds your journal. Tap HP and MP to see your character, or the time to wait. The plus menu has abilities, travel and dice.</p>'+
    '<p>By default, time advances with your actions. Tap the clock → Start an activity to choose a duration and companions. Watch the time remaining as you chat. Tap the activity to pause, finish or leave early.</p>'+
    '<p>Choose Edit world under the globe or in Select scene to manage default characters. Add someone to a saved scene without calling them into the room. A fresh timeline uses starting designs, while a continuation keeps existing relationships.</p><p>Use Travel → Towns &amp; cities to visit a new community.</p>'+
@@ -680,10 +730,12 @@ async function createScene(id,fresh){
   },null,setup);
 }
 function checkpointLabel(point){
+  if(point.beforeAction)return point.beforeAction;
   if(point.beforeRelationship)return point.beforeRelationship;
   if(point.beforeCastChange)return point.beforeCastChange;
   if(point.beforeMapChange)return point.beforeMapChange;
   const last=point.log.slice().reverse().find(e=>e.who==='you');
+  if(last?.groupId)return 'Group text · '+(point.phone?.groups?.find(g=>g.id===last.groupId)?.title||'Group');
   if(last?.channel)return (last.channel==='text'?'Text to ':'Call with ')+(labelFor(point,last.peer));
   return (last?.text||'Opening · '+point.scene.title).slice(0,75);
 }
@@ -696,12 +748,13 @@ async function route(key){
   if((s?.trip||s?.invite)&&['go','towns','newTown','createTown','approach','pastime','pastimeAction','planEdit','savePlan','planCancel','dropPlan','rooms','walkRoom','newRoom','saveRoom','wait','until','waitFor','rest','work','item','give','buy','meet','author','change','playerEdit','magic','spell','healer','confide','nature','roll','dice','actions','travel','scene','startScene'].includes(a)){close();$('#story').scrollTop=$('#story').scrollHeight;return toast(s.invite?'Choose Yes or No on the invitation.':'Finish this journey first.');}
   if(s?.pendingCheck&&!['home','worlds','selectScene','saves','load','rollCheck','manualRoll','enterRoll','cancelRoll','close','art','who','player','mind','help','nearby','journal','notes','export','compactSave'].includes(a)){close();return toast('Roll the die or cancel the action first.');}
   switch(a){
-    case 'phone':if(s&&hasPhone(s.config))return phoneHome(s,k);break;
+    case 'mobile':return mobileAction(s,key,{ai:!!sessionAI,change:storyChoice,send,latest:()=>s,redraw:()=>draw(false),save:async()=>{draw(false);await commit();}});
+    case 'phone':if(s&&hasPhone(s.config))return phoneHome(s,k,!!sessionAI);break;
     case 'sms':{
       if(!s||!hasNumber(s,k))return toast('Exchange numbers first.');
       const changed=readThread(s,k);
       if(changed)draw(false);
-      openMessages(s,k,Number(key.split(':')[2]||0));
+      openMessages(s,k,Number(key.split(':')[2]||0),!!sessionAI);
       if(changed)await commit();break;
     }
     case 'attachText':{
@@ -846,9 +899,14 @@ async function route(key){
       if(a==='passContact'){passContact(s);draw(false);await commit();return;}
       return send({text:'',lead:{id:k,channel:q.channel,at:q.at,outreach:true}});
     }
+    case 'groupReply':return continueGroup(k);
     case 'lead':return send({text:'',lead:{id:k,channel:key.split(':')[2]||null}});
     case 'tip':await send(suggestions(s)[+k]);break;
+    case 'physical':return physicalSheet(s);
+    case 'editPose':return poseSheet(s,k);
+    case 'poseClear':case 'poseSave':return storyChoice(next=>savePose(next,k,a==='poseClear'),'Room details');
     case 'nearby':nearby();break;
+    case 'network':if(s)return showNetwork(s,key);break;
     case 'characters':return characters(s);
     case 'promises':case 'newPromise':case 'reviewPromise':case 'editPromise':case 'storePromise':case 'finishPromise':
       return promisesAction(s,key,storyChoice,()=>s);
@@ -878,17 +936,19 @@ async function route(key){
       break;
     case 'reviewHistory':return reviewHistory(s,k);
     case 'confirmHistory':{
-      await storyChoice(next=>confirmHistory(next,k),labelFor(s,k));
+      await storyChoice(next=>confirmHistory(next,k),labelFor(s,k),true);
       return who(k);
     }
     case 'recordRelationship':return relationshipPanel(s,k);
     case 'recordDating':case 'recordFeelings':{
-      await storyChoice(next=>recordRelationship(next,k,a==='recordDating'?'dating':'feelings'),labelFor(s,k));
+      await storyChoice(next=>recordRelationship(next,k,a==='recordDating'?'dating':'feelings'),labelFor(s,k),true);
       return who(k);
     }
     case 'ceremony':return panel('Record your wedding?',minor('Choose this only after you and '+labelFor(s,k)+' both agreed and exchanged vows in this scene.'),
       btn('who:'+k,'Not yet','','secondary')+btn('wed:'+k,'We exchanged vows','check','primary'),'who:'+k);
     case 'wed':return storyChoice(next=>recordWedding(next,k));
+    case 'album':case 'albumEdit':case 'albumSave':case 'albumForget':return albumAction(s,key,storyChoice);
+    case 'growth':return development(k);
     case 'mind':mind(k);break;
     case 'decisions':decisionsPanel(s,k);break;
     case 'questionsFor':topicsPanel(s,k);break;
@@ -961,8 +1021,14 @@ async function route(key){
     case 'rest':return doIt('Rest for eight hours');
     case 'dice':panel('Roll dice','<p>Make a free roll without advancing time. Skill checks during adventures happen automatically.</p><div class="pairs">'+[4,6,8,10,12,20,100].map(n=>btn('roll:'+n,'d'+n,'dice','secondary')).join('')+'</div>','','actions');break;
     case 'roll':return doIt('Roll d'+k);
+    case 'threads':return threadsAction(s,key,storyChoice,send,()=>s);
+    case 'incident':return incidentAction(s,key,storyChoice,send,()=>s);
+    case 'socialLog':case 'outing':case 'inviteReply':case 'pendingIdea':case 'ideaReply':
+    case 'living':case 'lifeApply':case 'gift':return livingAction(s,key,storyChoice);
     case 'journal':journal();break;
     case 'notes':s.notes=$('[data-field=notes]').value;await commit();close();break;
+    case 'direction':return directionPanel();
+    case 'saveDirection':if(saveDirection())settingsPanel();return;
     case 'townEngine':await townEngine.ready;return enginePanel(s);
     case 'legacyTown':return legacyTownPanel(s);
     case 'populateLegacy':return addLegacyResidents();
@@ -1047,7 +1113,7 @@ async function route(key){
       panel('Rewind',minor('Opens an earlier turn in a separate saved scene.')+(points.map((r,i)=>choice('recover:'+i,checkpointLabel(r),'Day '+day(r.time)+' · '+clock(r.time)+' · Turn '+r.turn,'journal',arrow)).join('')||'<p>Play a few turns first.</p>'),'','settings');break;
     }
     case 'recover':{
-      const copy=(await checkpoints(s.id))[+k];delete copy.beforeMapChange;delete copy.beforeCastChange;delete copy.beforeRelationship;copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
+      const copy=(await checkpoints(s.id))[+k];delete copy.beforeMapChange;delete copy.beforeCastChange;delete copy.beforeRelationship;delete copy.beforeAction;copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
     }
     case 'untarget':target=null;draw(false);break;
   }

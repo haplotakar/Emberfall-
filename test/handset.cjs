@@ -1,0 +1,68 @@
+const {webview,shot,selectLatest,errors,untilSaved}=require('./mobile.cjs');
+const {bridge,controls}=require('./held-replies.cjs');
+const assert=require('node:assert/strict');
+(async()=>{
+ const {page:p,browser}=await webview(bridge,false,true);
+ p.setDefaultTimeout(13000);
+ const {hit,state,wait,finish,settled,jobs}=controls(p);
+ const field=k=>p.locator('[data-field="'+k+'"]');
+ const snap=async name=>{
+   await shot(p,name);
+   const bad=await p.evaluate(()=>[...document.querySelectorAll('html,#panel[open],.smsHistory,.phoneList,.phoneReview,.smsFooter,.smsName,.phead,.smsWords')].filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>el.className||el.tagName));
+   assert.deepEqual(bad,[],name);
+ };
+ try{
+   const {city,a}=await import('./decision-scene.mjs');
+   const s=city({count:3,time:'02:00',seed:93,target:1000});s.config.player.portrait='ribbon';
+   await p.evaluate(async scene=>{scene.id='friends';scene.savedAt=Date.now();await (await import('./store.js')).save(scene);},s);
+   await p.reload();await selectLatest(p);
+   await hit('phone');await hit('mobile:options');await field('phoneTiming').selectOption('life');await snap('Timing');
+   await hit('mobile:apply');await hit('sms:guest0');await hit('mobile:edit:guest0');await field('alias').fill('Moonbeam');await hit('mobile:name:guest0');
+   await p.locator('#smsInput').fill('Private note about lilacs');await hit('mobile:drop:guest0');
+   await p.locator('#smsInput').fill('Can we talk?');await hit('mobile:drop:guest0');
+   await p.locator('#sms-2').waitFor();await snap('Waiting');
+   await hit('dial:guest0');await untilSaved(p,async()=> (await (await import('./store.js')).loadStory('friends')).phone.book.length===3);
+   const old=await state();assert.ok(!old.phone.active);assert.equal(old.phone.book.at(-1).text,'No answer');
+   assert.equal((await jobs()).length,0);
+   await p.evaluate(async()=>{const db=await import('./store.js'),s=await db.loadStory('friends');const w=await import('./world.js');(await import('./settings.js')).activate(s.config);w.advance(s,300,false);await db.save(s);});
+   await p.reload();await selectLatest(p);
+   await hit('phone');await snap('AfterSleep');await hit('mobile:reply:guest0');await wait(1);
+   const first=(await jobs())[0];assert.match(first.context.event,/Private note/);assert.equal(first.context.delayedMessages.sent.length,2);assert.doesNotMatch(JSON.stringify(first),/Moonbeam/);
+   await finish(0,{text:'Morning! You’re still up? Let me call you.'});await settled(1);
+   await hit('phone');await hit('mobile:back:guest0');await wait(2);
+   await finish(1,{text:'Sorry I missed you. What happened?'});await settled(2);await hit('hangup');
+   await p.setViewportSize({width:360,height:740});await hit('phone');await hit('mobile:options');
+   await field('phoneTiming').selectOption('now');await hit('mobile:apply');
+   await hit('mobile:groups');await hit('mobile:create');await field('groupName').fill('Weekend plans');
+   await field('member-guest0').check();await field('member-guest1').check();await snap('NewGroup');
+   await hit('mobile:start');await p.locator('#smsInput').fill('Shall we meet this weekend?');await hit('mobile:post:g1');
+   await p.locator('.seenLine').waitFor();await hit('mobile:voice:g1:guest0');await wait(3);
+   const r=(await jobs())[2];assert.equal(r.context.groupChat,'Weekend plans');assert.equal(r.bank.length,0);
+   assert.doesNotMatch(JSON.stringify(r),/lilacs|Moonbeam|Morning!|data:image|Jin/);
+   await p.reload();await finish(2,{text:'I can bring snacks. How about the park?'});await selectLatest(p);await settled(3);
+   assert.equal((await jobs()).length,3);assert.doesNotMatch(await p.locator('#story').innerText(),/snacks/);
+   await hit('mobile:chat:g1');await snap('Messages');
+   await hit('mobile:photo:group:g1');await field('photoCaption').fill('Sunrise outside my window');await snap('Picture');
+   await hit('mobile:sendPhoto:group:g1');await p.locator('.smsPicture').waitFor();
+   await hit('mobile:voice:g1:guest1');await wait(4);
+   const next=(await jobs())[3];assert.match(JSON.stringify(next),/Sunrise outside/);assert.doesNotMatch(JSON.stringify(next),/lilacs|data:image/);
+   await finish(3,{text:'You get such a good view from there!'});await settled(4);await p.locator('.groupSender').last().waitFor();await snap('GroupReply');
+   await hit('mobile:meet:g1');await field('meetWhen').selectOption('120');await hit('mobile:invite:g1');
+   await p.locator('.chatMeet').waitFor();await snap('Invite');
+   await hit('mobile:groups');await hit('phone');await hit('sms:guest0');await hit('mobile:photo:dm:guest0');
+   await field('photoSource').selectOption('file');
+   await p.locator('#photoFile').setInputFiles('dist/art/ribbon.webp');
+   await p.locator('#photoPreview').waitFor();await field('photoCaption').fill('Red ribbon');await hit('mobile:sendPhoto:dm:guest0');
+   await p.locator('.smsPicture').waitFor();await snap('PhotoDM');
+   await hit('mobile:reply:guest0');await wait(5);
+   const last=(await jobs())[4];assert.match(last.context.event,/Red ribbon/);assert.doesNotMatch(JSON.stringify(last),/data:image/);
+   await finish(4,{text:'That color really suits you.'});await settled(5);
+   const final=await state();
+   assert.equal(final.phone.groups.length,1);assert.equal(final.phone.groups[0].messages.length,5);
+   assert.equal(final.phone.aliases[a],'Moonbeam');assert.equal(Object.keys(final.phone.images).length,2);
+   assert.doesNotMatch(JSON.stringify(final.people.guest2),/Red ribbon|Sunrise outside|lilacs/);
+   assert.equal((await import('../dist/store.js')).readSave(JSON.stringify(final)).phone.groups[0].serial,5);
+   assert.deepEqual(errors,[]);
+ }catch(e){await shot(p,'Failed');console.error(errors,await p.locator('body').innerText().then(t=>t.slice(-510)));throw e;}
+ finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1);});

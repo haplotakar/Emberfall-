@@ -1,3 +1,4 @@
+import {albumLink} from './life-story-ui.js';
 import {memoryText,playerName} from './memory-names.js';
 import {titleFor} from './relationship-titles.js';
 import {labelFor,displayFor,playerStage} from './connections.js';
@@ -30,7 +31,7 @@ export function memoryPanel(s,id,commit){
  panel(labelFor(s,id)+' · Memory',heading+
     '<small class="memoryCapacity">'+(c.mainCharacter?'Main character':'Supporting character')+' · '+limits.recent+' recent · '+limits.important.toLocaleString('en-US')+' important · '+limits.older.toLocaleString('en-US')+' older</small>'+
     (p.lastRecall?'<small>Last AI memory search · '+(p.lastRecall.matches?p.lastRecall.matches+' possible matches':'no match')+' · Day '+day(p.lastRecall.time)+'</small>':'')+
-    '<small>Director view. Your character won’t learn these details by reading them here.</small>'+
+    '<small>Director view. Your character won’t learn these details by reading them here.</small>'+albumLink(s,id)+
     (commitments.length?'<div class="hint"><b>Plans and promises</b>'+commitments.map(line=>'<div>'+esc(line)+'</div>').join('')+'</div>':'')+
     details+choice('background:'+id+':memory','Shared past','Years known and memories from before Day 1.','hourglass',icon('chev',17))+knowledgeDetails(s,id)+decisionLink(s,id)+promiseLink(s,id)+'<div class="recallTools"><h3>Recollections</h3><small>Pins keep a memory in this person’s dialogue, including requests sent to a connected model.</small>'+
     '<input id="findRecall" class="searchbox" type="search" autocomplete="off" placeholder="Search memories and places" aria-label="Search memories and places">'+

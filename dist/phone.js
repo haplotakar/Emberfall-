@@ -1,3 +1,4 @@
+import {waitToRead,missedCall,readWhenFree,delayedContext,availableCallbacks} from './handset.js';
 import {playerLine} from './memory-names.js';
 import {exchangeMinutes} from './pastimes.js';
 import {hasNumber,exchangeNumber,labelFor} from './connections.js';
@@ -9,7 +10,8 @@ import {playerHome,roleKey} from './map.js';
 // An in-world conversation has one remote participant. Physical visits,
 // bystanders and the in-person conversation target remain independent.
 import {homeReference,homeOf} from './residences.js';
-import {modernWorld} from './regions.js';
+import {hasPhone,connected,canUsePhone} from './handset.js';
+export {hasPhone,connected,canUsePhone};
 import {cast,activity,add,memory,adjust,spots,advance,present} from './world.js';
 import {bankFor,heardWords} from './recall.js';
 import {speakerMemory} from './memory.js';
@@ -19,9 +21,7 @@ import {eligible} from './romance.js';
 import {socialCues,offeredName} from './social-cues.js';
 import {romanticReply} from './scenes.js';
 
-export const hasPhone=cfg=>modernWorld(cfg.preset);
 export const phoneContact=(cfg,id)=>hasPhone(cfg)&&typeof id==='string'&&Object.hasOwn(cfg.cast,id);
-export const connected=s=>hasPhone(s.config)?s.phone?.active:undefined;
 export const phoneOpening=(cfg,sc)=>['text','call'].includes(sc.contactMode)&&phoneContact(cfg,sc.contactId)&&sc.kind!=='letter';
 export const thread=(s,id)=>(s.phone?.book||[]).filter(row=>row.id===id);
 export const messageLimit=520;
@@ -125,7 +125,6 @@ export function readThread(s,id){
  for(const row of thread(s,id))if(row.unread){delete row.unread;changed=true;}
  return changed;
 }
-export const canUsePhone=s=>hasPhone(s.config)&&!connected(s)&&!s.pendingCheck&&!s.trip&&!s.invite&&!s.pending;
 export function validText(cfg,sms){
  return !!sms&&phoneContact(cfg,sms.id)&&typeof sms.text==='string'&&sms.text.trim().length>0&&sms.text.length<=1800;
 }
@@ -161,6 +160,10 @@ export function acceptIncoming(s,id,promise){
 }
 export function dial(s,id,viaModel=false){
  if(!canUsePhone(s)||!hasNumber(s,id))return false;
+ if(missedCall(s,id)){
+    callStatus(s,id,'No answer');followThrough(s,id,'call','player');return true;
+ }
+ if(s.phone?.callbacks)delete s.phone.callbacks[id];
  start(s).active={mode:'call',id,since:s.time};
  contactMade(s,id);followThrough(s,id,'call','player');
  const c=cast[id],p=s.people[id],task=activity(id,s.time,s)[2];
@@ -278,7 +281,7 @@ export function phoneTake(s,r,n){
 }
 // The same apology or boundary matters across all three channels. Keep
 // simulations authoritative without supplying a script to the actor.
-function contactAnswer(s,id,text,mode,requests,answer,visibleAction){
+function contactAnswer(s,id,text,mode,requests,answer,visibleAction,delayed){
  const p=s.people[id],cues=socialCues(text);
  let line='',fixed=false;
  if(cues.insult){
@@ -303,7 +306,7 @@ function contactAnswer(s,id,text,mode,requests,answer,visibleAction){
     p.topics[mode]=(p.topics[mode]||0)+1;
  }
  const reply=line?phoneLine(line,mode):requests.viaModel?'':phoneReply(s,id,text,mode);
- answer(s,id,text,reply,requests,{quiet:true,channel:mode,fixed,visibleAction});
+ answer(s,id,text,reply,requests,{quiet:true,channel:mode,fixed,visibleAction,delayed});
 }
 export function finishContactTurn(s,parsed,requests,answer,dialoguePrompt){
  const active=connected(s);
@@ -346,7 +349,26 @@ export function sendText(s,sms,requests,answer,dialoguePrompt,visibleAction){
  if(!validText(s.config,sms)||!hasNumber(s,sms.id))throw Error('Exchange numbers before sending a text.');
  const id=sms.id,input=sms.text.trim();
  markPhone(s,add(s,'you',input),id,'text');
+ if(waitToRead(s,id,s.phone.book.at(-1)))return;
  contactAnswer(s,id,input,'text',requests,answer,visibleAction);
  const remote=requests.at(-1);
  remote.prompt=dialoguePrompt(s,remote);
+}
+
+export function continuePhone(s,lead,requests,answer,dialoguePrompt){
+ const {id}=lead;
+ if(!hasNumber(s,id)||!canUsePhone(s))throw Error('Choose an available contact.');
+ if(lead.callback){
+   if(!availableCallbacks(s).includes(id)||!acceptIncoming(s,id))throw Error('That callback is no longer available.');
+   delete s.phone.callbacks[id];
+   answer(s,id,'',requests.viaModel?'':'“I saw your missed call. What’s up?”',requests,{quiet:true,channel:'call',initiative:true,
+      motivation:'You have a free moment and are calling the player back after missing their call. You do not know why they called. Open naturally in your own voice.'});
+ }else{
+   const batch=readWhenFree(s,id);
+   if(!batch)throw Error('They haven’t caught up with these messages yet.');
+   for(const m of batch)delete m.queued;
+   const text=batch.map(m=>m.text).join('\n').slice(-1800);
+   contactAnswer(s,id,text,'text',requests,answer,undefined,delayedContext(batch));
+ }
+ const last=requests.at(-1);last.prompt=dialoguePrompt(s,last);
 }

@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {city,saved,say,text,a,b,context} from './decision-scene.mjs';
+import {demo} from './legacy.mjs';
+import {beginIncident,endIncident,incidentActions,incidentActors,onNewArrival} from '../dist/incidents.js';
+import {incidentKinds,allowedIncident} from '../dist/incident-catalog.js';
+import {stageTurn,resolveCheck} from '../dist/engine.js';
+import {advance,present,moveRoom} from '../dist/world.js';
+import {areas} from '../dist/rooms.js';
+import {hasNumber} from '../dist/connections.js';
+import {activate} from '../dist/settings.js';
+const scene=(preset='modern')=>city({guests:[a],preset,target:1000,seed:79});
+const choose=(s,incident)=>stageTurn(s,{mode:'do',text:incidentActions(s).find(o=>o.code===incident)?.label,incident},()=>.9,true);
+test('An armed robber gets their own persistent stranger card, agenda, voice and memories across scenes, but no phone number',()=>{
+ const s=scene(),x=beginIncident(s,'knife',{name:'Sora Matsui',gender:'Male',goal:'private4534'});
+ const id=x.actor;
+ assert.equal(s.config.cast[id].name,'Sora Matsui');
+ assert.equal(hasNumber(s,id),false);assert.ok(present(s).includes(id));assert.equal(s.people[id].noRomance,true);
+ const loaded=saved(s),reply=context(say(loaded,'What do you need?',true,id));
+ assert.equal(reply.incident.yourRole,'Armed robber');assert.equal(reply.incident.presentGoal,'private4534');
+ const friend=context(say(loaded,'Can you see him?',true,a));assert.match(friend.incident.visible,/knife/);
+ assert.doesNotMatch(JSON.stringify(friend),/private4534/);
+ assert.equal(context(text(loaded,'I’m busy!',true,b)).incident,undefined);
+ const end=choose(loaded,'talk');assert.equal(end.requests.length,0);
+ assert.equal(end.s.incident,undefined);assert.equal(end.s.incidentLog[0].result,'resolved');
+ assert.ok(!present(end.s).includes(id));assert.ok(end.s.people[id].memories.some(m=>/knife/.test(m.text)));
+ const after=saved(end.s);assert.ok(incidentActors(after).includes(id));
+ beginIncident(after,'pursuit',{actor:id});assert.equal(after.incident.actor,id);assert.ok(present(after).includes(id));
+ endIncident(after);assert.ok(saved(after));
+});
+test('A typed action, on-screen option and manual die replay have the same effects, with no preview costs',()=>{
+ const s=scene();s.config.dice='ask';
+ beginIncident(s,'ambush',{level:'hard'});
+ const looked=choose(s,'reason').s;assert.equal(looked.incident.advantage,3);
+ const wait=choose(looked,'defend');assert.ok(wait.waiting);
+ const pending=saved(wait.s);assert.equal(pending.pendingCheck.dc,16);assert.equal(pending.incident.failed,undefined);
+ const bad=resolveCheck(pending,1);assert.equal(bad.s.incident.failed,1);assert.equal(bad.s.log.filter(e=>e.die).length,1);
+ const tryAgain=stageTurn(bad.s,{text:'*I call for help*'});assert.ok(tryAgain.waiting);
+ const good=resolveCheck(saved(tryAgain.s),20);
+ assert.equal(good.s.incidentLog[0].result,'resolved');assert.equal(good.s.hp,s.hp);assert.equal(good.s.coins,s.coins);
+ assert.equal(good.s.log.filter(e=>e.die).length,2);assert.equal(s.incident.attempts,0);
+});
+test('A one-time wallet choice transfers game currency. A private thought cannot trigger movement or an action.',()=>{
+ const s=scene();s.coins=8;const x=beginIncident(s,'knife');const cash=s.people[x.actor].life.money;
+ const first=say(s,'(I escape.) I could call for help.',true,x.actor);
+ assert.ok(!first.s.pendingCheck);assert.ok(first.s.incident);assert.equal(first.s.coins,8);
+ const paid=choose(s,'pay').s;
+ assert.equal(paid.coins,5);assert.equal(paid.people[x.actor].life.money,cash+3);assert.equal(paid.incidentLog.length,1);
+ const changed=scene();beginIncident(changed,'knife',{actor:a});
+ const original=structuredClone(changed.config.cast[a]);endIncident(changed);
+ assert.deepEqual(changed.config.cast[a],original);assert.ok(present(changed).includes(a));
+});
+test('Every template opens and closes, magical and modern options follow world rules, and original pre-map worlds work',()=>{
+ const s=scene('arcane');
+ for(const k of Object.keys(incidentKinds)){
+   const v=saved(s);
+   beginIncident(v,k,{hook:'A strange noise.',actor:'narrator'});
+   const result=choose(v,incidentKinds[k].role?'flee':'try');assert.equal(saved(result.s).incidentLog.length,1,k);
+ }
+ assert.equal(allowedIncident(scene().config,'rift'),false);
+ assert.equal(allowedIncident(scene('fantasy').config,'elevator'),false);
+ const legacy=demo();activate(legacy.config);beginIncident(legacy,'bandits');
+ const after=saved(legacy);endIncident(after);assert.ok(saved(after));
+});
+test('Protection spends the world cost once, a timeout or departure clears danger, and automatic interruptions require opt-in',()=>{
+ const s=scene('arcane');s.config.laws.cost='mana';s.mana=50;
+ beginIncident(s,'rift');
+ const done=choose(s,'spell').s;assert.equal(done.mana,45);assert.equal(s.mana,50);
+ advance(s,31,false);assert.ok(!s.incident);assert.equal(s.incidentLog[0].result,'elapsed');
+ const newer=scene();beginIncident(newer,'blocked');moveRoom(newer,{room:areas(newer)[1][0]});
+ assert.equal(newer.incident,undefined);assert.equal(newer.incidentLog[0].result,'left');
+ const v=scene();v.place='park';v.time=830;
+ for(v.turn=1;v.turn<250;v.turn++)onNewArrival(v);
+ assert.equal(v.incident,undefined);
+ v.incidentOptions={pace:'occasional',scope:'minor'};
+ for(v.turn=1;!v.incident&&v.turn<250;v.turn++)onNewArrival(v);
+ assert.ok(v.incident?.automatic);assert.ok(!v.incident.actor);endIncident(v);
+ for(v.turn=1;v.turn<250;v.turn++)onNewArrival(v);
+ assert.equal(v.incident,undefined);v.incidentOptions.pace='bad';assert.throws(()=>saved(v));
+});
+
+test('A saved robber waits for the chosen room and returns with the same identity. Looking around does not roll an arrival.',async()=>{
+ const {saveIdea,planIncident,runIdea,forgetIdea}=await import('../dist/incident-ideas.js');
+ const {arrival}=await import('../dist/world.js');
+ const s=scene(),room=areas(s)[1][0];
+ const idea=saveIdea(s,'knife',{name:'Mika Sato',goal:'Hopes to afford a train ticket.',gender:'Female'});
+ planIncident(s,idea.key,s.place,room);
+ const later=saved(s);
+ arrival(later);assert.equal(later.incident,undefined);
+ assert.ok(moveRoom(later,{room}));const u=saved(later);
+ const id=u.incident.actor;
+ assert.equal(u.config.cast[id].name,'Mika Sato');
+ assert.equal(u.incidentIdeas[0].opts.actor,id);assert.equal(u.incidentIdeas[0].trigger,undefined);
+ endIncident(u);moveRoom(u,{room:'main'});moveRoom(u,{room});
+ assert.equal(u.incident,undefined);
+ runIdea(u,idea.key,beginIncident);assert.equal(u.incident.actor,id);assert.equal(Object.keys(u.people).length,3);
+ endIncident(u);forgetIdea(u,idea.key);assert.ok(saved(u).people[id]);
+ const never=scene();never.incidentOptions={pace:'occasional',scope:'all'};never.place='park';never.time=851;
+ for(never.turn=1;never.turn<200;never.turn++)arrival(never);
+ assert.equal(never.incident,undefined);
+});
+test('Removed areas clear triggers, conflicting triggers are rejected, and a failed trigger does not block entering',async()=>{
+ const {saveIdea,planIncident}=await import('../dist/incident-ideas.js');
+ const {editRoom,reconcileRooms}=await import('../dist/rooms.js');
+ const s=scene(),room=areas(s)[1][0];
+ saveIdea(s,'knife',{name:'Kaede'});saveIdea(s,'ownProblem',{title:'An empty shelf',hook:'The ledger is gone.',task:'Look behind the table'});
+ planIncident(s,1,s.place,room);assert.throws(()=>planIncident(s,2,s.place,room));
+ const next=saved(s);moveRoom(next,{room});
+ assert.equal(next.incident,undefined);assert.equal(next.room,room);
+ assert.match(next.log.at(-1).text,/Saved incident is waiting/);
+ s.config=editRoom(s,s.place,room,null).cfg;reconcileRooms(s);
+ assert.equal(saved(s).incidentIdeas.find(e=>e.key===1).trigger,undefined);
+ const bad=saved(s);bad.incidentIdeas[0].opts.actor='unknown';assert.throws(()=>saved(bad));
+});
+test('Mixed dialogue reaches the intended listener on a non-ending check. Its private thought stays hidden and final words persist.',()=>{
+ const s=scene();const x=beginIncident(s,'knife');
+ const first=say(s,'*I assess the situation.* What do you want? (secret675)',true,x.actor);
+ assert.equal(first.requests.length,1);
+ assert.doesNotMatch(JSON.stringify(context(first)),/secret675/);
+ assert.match(context(first).event,/What do you want/);
+ assert.match(context(first).outcome,/moment to choose/);
+ const last=say(s,'*I talk them down* Look, we can work this out. (secret813)',true,x.actor);
+ assert.equal(last.s.incident,undefined);assert.equal(last.requests.length,0);
+ assert.match(JSON.stringify(last.s.people[x.actor].memories),/we can work this out/);
+ assert.doesNotMatch(JSON.stringify(last.s.people[x.actor].memories),/secret813/);
+});

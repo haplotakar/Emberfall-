@@ -3,6 +3,7 @@ import {$,esc,btn,icon,choice,panel} from './ui.js';
 import {cast,ids,present,spots,bond} from './world.js';
 import {dressed} from './wardrobe.js';
 import {portrait} from './screen.js';
+import {reviewMessages} from './continuity.js';
 import {backendName} from './conversation.js';
 
 // A director can edit an absent character without summoning them into the scene.
@@ -20,6 +21,7 @@ export function characters(s){
  };
  const canAdd=!!s.config.atlas&&ids.length<64;
  panel('Characters','<small>Edit the people in this scene, wherever they are. Changes carry into continuations. Earlier saves stay as they were.</small>'+
+  choice('network','Relationship map','Explore your circle and the connections between people.','network',icon('chev',16))+
   '<input id="findCharacter" type="search" aria-label="Find a character" class="searchbox" autocomplete="off" placeholder="Search by name or role">'+
   '<h3>People you know</h3><div class="castEntries">'+list.filter(id=>id==='player'||knownToPlayer(s.people[id])).map(entry).join('')+
   '<h3>Strangers</h3>'+list.filter(id=>id!=='player'&&!knownToPlayer(s.people[id])).map(entry).join('')+
@@ -65,7 +67,10 @@ export function replyDetails(s,row){
    ['Earlier lines sent',source.lines],
    ['Meeting records sent',source.agreements],
    ['Older memories sent',source.older],
-   ['Extra memory search results',source.matches]
+   ['Extra memory search results',source.matches],
+   ['Continuity',Object.hasOwn(reviewMessages,source.concern)?reviewMessages[source.concern]:null],
+   ['Gesture',source.trimmed?'Removed a repeated motion.':null],
+   ['Second opinion',source.review==='checked'?'Checked':source.review==='uncertain'?'No clear verdict':source.review==='unavailable'?'Unavailable. Local checks applied.':null]
  ];
  panel('Reply details','<div class="replyDetails">'+values.filter(([,v])=>v!=null&&v!=='').map(([k,v])=>'<div><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>').join('')+
    '<p>'+esc(model&&!source.id?'This reply was received from OpenRouter. The provider supplied no generation ID.':info)+'</p></div>',

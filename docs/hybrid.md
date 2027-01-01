@@ -4,11 +4,11 @@
 
 | Installed app | Update path | What happens to the world |
 | --- | --- | --- |
-| Regular Emberfall (`app.fableweave`) up to 0.3.19 | Regular 0.3.20 or hybrid 0.3.21 | Same private database and signing identity on the supplied test builds |
-| Regular Emberfall 0.3.20 | Hybrid 0.3.21 | Choose Automatic or Standard only at any time |
+| Regular Emberfall (`app.fableweave`) up to 0.3.19 | Regular 0.3.22 | Same private database and signing identity on the supplied test builds |
+| Regular Emberfall 0.3.20 or 0.3.21 | Regular 0.3.22 | Choose Automatic or Standard only at any time |
 | Emberfall Blood (`app.emberfall.blood`) | Experimental Blood 0.3.20-blood.1 | Separate app and private database |
 
-The [original 0.3.20 source](https://github.com/haplotakar/Emberfall-/tree/7492547ef1cf533f3291cf09018abcf043f92da4) and its APK contain only the standard town engine. The regular 0.3.21 APK bundles both engines. The Blood experiment also compiles individual character rules and has a separate native comparison lab. Choose **Standard only** in 0.3.21 if you prefer the original simulation. Android generally blocks installing an older build over a newer one.
+The [original 0.3.20 source](https://github.com/haplotakar/Emberfall-/tree/7492547ef1cf533f3291cf09018abcf043f92da4) and its APK contain only the standard town engine. The regular 0.3.21 and 0.3.22 APKs bundle both town engines. The Blood experiment also compiles individual character rules and has a separate native comparison lab. Choose **Standard only** in the regular app if you prefer the original simulation. Android generally blocks installing an older build over a newer one.
 
 Before updating, use **Settings → Export current save** for each scene you want to back up. Choose **Update** when opening the newer APK. Keep the app installed. Removing it or clearing storage can erase its private database, keys and artwork. A build you sign yourself needs the original signing key to update an installation.
 
@@ -51,11 +51,20 @@ The script checks and tests the package, compiles the release module and generat
 
 ## Replay tests
 
-Use extracted asset directories with separate paths. All test data is fictional. The optional last argument compares the experimental edition as well.
+Use two separate directories for 0.3.22. Build the source once and extract the signed APK's assets into the other directory. All test data is fictional.
 
 ```sh
-node test/hybrid-replay.mjs old-regular-0.3.20 dist 12000 old-blood-0.3.20
-node test/hybrid-replay.mjs old-regular-0.3.20 dist 50000
+node test/hybrid-replay.mjs dist extracted-0.3.22 12000 --living
+node test/hybrid-replay.mjs dist extracted-0.3.22 50000 --living
+```
+
+The first copy uses Standard and the second uses Automatic. Both open identical state with an existing family, a resolved robbery, a returning antagonist, a private group meetup, story leads, and independent social life enabled. The comparison checks full story and population records after each of 360 advances, six appointment checks and five reloads. Different versions can add fields or change story rules, so compare the two engines within a release.
+
+To repeat the historical 0.3.20 to 0.3.21 comparison, use extracted assets from those releases. The optional last directory also compares the experimental edition.
+
+```sh
+node test/hybrid-replay.mjs old-regular-0.3.20 old-hybrid-0.3.21 12000 old-blood-0.3.20
+node test/hybrid-replay.mjs old-regular-0.3.20 old-hybrid-0.3.21 50000
 export APK_ASSETS=dist
 node test/hybrid.cjs old-regular-0.3.20
 node test/hybrid.cjs old-blood-0.3.20 --transfer

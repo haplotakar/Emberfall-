@@ -3,7 +3,8 @@ import {setStartingCommitment} from './connections.js';
 import {townOf} from './locality.js';
 import {workKey,roleKey,storyKey,startKey,isAddress} from './map.js';
 import {homeOf} from './residences.js';
-import {cast,ids,spots,begin,present,memory,observe} from './world.js';
+import {cast,ids,spots} from './world-registry.js';
+import {begin,present,memory,observe} from './world.js';
 
 import {shieldBackground} from './identity.js';
 import {initialLaws,knowsNature} from './magic.js';

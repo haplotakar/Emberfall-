@@ -1,3 +1,5 @@
+import {sawPair} from './relationship-map.js';
+import {considerPair,gatheringAt} from './community.js';
 import {participating} from './pastimes.js';
 import {peerExchange} from './peer-bonds.js';
 import {peerStages} from './population.js';
@@ -29,7 +31,7 @@ export function socialTimeFor(s,a,b){
  const at=day*1440+minute+(s.time%1440>minute-60?1440:0);
  for(const id of [a,b]){
     const p=s.people[id];
-    if(p.life.meeting||conflicts(p,at-15,at+45)||p.dismissed?.until>at||
+    if(gatheringAt(s,id,at)||gatheringAt(s,id,at+29)||p.life.meeting||conflicts(p,at-15,at+45)||p.dismissed?.until>at||
        p.visit&&p.visit.since<at+30&&p.visit.until>at||
        s.scene?.guests?.includes(id)&&s.scene.until>at||
        p.promises?.some(r=>r.by==='npc'&&r.status==='open'&&r.scheduledAt>=at-15&&r.scheduledAt<at+45))return;
@@ -170,6 +172,7 @@ function exchange(s,cast,a,b,place){
 }
 function rememberExchange(s,e,place,listeners,memory,add,visible){
  const {a,b,q,r,text,topic,one,two,delta}=e;
+ if(visible)sawPair(s,a,b);
  recordExchange(s,e,place);
  const important=['meeting','loan','repayment','plans'].includes(topic);
  for(const [id,other,own] of [[a,b,one],[b,a,two]]){
@@ -181,6 +184,7 @@ function rememberExchange(s,e,place,listeners,memory,add,visible){
    memory(s,id,text,important?'important':'witnessed',place);
  }
  const milestone=peerExchange(s,a,b,delta);
+ considerPair(s,a,b,delta,place,visible,milestone,topic);
  if(milestone>=2){
    for(const [one,other] of [[a,b],[b,a]]){
      const secret=s.people[one].castTies?.[other]?.quiet;
@@ -237,6 +241,7 @@ export function socialStep(s,cast,activity,memory,add,witness,appointmentsOnly=f
            r:subject?'Let’s see how you approached it.':'I was looking forward to this.',text:A+' and '+B+' kept their appointment at '+spot+why+'.',
            one:'I caught up with '+B+' at '+spot+why+'.',two:'I caught up with '+A+' at '+spot+why+'.',delta:5},e.place);
    }else for(const [id,other] of [[a,b],[b,a]]){
+     if(id===a)considerPair(s,a,b,-3,e.place,false,0,'missed');
      const waited=position[id]===e.place+'/main'&&!meetingAt(s.people[id],s.time),otherName=cast[other].name;
      const line=waited?'I waited for '+otherName+' at '+spot+', but we missed each other.':'I couldn’t make my meeting with '+otherName+'.';
      if(waited){adjust(s,id,other,-3);feel(s,id,'stoodUp');}
@@ -249,7 +254,7 @@ export function socialStep(s,cast,activity,memory,add,witness,appointmentsOnly=f
  if(appointmentsOnly||s.time%1440===meetEnd)return;
  for(const occupants of rooms.values()){
    const place=where[occupants[0]];
-   const available=occupants.filter(id=>!used.has(id)&&!appointment(s,id,s.time)&&!meetingAt(s.people[id],s.time)&&!(s.people[id].visit?.reason==='Finishing a conversation.'&&s.people[id].visit.until>s.time));
+   const available=occupants.filter(id=>!used.has(id)&&!gatheringAt(s,id,s.time)&&!appointment(s,id,s.time)&&!meetingAt(s.people[id],s.time)&&!(s.people[id].visit?.reason==='Finishing a conversation.'&&s.people[id].visit.until>s.time));
    if(available.length<2)continue;
    for(let [a,b] of pairsFor(s,available)){
      const x=life(s,a),y=life(s,b);

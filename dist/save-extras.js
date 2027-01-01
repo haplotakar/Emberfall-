@@ -1,3 +1,14 @@
+import {validPairs} from './relationship-map.js';
+import {validatePhotos} from './phone-photos.js';
+import {validateGroups,groupById} from './group-messages.js';
+import {validateHandset} from './handset.js';
+import {validThreads} from './story-threads.js';
+import {validIncidents} from './incidents.js';
+import {validCommunity} from './community.js';
+import {validGifts} from './surprises.js';
+import {validAlbum} from './life-story.js';
+import {validGrowth,validTemperament} from './temperament.js';
+import {validPhysical} from './physical.js';
 import {townKeys} from './locality.js';
 import {placeTitles,playerHome,isAddress} from './map.js';
 // Extra fields are optional so earlier Emberfall saves keep working.
@@ -31,6 +42,16 @@ export function validateExtras(s,valid,defaults=[]){
  const actor=id=>member(c.cast,id)&&member(s.people,id),person=id=>id==='player'||actor(id);
  const sc=s.scene,phone=s.phone;
  validatePersonal(s,valid,actor);
+ valid(validPairs(s,actor));
+ if(s.lifeOptions!=null)valid(map(s.lifeOptions)&&['gifts','society','changes'].every(k=>s.lifeOptions[k]==null||typeof s.lifeOptions[k]==='boolean'));
+ valid(validThreads(s,actor,stage));valid(validIncidents(s,actor,stage));
+ valid(validGifts(s,actor));valid(validCommunity(s,actor));
+ if(s.physical!=null)valid(validPhysical(s));
+ for(const [id,p] of Object.entries(s.people)){
+   if(p.album!=null)valid(validAlbum(p,s));
+   if(p.development!=null)valid(validGrowth(p.development));
+   if(c.cast[id]?.temperament!=null)valid(validTemperament(c.cast[id].temperament));
+ }
  if(c.atlas){
    const a=c.atlas;
    if(a.removed!=null){
@@ -109,6 +130,9 @@ export function validateExtras(s,valid,defaults=[]){
      if(e.shown!=null)valid(e.tag==='text'&&Array.isArray(e.shown)&&e.shown.length<=64&&new Set(e.shown).size===e.shown.length&&e.shown.every(id=>actor(id)&&id!==e.id));
      last=e.key;
    }
+   validateHandset(s,valid,actor);
+   validateGroups(s,valid,actor,stage);
+   validatePhotos(s,valid);
    const active=phone.active;
    if(active!=null)valid(map(active)&&['ring','call'].includes(active.mode)&&actor(active.id)&&range(active.since,0,s.time)&&
      !s.pendingCheck&&!s.trip&&!s.invite&&(active.mode!=='ring'||short(active.line,900)));
@@ -165,7 +189,11 @@ export function validateExtras(s,valid,defaults=[]){
    if(row.delivery!=null)valid(row.delivery==='failed'&&actor(row.who)&&row.text===''&&text(row.problem,600));
    if(row.source!=null)valid(map(row.source)&&actor(row.who)&&['openrouter','local','builtin'].includes(row.source.backend));
    if(row.shownKey!=null)valid(hasPhone(c)&&actor(row.who)&&range(row.shownKey,1,phone?.serial));
-   if(row.channel!=null||row.peer!=null||row.phoneKey!=null){
+   if(row.groupId!=null){
+     const g=groupById(s,row.groupId);
+     valid(g&&row.channel==='text'&&row.peer==null&&row.phoneKey==null&&(row.who==='you'||g.members.includes(row.who))&&
+       (row.delivery==='failed'?row.groupNo==null:range(row.groupNo,1,g.serial)));
+   }else if(row.channel!=null||row.peer!=null||row.phoneKey!=null){
      valid(hasPhone(c)&&!!phone&&actor(row.peer)&&['text','call'].includes(row.channel)&&(row.who==='you'||row.who===row.peer)&&
        (row.channel==='text'?range(row.phoneKey,1,phone.serial)||row.who===row.peer&&!row.text&&row.delivery==='failed'&&row.phoneKey==null:row.phoneKey==null));
    }

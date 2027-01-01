@@ -10,6 +10,14 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Incidents and character life in 0.3.22
+
+Install this build over an existing copy signed with the same key. Open a saved scene and tap **+ → Start an incident → Armed robbery · knife**. Pick **Start now** or **Save for later** to set a one-time trigger for a specific room. A saved setup can bring back the same character with their own memories. Choose **Your own idea** to create a custom adversary or obstacle. Surprise incidents start disabled.
+
+**Journal** now has **Story leads**, **Relationship map**, and **Independent life**. Character cards include **Life story** and **Inner life**. **Settings → Conversation settings** controls optional group replies and review. The in-world phone supports private group chats, photos with captions, meetups, nicknames, read receipts, and callbacks. Switch on **Follow their schedule** in the phone settings to let messages wait through work, class, and sleep.
+
+Changes live in the selected timeline. Existing scenes can use these controls immediately. Scenes that predate town simulation can add residents to enable social gatherings. Advancing time or triggering an incident never sends a paid model request by itself.
+
 ## Hybrid town simulation in 0.3.21
 
 The regular Android app now offers **Settings → World engine → Automatic (hybrid)**. Short turns and all detailed characters use the original JavaScript routines. Blood handles larger background town updates through a local WebAssembly module. **Standard only** keeps every turn on the original engine. **Settings → Device test** compares both on the same temporary town.
@@ -215,10 +223,14 @@ node test/decisions-stress.mjs
 node test/population-stress.mjs
 node test/device-benchmark.cjs
 node test/turn-benchmark.cjs
-for suite in hybrid hybrid-classic home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
+for suite in incidents staged-incident story-threads group-talk room-details life-story temperament community handset relationship-map hybrid hybrid-classic home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
+
+To exercise an upgrade, run `node test/staged-incident.cjs PATH` with assets from a regular 0.3.20 or 0.3.21 build. It writes two fictional saves at the Android origin before loading 0.3.22. The test exercises a saved arrival trigger, one requested dialogue reply, a private thought, an encounter outcome, Undo, and a second appearance by the same person. The other scene must stay identical. The dialogue bridge is simulated.
+
+For a month-long replay with the new systems enabled, run `node test/hybrid-replay.mjs dist "$APK_ASSETS" 12000 --living`. Use the extracted assets of this release for `APK_ASSETS` and the matching built source for `dist`. The command compares Standard and Automatic state after every step. See [the engine guide](docs/hybrid.md#replay-tests).
 
 The device test uses the Android content security policy. The save-frames test injects a quota error during a multi-store transaction, checks valid references after 22 timeline changes, verifies two independent caches, reloads 12 rewind points and proves that deleting one world leaves the other intact. The population stress test compares all 120 resident pages after a single week skip and 10,080 one-minute updates.
 

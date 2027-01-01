@@ -327,6 +327,13 @@ For privacy, choose **Whisper**, use your in-world phone or keep a thought in pa
 
 Choose **Travel → Places & scenery**. You can also get there from the globe menu or World rules during setup. On larger maps, search for a name or resident.
 
+Your world comes with **256 offline backgrounds**. Each place gets a picture automatically. A café, station platform and shrine can have different scenery, even if you added them before this update.
+
+- To change the picture for a whole place, open the place and tap **Choose from library**. Search for a word like *garden* or browse a collection. Tap a picture to preview it, then **Use picture**.
+- To change one room, tap its thumbnail under **Rooms & areas**. Tap the name beside it to edit the room itself.
+- The room’s own picture wins. Otherwise you see your chosen place picture, then your generated image, then the automatic match. Switching to a library cover keeps your generated image available under **Use saved picture**.
+- Tap **Use automatic scenery** on an override to go back. Nothing in the library spends credits.
+
 **Edit a place.** Tap its pencil, or tap the card and choose **Edit place**. For example, open a landmark called Rosewood 402, set **Kind of place** to **Apartment**, pick Kaede as its resident and choose **Save place**. You can rename it, write a new description or move in with **I live here**. To leave your home off the map, turn that switch off and save.
 
 An edit keeps the saved picture and rooms you created. Changing the kind can change the default rooms. A meeting in a room that no longer exists moves to the arrival area. A public place converted to a home stops attracting customers and staff. The new description is available to characters who can see the setting.

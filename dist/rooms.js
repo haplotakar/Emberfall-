@@ -1,3 +1,4 @@
+import {setScenery} from './scenery-pick.js';
 import {participating} from './pastimes.js';
 import {townAt,local} from './locality.js';
 import {placeKind,isAddress,playerHome} from './map.js';
@@ -167,7 +168,7 @@ export function editRoom(s,key,room,change){
    }
  }
  const atlas={...cfg.atlas,roomEdits:{...cfg.atlas.roomEdits,[key]:edits}};
- const next={...cfg,atlas};
+ const next=change===null&&atlas.scenery?.[key]?.[room]?setScenery({...cfg,atlas},key,room,''):{...cfg,atlas};
  return {cfg:isAddress(cfg,key)?keepBedrooms(cfg,next):next,room};
 }
 export function createRoom(s,name,description=''){

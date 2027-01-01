@@ -190,6 +190,7 @@ export function generateWorld(cfg,answers={}){
    atlas.playerHome=previous.playerHome;
    atlas.household=previous.household;
  }
+ if(previous?.scenery)atlas.scenery=Object.fromEntries(Object.entries(previous.scenery).filter(([key])=>key!=='veil'||cfg.magic||atlas.kinds?.veil));
  if(previous?.roomEdits)atlas.roomEdits=Object.fromEntries(Object.entries(previous.roomEdits).filter(([key])=>key!=='veil'||cfg.magic||atlas.kinds?.veil));
  if(previous?.bedrooms)atlas.bedrooms=Object.fromEntries(Object.entries(previous.bedrooms).filter(([key])=>key!=='veil'||cfg.magic||atlas.kinds?.veil));
  if(previous?.towns)atlas.towns=previous.towns;

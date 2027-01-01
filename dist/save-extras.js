@@ -26,6 +26,7 @@ import {evidence,factLimit} from './knowledge.js';
 import {promiseKinds,promiseStates,promiseLimit} from './commitments.js';
 import {planLimit} from './agenda.js';
 import {residence} from './residences.js';
+import {sceneryId} from './scenery.js';
 import {validBedrooms} from './bedrooms.js';
 import {defaultSound,validRoomOptions} from './house.js';
 import {areas,extraArea,templateId} from './rooms.js';
@@ -71,6 +72,14 @@ export function validateExtras(s,valid,defaults=[]){
    }
  }
  valid(validBedrooms(c));
+ if(c.atlas?.scenery!=null){
+   const library=c.atlas.scenery;
+   valid(map(library)&&Object.keys(library).length<=places.length);
+   for(const [key,pictures] of Object.entries(library)){
+     valid(stage(key)&&map(pictures));
+     for(const [room,id] of Object.entries(pictures))valid((room==='cover'||extraArea(room)||templateId(room))&&sceneryId(id));
+   }
+ }
  if(c.atlas?.roomEdits!=null){
    const layouts=c.atlas.roomEdits;
    valid(map(layouts)&&Object.keys(layouts).length<=places.length);

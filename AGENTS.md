@@ -25,3 +25,4 @@
 - Test both sides of a home address. The arrival area is the living room at the player's home and the exterior front door at other homes. Use bedroomOf for the sleeping space. Keep assignments keyed by world identity, separate from the 24 authored areas.
 - Capture off-room listeners before the game clock advances. Never add them to the visual witness list. Exercise a delayed delivery and a regeneration that changes spoken words to a whisper, including a pinned memory.
 - Keep deletion available for occupied bedrooms. Assign replacement sleeping spaces without transferring the removed room's pending plans or incidents. Run both house.test.mjs and incidents.test.mjs.
+- Treat the IDs in scenery.js as save data. Keep generated pictures in placeImages separate from library overrides. Test an earlier save, explicit per-room art, cover restoration and reuse of a deleted area or site key. Run test/scenery.cjs against extracted APK assets to decode all 256 WebPs.

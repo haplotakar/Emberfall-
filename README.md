@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Offline scenery in 0.3.39
+
+The APK contains 256 original anime backgrounds in 16 collections. New places and existing mapped worlds can use them immediately. The game matches the setting, region, kind of place, name and room. No network or image generation is required. A custom image always takes precedence over automatic matching.
+
+Use **Travel → Places & scenery → [place] → Choose from library**. A selected cover replaces the automatic look across the place. **Rooms & areas** lets you override individual rooms by tapping their thumbnails. You can switch back to your generated cover without paying for another image.
+
 ## Homes in 0.3.38
 
 In a house or apartment, open **Travel → Explore here** to see which rooms are within earshot. Try `*I call out* Kaede, can you come here?` An awake, available resident can walk over. A closed door muffles normal speech. The front door, soundproof rooms, whispers, thoughts and phone conversations stay separate.

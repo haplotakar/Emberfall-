@@ -809,7 +809,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.38')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.39')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+

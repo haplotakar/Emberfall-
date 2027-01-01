@@ -1,4 +1,5 @@
 import {areas,areaKey,roomDefaults,editRoom,roomLimit,extraArea} from './rooms.js';
+import {sceneFile} from './settings.js';
 import {isAddress} from './map.js';
 import {assignRooms,sleepers,sleepingPlan} from './bedrooms.js';
 import {roomUses,roomSounds,roomOptions,outside,useLabel,defaultSound} from './house.js';
@@ -36,10 +37,12 @@ function list(view){
    const occupants=members.filter(k=>assigned[k]===id).map(k=>who(cfg,k)).join(', ');
    const use=isAddress(cfg,key)?useLabel(cfg,key,id):'';
    const tag=[here===id?'You are here':'',id==='main'?'Arrival area':'',use,occupants].filter(Boolean).join(' · ');
-   return choice('sites:room:'+id,name,tag||desc,'',icon('edit',17),'areaChoice');
+   return '<div class="roomRow">'+choice('sites:room:'+id,name,tag||desc,'',icon('edit',17),'areaChoice')+
+     '<button class="areaImage" data-act="sites:gallery:'+id+'" aria-label="Scenery for '+esc(name)+'">'+
+     '<img alt="" loading="lazy" src="'+esc(sceneFile(cfg,key,id,name))+'">'+icon('picture',15)+'</button></div>';
  }).join('');
  panel('Rooms & areas','<h3>'+esc(cfg.locations[key])+'</h3>'+
-   hint('Tap a room to edit its name and description. The first area is where visitors arrive.')+
+   hint('Tap a name to edit the room or its picture to change the scenery. Visitors arrive in the first area.')+
    (members.length?choice('sites:roomPeople','Bedrooms',members.length+(members.length===1?' resident':' residents')+' · Assign or share a room','pin',icon('chev',16)):'')+
    body+(removed.length?'<h3>Removed areas</h3>'+removed.map(([id,title])=>choice('sites:roomRestore:'+id,title,'Restore this area','refresh')).join(''):''),
    n<roomLimit?button('roomNew','Add an area','plus','primary'):hint('24 areas added'),view.editRooms?'rooms':'sites:view:'+key);

@@ -1,4 +1,5 @@
 import {$,ib,btn,choice,icon,esc,toast,area,sel,field,toggle} from './ui.js';
+import {areaKey,roomTitle} from './rooms.js';
 import {hasNumber,labelFor} from './connections.js';
 import {avatarFile,portraitKeys,sceneFile} from './settings.js';
 import {dressed} from './wardrobe.js';
@@ -105,7 +106,7 @@ function picture(s,type,id){
  if(group?!g:!hasNumber(s,id))return;
  const self=dressed(s,'player').portrait;
  const mine=portraitKeys.includes(self)?avatarFile(self):/^data:image\/(png|jpeg|webp);base64,/.test(self)?self:null;
- const src={place:sceneFile(s.config,s.place),...(mine?{me:mine}:{})};
+ const src={place:sceneFile(s.config,s.place,areaKey(s),roomTitle(s)),...(mine?{me:mine}:{})};
  const back=group?chatLink(id):'sms:'+id;
  section(s,'Send a photo',back,'<b>To '+esc(group?g.title:contactName(s,id))+'</b>'+
    sel('photoSource','Choose a photo',{place:'Here · '+s.config.locations[s.place],...(mine?{me:'My character portrait'}:{}),file:'Picture from my device'},'place')+

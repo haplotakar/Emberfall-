@@ -84,6 +84,10 @@ export function savePlace(cfg,key,{name,kind,town,description=cfg.atlas?.descrip
  const atlas={...prev,names:{...prev.names,[key]:label.name},descriptions:{...prev.descriptions,[key]:detail}};
  if(prev.extra?.[key])atlas.extra={...prev.extra,[key]:{...prev.extra[key],kind}};
  else atlas.kinds={...prev.kinds,[key]:kind};
+ if(atlas.scenery?.[key]&&old!==kind){
+   const retained=Object.entries(atlas.scenery[key]).filter(([id])=>id==='cover'||atlas.roomEdits?.[key]?.[id]);
+   atlas.scenery={...atlas.scenery,[key]:Object.fromEntries(retained)};
+ }
  if(atlas.known===key&&(label.name!==cfg.locations[key]||kind!==old))atlas.known='';
  const next={...cfg,atlas,locations:{...cfg.locations,[key]:label.name}};
  return {key,cfg:occupants(cfg,next,key,members,livesHere)};
@@ -111,6 +115,7 @@ export function removalPreview(cfg,key,s){
 export function removePlace(cfg,key){
  removalPreview(cfg,key);
  const a=cfg.atlas,atlas={...a,names:omit(a.names,key),descriptions:omit(a.descriptions,key)};
+ if(a.scenery)atlas.scenery=omit(a.scenery,key);
  if(a.roomEdits)atlas.roomEdits=omit(a.roomEdits,key);
  if(a.kinds)atlas.kinds=omit(a.kinds,key);
  if(a.known===key)atlas.known='';

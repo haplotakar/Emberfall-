@@ -7,6 +7,8 @@ import {removalPreview,removePlace,savePlace} from './map-changes.js';
 import {dayTime} from './agenda.js';
 import {residenceType,homeOf,household,householdLabel,suggestedAddress} from './residences.js';
 import {siteTypes,siteKeys,siteLimit,offerSite,classifyPlace,describeSite} from './discovery.js';
+import {chosenScenery,setScenery} from './scenery-pick.js';
+import {galleryAction} from './scenery-ui.js';
 import {roomEditor,roomLink} from './room-editor.js';
 import {presets,sceneFile,editableMap} from './settings.js';
 import {modernWorld,fold} from './regions.js';
@@ -83,20 +85,22 @@ function detail(k){
  setupDrawing({
    label:name,prompt:()=>environmentPrompt(cfg,k),back:()=>detail(k),
    save:async picture=>{
-     const next={...cfg,placeImages:{...cfg.placeImages,[k]:picture.source}};
+     const base=chosenScenery(cfg,k)?setScenery(cfg,k,'',''):cfg;
+     const next={...base,placeImages:{...cfg.placeImages,[k]:picture.source}};
      await update(next);detail(k);
    }
  });
  const play=s&&!s.trip&&!s.invite&&!s.pendingCheck&&!s.phone?.active;
  const home=householdLabel(cfg,k);
  panel(name,'<img class="scenery" alt="'+esc(name)+'" src="'+esc(sceneFile(cfg,k))+'">'+
-   note([tag(cfg,k),cfg.placeImages?.[k]?'Saved scenery':'Built-in scenery'].join(' · '))+
+   note([tag(cfg,k),chosenScenery(cfg,k)?'Library picture':cfg.placeImages?.[k]?'Saved scenery':'Built-in scenery'].join(' · '))+
+   (cfg.atlas?button('gallery','Choose from library','picture'):'')+
    (cfg.atlas?'<div class="pairs managePlace">'+button('edit','Edit place','edit')+button('remove','Delete place','trash','danger')+'</div>'+roomLink(view):'')+
    (home?choice('sites:edit','Residents',home,'group',icon('edit',17)):'')+
    '<p>'+esc(placeScene(cfg,k))+'</p>'+
    (s?.phone?.active?note('Finish the call to travel.'):'')+
    drawingOptions()+
-   (cfg.placeImages?.[k]?button('confirm','Restore built-in scenery','refresh','light'):''),
+   (!chosenScenery(cfg,k)&&cfg.placeImages?.[k]?button('confirm','Restore built-in scenery','refresh','light'):''),
    (play&&s.place!==k?btn('go:'+k,'Travel here','map','primary'):button('list','All places','map','primary')),'sites:list');
 }
 async function update(next,change={}){
@@ -207,6 +211,9 @@ export async function sitesAction(a,k){
  const v=view;if(!v||v.saving)return;
  const {cfg}=v;
  try{
+   if(a.startsWith('gallery'))return await galleryAction(v,a,k,update,room=>{
+     if(v===view)return room?roomEditor(v,'rooms','',update):detail(v.key);
+   });
    if(a.startsWith('room')&&cfg.atlas&&v.key)return roomEditor(v,a,k,update);
    if(a==='back')return v.back();
    if(a==='list')return list();

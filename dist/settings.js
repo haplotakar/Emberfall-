@@ -1,3 +1,5 @@
+import {autoScenery,chosenScenery,roomPicture} from './scenery-pick.js';
+import {sceneryFile} from './scenery.js';
 import {calendar} from './weekly.js';
 import {setStartingCommitment} from './connections.js';
 import {townOf} from './locality.js';
@@ -71,8 +73,9 @@ export const skills={insight:'Reading people',agility:'Quick hands',strength:'Fi
 const baseFaces=Object.values(presets).flatMap(p=>core.map(id=>p.faces+id));
 export const portraitKeys=['ribbon',...baseFaces.map(k=>'a'+k),...baseFaces];
 export const avatarFile=key=>'./art/'+key+'.webp';
-export const defaultSceneFile=(cfg,place)=>avatarFile(placeArt(cfg,place));
-export const sceneFile=(cfg,place)=>cfg.placeImages?.[place]||defaultSceneFile(cfg,place);
+export const defaultSceneFile=(cfg,place,room='',title='')=>roomPicture(cfg,place,room)||sceneryFile(chosenScenery(cfg,place))||
+ sceneryFile(autoScenery(cfg,place,room,title))||avatarFile(placeArt(cfg,place));
+export const sceneFile=(cfg,place,room='',title='')=>roomPicture(cfg,place,room)||sceneryFile(chosenScenery(cfg,place))||cfg.placeImages?.[place]||defaultSceneFile(cfg,place,room,title);
 export const currency=cfg=>['modern','arcane'].includes(cfg.preset)?'credits':'gold';
 export const pronouns=['She / her','He / him'];
 export function defaultConfig(preset='fantasy'){

@@ -74,6 +74,7 @@ On a call or in a private text, tap **Invite here**. Edit the draft if you like,
 
 - “Here” means the place and room you invited them to, even if you move before they reply. If you want them to meet you at home instead, name your place.
 - Ask a friend, “Kaede, can you call your mom and invite her over?” Her mom needs a character card and a family link to Kaede. Kaede can reach her through that connection even if you don’t have her number. You still need to exchange numbers to call her yourself.
+- If a friend invites someone to the room you’re in, they’ll stay for a visit up to three hours away or make a return trip for a later one, provided they’re free. If you say goodbye or take them somewhere else, the guest still knows where to go. A friend who calls from elsewhere stays on their own schedule.
 - A confirmed visit shows the guest, destination and ETA. Tap it for **Plans**. A refusal, unanswered call or scheduling conflict leaves the guest where they are. You can ask for an update if a friend has only said they’ll call.
 - End your call, keep playing, or choose **Wait for …** to advance the game clock to the next arrival in this room. If you leave, the guest normally waits up to an hour at the agreed spot. A message alone never moves your player.
 - Tapping **Hang up** during an invitation lets the reply finish first. The stop button can still interrupt it. A visit doesn’t require another model reply.

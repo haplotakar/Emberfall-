@@ -4,7 +4,7 @@ import {hasNumber,labelFor} from './connections.js';
 import {addressHints,addressRule} from './addressing.js';
 import {busyActivity,canRead,handset,canUsePhone} from './handset.js';
 import {activity,add,advance,memory} from './world.js';
-import {dayTime,conflicts} from './agenda.js';
+import {dayTime,conflicts,hostingDuring} from './agenda.js';
 import {participating} from './pastimes.js';
 import {townAt,currentTown,townOf} from './locality.js';
 import {placeKeys,isPublic} from './map.js';
@@ -28,7 +28,7 @@ export const groupPlaces=s=>placeKeys(s.config).filter(k=>isPublic(s.config,k)&&
 function canAttend(s,id,q){
  const p=s.people[id],at=q.at;
  if(!p||!hasNumber(s,id)||!isPublic(s.config,q.place)||townOf(s.config,s.config.cast[id])!==townAt(s.config,q.place))return false;
- if(p.avoidUntil>at||p.spaceRequested||conflicts(p,at-15,q.until)||p.dismissed?.until>at||participating(s,id,at)||
+ if(p.avoidUntil>at||p.spaceRequested||conflicts(p,at-15,q.until)||hostingDuring(s,id,at-15,q.until)||p.dismissed?.until>at||participating(s,id,at)||
      (p.visit?.since<q.until&&p.visit.until>at)||(s.scene?.guests?.includes(id)&&s.scene.until>at)||
      s.trip?.id===id&&s.trip.due>at||Math.abs((p.life?.meeting?.time??-1000)-at)<45||
      s.community?.gatherings.some(e=>!e.cancelled&&e.guests.includes(id)&&e.until>at&&e.at<q.until)||

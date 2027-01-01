@@ -99,6 +99,7 @@ export function validateExtras(s,valid,defaults=[]){
        valid(range(a.depart,a.created,a.time)&&range(a.arrival,a.time,a.time+10080)&&range(a.until,a.arrival,a.arrival+1440));
        if(a.visit!=null)valid(a.visit===true);
        if(a.invitedBy!=null)valid(a.visit&&actor(a.invitedBy)&&s.people[a.invitedBy]!==p);
+       if(a.host!=null)valid(a.invitedBy&&(a.host===false||map(a.host)&&range(a.host.depart,a.created,a.arrival)&&range(a.host.arrival,a.host.depart,a.arrival)));
        if(a.original!=null)valid(map(a.original)&&['player','npc'].includes(a.original.from)&&
          ['manual','text','call','room'].includes(a.original.channel)&&range(a.original.time,0,1e12));
        if(a.metAt!=null)valid(range(a.metAt,a.arrival,s.time));

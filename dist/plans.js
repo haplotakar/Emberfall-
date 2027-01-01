@@ -1,6 +1,7 @@
 import {visitChange} from './visit-calls.js';
 import {visitIntent,visitEstimate,visitRoute,estimateArrival} from './visits.js';
-import {activePlans,clockAt,conflicts,currentProposal,dayOf,dayTime,meetingAt,openPlan,planStatus,savePlan,waitingTime} from './agenda.js';
+import {activePlans,clockAt,conflicts,currentProposal,dayOf,dayTime,meetingAt,openPlan,planStatus,savePlan,waitingTime,hostingAt,hostingDuring} from './agenda.js';
+import {relativeTerm} from './addressing.js';
 import {areas,locationLabel} from './rooms.js';
 import {audible} from './performance.js';
 import {lineInfo,laterPlan} from './plan-language.js';
@@ -25,7 +26,7 @@ export function book(s,id,q,now=s.time,prior=null){
  const p=s.people[id];
  if(!p||!Number.isSafeInteger(q.time)||q.time<now||!s.config.locations[q.place]||!areas(s,q.place).some(([key])=>key===(q.room||'main')))return {error:'Choose a place and a time that is still ahead.'};
  const schedule=estimateArrival(s,id,q,now);
- const other=conflicts(p,schedule.depart,schedule.until,prior);
+ const other=conflicts(p,schedule.depart,schedule.until,prior)||hostingDuring(s,id,schedule.depart,schedule.until)?.a;
  if(other)return {error:'There’s already a plan with '+s.config.cast[id].name+' around '+clockAt(other.time)+'. Edit that plan or pick another time.'};
  const busy=peerConflict(p,schedule.depart,schedule.until);
  if(busy)return {error:s.config.cast[id].name+' already has a commitment at '+clockAt(busy.time)+'. Choose a different time.'};
@@ -34,7 +35,11 @@ export function book(s,id,q,now=s.time,prior=null){
  // Only the latest agreement is binding.
  if(prior)record.original=prior.original||{from:prior.from,channel:prior.channel,time:prior.time};
  if(!savePlan(p,record,prior))return {error:'The calendar is full. Cancel an earlier plan first.'};
- if(prior)delete prior.metAt;
+ if(prior){
+   delete prior.metAt;
+   // A revised agreement with the player cannot commit a third person.
+   if(prior.invitedBy)prior.host=false;
+ }
  return {kind:prior?'rescheduled':'confirmed',a:prior||record};
 }
 export function cancelPlan(p,a,now){
@@ -155,7 +160,7 @@ export function planContext(s,id){
  if(q?.time!=null){
    const skip=future.find(a=>a.time===q.replace);
    const {depart,until}=full(q)?estimateArrival(s,id,q,s.time):{depart:q.time,until:q.time+waitingTime};
-   if(peerConflict(p,depart,until)||conflicts(p,depart,until,skip))conflict='Already committed then. Do not accept. Ask for a different time.';
+   if(peerConflict(p,depart,until)||conflicts(p,depart,until,skip)||hostingDuring(s,id,depart,until))conflict='Already committed then. Do not accept. Ask for a different time.';
  }
  const past=(p.arrangements||[]).filter(a=>!ongoing(s,a)).slice(-4).reverse();
  const records=[...future,...past].map(a=>({
@@ -270,7 +275,16 @@ export function restoreTextPlans(s){
 // Arrival and waiting are independent of where the caller may actually be.
 export function meetingNow(s,id){
  const p=s.people[id],a=meetingAt(p,s.time);
- if(!a)return;
+ if(!a){
+   const hosting=hostingAt(s,id,s.time);
+   if(!hosting)return;
+   const {guest,a:visit}=hosting,at=wherePlan(s,visit);
+   const role=relativeTerm(s,id,guest,false),who=role?'your '+role:s.config.cast[guest].name;
+   const agreed='You invited '+who+' to '+at+' for '+clockAt(visit.arrival)+'.';
+   const fact=s.time<visit.host.arrival?'You are on the way to '+at+'.':
+     s.time<visit.arrival?'You are at '+at+' waiting for '+who+'.':'You are with '+who+' at '+at+'.';
+   return {status:'hosting',at,agreed,fact};
+ }
  const at=wherePlan(s,a);
  const first=a.original||a;
  const agreed=a.invitedBy?s.config.cast[a.invitedBy].name+' invited you to join them at '+at+'. You agreed to come.':

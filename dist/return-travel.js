@@ -1,3 +1,4 @@
+import {hostedVisits} from './agenda.js';
 import {townOf,townAt,townInfo,townName} from './locality.js';
 
 // A visit can override a routine. When it ends, the return journey must
@@ -12,6 +13,10 @@ function departures(s,id,each){
     if(!a.place||a.formerPlace)continue;
     const end=a.status==='cancelled'?a.cancelledAt:a.until;
     if(end>=a.arrival)each(end,townAt(cfg,a.place),a.arrival);
+ }
+ for(const {a} of hostedVisits(s,id)){
+    const end=a.status==='cancelled'?a.cancelledAt:a.until;
+    if(end>=a.host.arrival)each(end,townAt(cfg,a.place),a.host.arrival);
  }
  if(p.dismissed?.fromTown)each(p.dismissed.since,p.dismissed.fromTown,p.dismissed.since);
 }

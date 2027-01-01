@@ -64,6 +64,13 @@ const path=require('node:path'),assert=require('node:assert/strict');
    assert.equal(trip.invitedBy,'guest0');assert.equal(trip.arrival,780);
    assert.ok(trip.depart>scheduled.time);
    assert.match(await p.locator('#story').innerText(),/Hey Mama/);
+   assert.ok(trip.host);
+   // 0.3.27 saved the guest's agreement without a host reservation.
+   await p.evaluate(async()=>{
+     const db=await import('./store.js'),s=await db.loadStory('before-names');
+     delete s.people.guest1.arrangements.at(-1).host;
+     await db.save(s);
+   });
    await reload();
    const chip=p.locator('#story .visitChip').last();
    assert.match(await chip.innerText(),/Kaede’s mom.*1:00 PM/);
@@ -82,7 +89,15 @@ const path=require('node:path'),assert=require('node:assert/strict');
    assert.equal(lunch.time,780);assert.equal(lunch.notes,'At the table.');
    assert.equal(lunch.people.guest1.arrangements.length,1);
    assert.equal(lunch.people.guest1.arrangements[0].metAt,780);
-   assert.match(await p.locator('#story').innerText(),/Kaede’s mom arrives/);
+   const story=await p.locator('#story').innerText();
+   assert.match(story,/Kaede’s mom arrives/);
+   assert.doesNotMatch(story,/Kaede Kuroda leaves/);
+   assert.ok(lunch.people.guest1.arrangements[0].host);
+   const attendees=await p.evaluate(async()=>{
+     const s=await (await import('./store.js')).loadStory('before-names');
+     return (await import('./world.js')).present(s);
+   });
+   assert.ok(attendees.includes('guest0')&&attendees.includes('guest1'));
    assert.equal(lunch.people.guest2.arrangements?.length||0,0);
    assert.equal(await p.evaluate(async()=>{
       const s=await (await import('./store.js')).loadStory('before-names');

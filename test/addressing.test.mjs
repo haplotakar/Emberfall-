@@ -4,7 +4,10 @@ import {a,b,saved,say,text,context} from './decision-scene.mjs';
 import {relatives,familyScene,relative,mom,dad,sis,bro} from './address-scene.mjs';
 import {familyCards} from '../dist/family.js';
 import {setGender} from '../dist/names.js';
-import {advance,present} from '../dist/world.js';
+import {activity,advance,present,moveRoom,partWays} from '../dist/world.js';
+import {actorRoom} from '../dist/rooms.js';
+import {book,cancelPlan,meetingNow} from '../dist/plans.js';
+import {restoreHosts,visitRoute} from '../dist/visits.js';
 import {targetOf} from '../dist/dialogue.js';
 import {activate} from '../dist/settings.js';
 import {localDialogue} from '../dist/local-dialogue.js';
@@ -19,7 +22,7 @@ import {play} from '../dist/engine.js';
 import {thread,dial} from '../dist/phone.js';
 import {labelFor,hasNumber} from '../dist/connections.js';
 import {addressFor,addressHints,withCallName,preference,useAddressNames} from '../dist/addressing.js';
-import {actionCall,contactId} from '../dist/visit-calls.js';
+import {actionCall,contactId,recordAgreement} from '../dist/visit-calls.js';
 import {snapshot} from '../dist/snapshot.js';
 const change=(s,from,to,direct,about='',privateOnly=false)=>{
  const card=withCallName(s,from,to,{direct,about,private:privateOnly});
@@ -232,13 +235,23 @@ test('An explicit lunch time negotiated by Kaede takes priority over a request f
  reply(turn,'*Kaede dials her mother’s number.* “Hey Mom, why don’t you come over for lunch today?” *She listens.* “Yeah, around 1 PM works. See you then!” *She hangs up.* “All set! Mom’s coming over.”');
  const x=saved(turn.s),trip=x.people[mom].arrangements[0];
  assert.equal(trip.time,780);assert.equal(trip.arrival,780);assert.ok(trip.depart>x.time);
+ assert.match(meetingNow(x,a).agreed,/your mom.*1:00 PM/);
+ assert.ok(!x.people[a].arrangements?.length);
  advance(x,trip.depart-x.time-1);
+ assert.ok(present(x).includes(a));
  assert.ok(!present(x).includes(mom));
  advance(x,trip.arrival-x.time-1);assert.ok(!present(x).includes(mom));
  advance(x,1);assert.equal(trip.metAt,780);
  assert.equal(trip.invitedBy,a);
  assert.ok(x.log.some(m=>m.text==='Kaede’s mom arrives.'));
  assert.ok(present(x).includes(mom));
+ assert.ok(present(x).includes(a));
+ assert.ok(!x.log.some(m=>m.text==='Kaede Kuroda leaves.'));
+ assert.match(meetingNow(x,a).fact,/with your mom/);
+ assert.ok(x.people[a].important.some(m=>m.text.includes('came to')&&m.text.includes('1:00 PM')));
+ assert.ok(!meetingNow(x,b));
+ advance(x,trip.until-x.time);
+ assert.ok(!meetingNow(x,a));
 });
 test('An exact time requested through a friend survives the call. A later counteroffer or conflict cannot make the guest leave early',()=>{
  const s=relative(familyScene(),'mother','Reiko Kuroda');
@@ -277,4 +290,74 @@ test('A chosen title is respected when a model uses a common family term, withou
  s=relative(s,'sister','Nana Kuroda');
  assert.equal(speech(s,'Thanks, Sis!'),'Thanks, Sis!');
  assert.equal(speech(s,'Thanks, Mio!'),'Thanks, Big Sis!');
+});
+
+const familyLunch=()=>relative(familyScene(),'mother','Reiko Kuroda');
+const arrange=(s,time=780,room='main')=>recordAgreement(s,a,mom,{place:'home',room,time}).a;
+test('The room is fixed for both attendees. Walking away alone does not move the host or cancel lunch',()=>{
+ const s=familyLunch();
+ assert.ok(moveRoom(s,{title:'Sun room'},a));
+ const spot=s.room,v=arrange(s,780,spot);
+ assert.ok(v.host);
+ assert.ok(moveRoom(s,{room:'main'}));
+ advance(s,780-s.time);
+ for(const id of [a,mom]){
+   assert.ok(!present(s).includes(id));
+   assert.equal(activity(id,s.time,s)[1],'home');
+   assert.equal(actorRoom(s,id,s.time,'home'),spot);
+ }
+ assert.ok(moveRoom(s,{room:spot}));
+ assert.equal(v.metAt,s.time);
+ assert.ok([a,mom].every(id=>present(s).includes(id)));
+});
+test('A goodbye, changing rooms together or a cancelled agreement frees the host across saves',()=>{
+ for(const op of ['bye','move','cancel']){
+   const s=familyLunch(),v=arrange(s);
+   assert.equal(meetingNow(s,a).status,'hosting');
+   if(op==='bye')partWays(s,a);
+   if(op==='move')assert.ok(moveRoom(s,{title:'Studio'},a));
+   if(op==='cancel')cancelPlan(s.people[mom],v,s.time);
+   const x=saved(s);
+   restoreHosts(x);
+   assert.equal(meetingNow(x,a),undefined,op);
+   advance(x,780-x.time);
+   assert.notEqual(activity(a,x.time,x)[1],'home',op);
+   assert.equal(activity(mom,x.time,x)[1]==='home',op!=='cancel',op);
+ }
+});
+test('A remote call, a different room or a conflicting plan does not teleport or rebook the caller',()=>{
+ for(const op of ['away','room','busy']){
+   const s=op==='away'?relative(familyScene({guests:[]}),'mother','Reiko Kuroda'):familyLunch();
+   if(op==='room')assert.ok(moveRoom(s,{title:'Sun room'}));
+   if(op==='busy')assert.equal(book(s,a,{title:'Study',time:770,place:'park'}).kind,'confirmed');
+   const v=arrange(s,780,s.room||'main');
+   assert.equal(v.host,false,op);
+   const x=saved(s);restoreHosts(x);advance(x,780-x.time);
+   assert.ok(!present(x).includes(a),op);
+   assert.ok(present(x).includes(mom),op);
+   if(op==='busy')assert.equal(activity(a,x.time,x)[1],'park');
+ }
+});
+test('The host can work before a later invitation, travels back and cannot make overlapping plans',()=>{
+ const s=familyLunch(),v=arrange(s,2220);
+ const {depart,arrival}=v.host;
+ assert.ok(depart>1440&&arrival===2220&&depart<arrival);
+ assert.ok(visitRoute(s,a,{time:2219,place:'park'}).error);
+ assert.ok(book(s,a,{time:2222,place:'work'}).error);
+ advance(s,780-s.time);assert.ok(!present(s).includes(a));
+ advance(s,depart-s.time);assert.equal(activity(a,s.time,s)[1],null);
+ const x=saved(s);
+ advance(x,arrival-x.time);
+ assert.ok([a,mom].every(id=>present(x).includes(id)));
+});
+test('An edit releases a host without carrying over the previous time. Untrusted host times are rejected',()=>{
+ const s=familyLunch(),v=arrange(s);
+ for(const host of [true,{},'yes',{depart:1,arrival:780},{depart:770,arrival:769},{depart:770,arrival:860}]){
+   const x=snapshot(s);
+   x.people[mom].arrangements[0].host=host;
+   assert.throws(()=>saved(x));
+ }
+ assert.equal(book(s,mom,{time:900,place:'park'},s.time,v).kind,'rescheduled');
+ assert.equal(meetingNow(s,a),undefined);
+ assert.equal(saved(s).people[mom].arrangements[0].host,false);
 });

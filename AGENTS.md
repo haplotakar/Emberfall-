@@ -5,3 +5,5 @@
 - Use an isolated origin and the scripted Android bridge for mobile tests. A successful guest arrival alone is insufficient. Check the caller, exact room, clock, dialogue audience and phone-number ownership after a reload.
 - A release number appears in AndroidManifest.xml, the Settings screen and test/verify.py. Keep the version code increasing. Edit guide.mjs and run `node guide.mjs` to update the player guide.
 - When testing a backup, wait for the scripted Android export callback. Clicking Export starts an asynchronous world-cast read and does not mean the payload is ready.
+- A relayed visit has one calendar entry on its guest. Look up the host through `hostedVisits` and use `reserveHost` when linking a caller. A saved `false` explicitly releases a host. Only an absent flag on an older, pending invitation may be recovered.
+- Use `untilSaved` from `test/mobile.cjs` for asynchronous IndexedDB predicates. Use `waitForFunction` only for synchronous browser observations. Wait for a restored or imported scene before checking its active ID.

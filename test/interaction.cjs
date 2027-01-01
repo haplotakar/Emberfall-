@@ -1,6 +1,6 @@
 // This test substitutes a durable reply service for an Android device. Each
 // document reload disposes the JavaScript side, while the pending job survives.
-const {webview,shot,errors}=require('./mobile.cjs');
+const {webview,shot,errors,untilSaved}=require('./mobile.cjs');
 const assert=require('node:assert/strict');
 function bridge(){
   const key='fakeJob';
@@ -32,7 +32,7 @@ function bridge(){
   const reply=async text=>{await waitJob();await p.evaluate(text=>localStorage.setItem('reply',JSON.stringify({text})),text);await idle();};
   const inprompt=()=>p.evaluate(()=>sessionStorage.getItem('input'));
   const timeline=s=>JSON.stringify({hp:s.hp,coins:s.coins,mana:s.mana,time:s.time,place:s.place,bag:s.bag,turn:s.turn,rolls:s.log.filter(r=>r.who==='roll')});
-  await p.waitForFunction(async()=>!!(await (await import('./store.js')).getPref('active')));
+  await untilSaved(p,async()=>!!(await (await import('./store.js')).getPref('active')));
   await click('settings');await click('notices');assert.equal(await p.evaluate(()=>sessionStorage.canNotify),'true');await click('ai');await shot(p,'Dialogue');await click('local');
   const first=await snapshot();
   await send('*I smile* (storm982) Hey, how are you?');
@@ -54,7 +54,7 @@ function bridge(){
   assert.ok(!/silverleaf42|The flower is safe|blackbird91/.test(JSON.stringify(s.people.marcus)));
   assert.ok(JSON.stringify(s.people.elara).includes('silverleaf42'));
   await click('actions');await shot(p,'Actions');await click('checkpoint');await shot(p,'Rewind');await click('recover:0');
-  await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.list()).length===2;});
+  await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.list()).length===2;});
   next=await snapshot();assert.notEqual(next.id,s.id);assert.equal(next.turn,1);assert.equal(next.time,s.time-1);
   assert.ok(!JSON.stringify(next).includes('silverleaf42'));
   await click('worlds');await click('selectScene');await click('load:'+s.id);await p.getByText('The flower is safe.',{exact:true}).waitFor();
@@ -68,7 +68,7 @@ function bridge(){
   const save=await p.evaluate(()=>sessionStorage.save);assert.ok(save.includes('Welcome.'));assert.ok(!save.includes('fake-test-credential'));
   await click('worlds');
   const picker=p.waitForEvent('filechooser');await click('import');await (await picker).setFiles({name:'Emberfall.json',mimeType:'application/json',buffer:Buffer.from(save)});
-  await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.list()).length===3;});
+  await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.list()).length===3;});
   assert.equal(timeline(await snapshot()),timeline(JSON.parse(save)));
   await click('settings');await click('ai');await click('builtin');
   await p.setViewportSize({width:355,height:650});

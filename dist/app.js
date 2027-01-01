@@ -38,6 +38,7 @@ import {promiseLink,promisesAction} from './commitments-ui.js';
 import {planLink,plansAction,waitButton} from './plans-ui.js';
 import {restorePromises} from './commitments.js';
 import {restoreTextPlans} from './plans.js';
+import {restoreHosts} from './visits.js';
 import {residence,homeOf,householdLabel} from './residences.js';
 import {applyMapChange,populateLegacy} from './map-changes.js';
 import {areaKey,areas,roomTitle} from './rooms.js';
@@ -659,7 +660,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.27')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.28')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
     choice('deviceTest','Device test','Compare town engines on this device.','clock',arrow)+
@@ -1216,6 +1217,7 @@ async function load(copy,initialCast){
   if(s&&s.id!==copy.id&&hasPhone(s.config))detach(s);
   activePopulation(copy);restoreNumbers(copy);pruneStrangers(copy);activate(copy.config);s=copy;heldScene=null;target=null;undo=null;mode='say';lastHidden=null;$('#input').value='';$('#input').style.height='';
   useModel(s,sessionAI);
+  restoreHosts(s);
   const recovered=restoreTextPlans(s),promises=restorePromises(s);
   if(recovered||promises){
     const counts=[recovered&&recovered+' plan'+(recovered>1?'s':''),promises&&promises+' promise'+(promises>1?'s':'')].filter(Boolean);

@@ -1,4 +1,4 @@
-import {clockAt,conflicts,activePlans,savePlan,waitingTime} from './agenda.js';
+import {clockAt,conflicts,activePlans,savePlan,waitingTime,hostingDuring,reserveHost} from './agenda.js';
 import {activity} from './world.js';
 import {actorRoom,areas,areaKey} from './rooms.js';
 import {townOf,townDistance} from './locality.js';
@@ -52,14 +52,40 @@ export function visitRoute(s,id,spot,now=s.time,minutes=0){
  }
  arrival=Math.max(arrival,s.time+1);
  const until=arrival+waitingTime;
- const peer=p.life?.meeting;
- if(conflicts(p,depart,until)||peer&&peer.status!=='missed'&&peer.time<until&&peer.time+30>depart||
-    s.phone?.groups?.some(g=>{
-      const a=g.invitation;
-      return a&&a.at<until&&a.until>depart&&(a.present||a.yes).includes(id);
-    })||s.trip?.id===id)
+ if(committed(s,id,depart,until)||hostingDuring(s,id,depart,until))
    return {error:'They already have a commitment around that time.'};
  return {depart,arrival,until};
+}
+
+function committed(s,id,depart,until){
+ const p=s.people[id],peer=p.life?.meeting;
+ return conflicts(p,depart,until)||peer&&peer.status!=='missed'&&peer.time<until&&peer.time+30>depart||
+   s.phone?.groups?.some(g=>{
+     const a=g.invitation;
+     return a&&a.at<until&&a.until>depart&&(a.present||a.yes).includes(id);
+   })||s.trip?.id===id;
+}
+
+// Only a caller already at the destination is hosting. For a later visit
+// they can go about their day, then travel back in time to meet the guest.
+const stayFor=180;
+function hostWindow(s,a,now){
+ const id=a.invitedBy;
+ if(!s.people[id]||activity(id,now,s)[1]!==a.place||actorRoom(s,id,now,a.place)!==a.room)return false;
+ const {depart,arrival}=a.arrival-now<=stayFor?{depart:now,arrival:now}:
+   estimateArrival(s,id,{place:a.place,room:a.room,time:a.arrival},now);
+ if(arrival>a.arrival||committed(s,id,depart,a.until))return false;
+ const other=hostingDuring(s,id,depart,a.until)?.a;
+ if(other&&(other.place!==a.place||other.room!==a.room))return false;
+ return {depart,arrival};
+}
+export function restoreHosts(s){
+ // Older saves have a caller but no hosting flag. A deliberate goodbye or
+ // an invitation made remotely sets false and must survive another load.
+ for(const p of Object.values(s.people))for(const a of p.arrangements||[]){
+   if(a.invitedBy&&a.host==null&&a.status==='confirmed'&&a.arrival>s.time)
+     reserveHost(s,a,hostWindow(s,a,s.time));
+ }
 }
 
 export function beginVisit(s,id,q,now=s.time,minutes=0){
@@ -76,6 +102,7 @@ export function beginVisit(s,id,q,now=s.time,minutes=0){
  // unrelated conversation about a future appointment with the player.
  const keep=p.proposal;
  if(!savePlan(p,a))return {kind:'conflict',guest:id,error:'The calendar is full.'};
+ if(q.invitedBy)reserveHost(s,a,hostWindow(s,a,now));
  if(keep&&q.invitedBy)p.proposal=keep;
  return {kind:'visiting',guest:id,a};
 }

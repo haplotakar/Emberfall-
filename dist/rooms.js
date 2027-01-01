@@ -3,7 +3,7 @@ import {townAt,local} from './locality.js';
 import {placeKind,isAddress,playerHome} from './map.js';
 import {fold,modernWorld} from './regions.js';
 import {residence,homeOf} from './residences.js';
-import {meetingAt} from './agenda.js';
+import {meetingAt,hostingAt} from './agenda.js';
 
 // The same keys always resolve to the same rooms, even after a reload.
 // Area names and descriptions belong to the place, never to a character.
@@ -191,6 +191,8 @@ function preferredRoom(s,id,t,place){
  const p=s.people[id],a=meetingAt(p,t);
  if(a)return a.room||'main';
  if(participating(s,id,t))return s.pastime.room;
+ const hosting=hostingAt(s,id,t);
+ if(hosting?.a.place===place)return hosting.a.room;
  const v=p.visit;
  if(v&&t>=v.since&&t<v.until&&v.place===place)return v.room||'main';
  const sc=s.scene;

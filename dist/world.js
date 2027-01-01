@@ -23,7 +23,7 @@ import {learnNature} from './knowledge.js';
 import {considerContact,forgetExpired,contactTimes} from './initiative.js';
 import {roleKey,storyKey} from './map.js';
 import {residence,household} from './residences.js';
-import {meetingAt,planTimes,dayTime,clockAt,dayOf} from './agenda.js';
+import {meetingAt,planTimes,dayTime,clockAt,dayOf,hostingAt,leaveHosting} from './agenda.js';
 import {actorRoom,areaKey,areas,createRoom,locationLabel,roomTitle,roomNotes} from './rooms.js';
 import {dressForDay,wornKey} from './wardrobe.js';
 import {keepExperience,keepImportant} from './memory.js';
@@ -58,6 +58,13 @@ export function activity(id,t,s){
   if(p?.dismissed&&t>=p.dismissed.since&&t<p.dismissed.until)return returnActivity(s,id,t)||[p.dismissed.since,null,'Away','Said goodbye and left.'];
   const sharing=participantTask(s,id,t);
   if(sharing)return sharing;
+  const hosting=hostingAt(s,id,t);
+  if(hosting){
+    const {a,guest}=hosting,name=cast[guest].name;
+    const reason='I invited '+name+' to '+locationLabel(s,a.place,a.room)+' for '+clock(a.arrival)+'.';
+    if(t<a.host.arrival)return [a.host.depart,null,'On the way to '+spots[a.place].name,reason];
+    return [a.host.arrival,a.place,(t<a.arrival?'Waiting for ':'Spending time with ')+name,reason];
+  }
   const visit=p?.visit;
   if(visit&&t>=visit.since&&t<visit.until)return [visit.since,visit.place,visit.task||'Visiting',visit.reason||'A recent meeting.'];
   const returning=returnActivity(s,id,t);
@@ -182,6 +189,8 @@ export function observe(s) {
       if(a.visit){
         const spot=locationLabel(s),guest=cast[id].name;
         note(s,guest+' joined you at '+spot+'.');
+        if(a.host&&sameArea(s,a.invitedBy,s.time))
+          memory(s,a.invitedBy,guest+' came to '+spot+' at '+clock(s.time)+' as I arranged.','important');
         memory(s,id,'I met '+(p.knownName||'my contact')+' at '+spot+' at '+clock(s.time)+
           (a.invitedBy?' after '+cast[a.invitedBy].name+' invited me over.':' as we agreed.'),'important');
       }else{
@@ -309,7 +318,7 @@ export function advance(s,minutes,witness=true){
       const enter=after.filter(id=>!before.includes(id)),exit=before.filter(id=>!after.includes(id));
       const movement=(list,verb)=>{
         if(!list.length||!witness)return;
-        const visit=list.length===1&&meetingAt(s.people[list[0]],t);
+        const visit=list.length===1&&meetingAt(s.people[list[0]],verb==='leave'?t-1:t);
         const role=visit?.invitedBy&&relativeTerm(s,visit.invitedBy,list[0],false);
         const subject=role?cast[visit.invitedBy].name.split(' ')[0]+'’s '+role:names(list);
         const text=subject+' '+verb+(list.length===1?'s':'')+'.';
@@ -416,7 +425,7 @@ export function leaveCompany(s,companion=null){
  for(const id of present(s)){
    const p=s.people[id],plan=meetingAt(p,s.time);
    if(plan?.status==='kept')plan.until=s.time;
-   if(id===companion)continue;
+   if(id===companion){leaveHosting(s,id);continue;}
    if(s.config?.atlas&&id===s.last&&(!p.visit||p.visit.until<s.time+10)){
      p.visit={place:s.place,room:areaKey(s),since:s.time,until:s.time+10,task:'Taking a short break',reason:'Remaining behind after a conversation.'};
    }else if(p.visit?.reason==='Finishing a conversation.'){
@@ -430,6 +439,7 @@ export function partWays(s,id){
  if(s.trip||!present(s).includes(id))return;
  const p=s.people[id],a=meetingAt(p,s.time);
  if(a?.status==='kept')a.until=s.time;
+ leaveHosting(s,id);
  if(s.pastime)delete s.pastime.companions[id];
  delete p.visit;
  const until=s.scene?.guests.includes(id)&&s.scene.place===s.place?s.scene.until:0;

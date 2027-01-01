@@ -288,8 +288,10 @@ test('Replacing a relayed answer undoes its trip and both private receipts, pres
  let out=answer(result,'She said yes. She’ll be here in fifteen minutes.');
  assert.equal(plans(out,b).length,2);
  assert.equal(plans(out,b)[1].arrival,675);
+ assert.equal(meetingNow(out,a)?.status,'hosting');
  assert.equal(receipt(out,b).length,1);
  out=answer(result,'It went to voicemail.');
+ assert.equal(meetingNow(out,a),undefined);
  assert.deepEqual(plans(out,b),plans(before,b));
  assert.equal(receipt(out,b).length,0);assert.equal(receipt(out,a).length,0);
  assert.equal(result.requests[0].row.planChange.kind,'unavailable');

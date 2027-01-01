@@ -81,6 +81,7 @@ function parallel(s,a,b,director){
    notes.push(stage+' since '+dayTime(link.since));
    if(link.turns>1)notes.push(link.turns+' interactions over '+link.days+' day'+(link.days===1?'':'s'));
  }
+ if((tie?.kind==='married'||director&&link?.stage===7)&&!tags.includes('family'))tags.push('family');
  const rival=s.community?.ties.find(t=>t.actors.includes(a)&&t.actors.includes(b));
  if(director&&rival?.rival||publicEvent?.type==='rivalry'){
     if(!tags.includes('tension'))tags.unshift('tension');label='Rival';

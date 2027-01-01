@@ -1,6 +1,7 @@
 // Pre-story dates are relative to Day 1. They never masquerade as game turns,
 // witnessed dialogue, commitments, or evidence for a relationship scan.
 import {modernWorld} from './regions.js';
+import {familyMoments} from './family-moments.js';
 import {diceFor} from './names.js';
 
 export const maxEvents=12;
@@ -8,7 +9,7 @@ export const yearLimit=(a,b)=>Math.max(0,Math.min(99999,a?.age??0,b?.age??0));
 export const duration=years=>years?years+' year'+(years===1?'':'s'):'Less than a year';
 export const before=ago=>ago?duration(ago)+' before Day 1':'In the months before Day 1';
 export const pastLabel=past=>past?duration(past.years)+' · '+past.events.length+' memor'+(past.events.length===1?'y':'ies'):'Choose how long they’ve known each other';
-export const eventText=(event,a,b)=>event.text.replace(/\{([ab])\}/g,(_,key)=>key==='a'?a.name:b.name);
+export const eventText=(event,a,b,view)=>[event.text,event.views?.[view]].filter(Boolean).join(' ').replace(/\{([ab])\}/g,(_,key)=>key==='a'?a.name:b.name);
 export function checkYears(years,a,b){
  const max=yearLimit(a,b);
  if(!Number.isInteger(years)||years<0||years>max)
@@ -18,11 +19,14 @@ export function checkPast(past,a,b){
  if(past===undefined)return;
  checkYears(past?.years,a,b);
  if(!Array.isArray(past.events)||past.events.length>maxEvents)throw Error('Keep up to '+maxEvents+' memories per connection.');
+ const safe=(s,max)=>typeof s==='string'&&s.trim()&&s.length<=max&&!/sk-or-|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/i.test(s);
+ if(past.via!==undefined&&(!safe(past.via?.name,80)||!Number.isInteger(past.via.age)||past.via.age<18||past.via.age>99999||past.years>past.via.age))
+    throw Error('The history cannot start before the friend was born.');
  let prev=past.years;
  for(const event of past.events){
     if(!Number.isInteger(event?.ago)||event.ago<0||event.ago>prev||
-       typeof event.text!=='string'||!event.text.trim()||event.text.length>360||
-       /sk-or-|[\u0000-\u0008\u000b\u000c\u000e-\u001f]/i.test(event.text))
+       !safe(event.text,360)||
+       event.views!==undefined&&(!Array.isArray(event.views)||event.views.length!==2||!event.views.every(x=>safe(x,200))))
       throw Error('Give each memory a date within their shared years and up to 360 characters of text.');
     prev=event.ago;
  }
@@ -134,7 +138,9 @@ const threads=[
     'Every time {o} and {y} passed an animal, they added another landmark to their private map.',
     '{o} asked {y} for directions and got the old answer, “Left at the sleeping cat.” They both knew the way.']]
 ];
-export function generatePast(cfg,a,b,years,kind='friends',seed=0){
+export function generatePast(cfg,a,b,years,kind='friends',seed=0,through){
+ const via=through&&{name:through.name,age:through.age};
+ if(via&&years>via.age)throw Error('Choose at most '+via.age+' years through '+via.name+'.');
  checkYears(years,a,b);
  const rng=diceFor([a.name,b.name,years,kind,seed].join('|'));
  const younger=a.age<=b.age?'a':'b',older=younger==='a'?'b':'a',min=yearLimit(a,b),max=Math.max(a.age,b.age);
@@ -157,8 +163,11 @@ export function generatePast(cfg,a,b,years,kind='friends',seed=0){
     used.add(chosen);
     return chosen;
  };
+ const moment=familyMoments(kind,via,rng,'{'+younger+'}');
  const events=[...times].sort((x,y)=>y-x).map((ago,index)=>{
     const age=min-ago,olderAge=max-ago;
+    const special=moment(ago,age,index,ago===0);
+    if(special)return special;
     let text;
     if(olderAge<3)text=pick(infants);
     else if(age<3&&olderAge>=14)text=pick(early);
@@ -170,7 +179,7 @@ export function generatePast(cfg,a,b,years,kind='friends',seed=0){
     return {ago,text:text.replaceAll('{o}','{'+older+'}').replaceAll('{y}','{'+younger+'}')};
  });
  const middle=events.findIndex((e,i)=>i>0&&min-e.ago>=6);
- if(middle>0&&events.length-middle>=4&&!['rivals','enemies'].includes(kind)){
+ if(!via&&middle>0&&events.length-middle>=4&&!['parent','married','rivals','enemies'].includes(kind)){
     const interests=[a.interest,a.role,b.interest,b.role].join(' ');
     const matching=threads.filter(([pattern])=>pattern.test(interests));
     const options=matching.length&&rng()<.75?matching:threads;
@@ -179,7 +188,7 @@ export function generatePast(cfg,a,b,years,kind='friends',seed=0){
        events[index].text=beats[i].replaceAll('{o}','{'+older+'}').replaceAll('{y}','{'+younger+'}');
     });
  }
- return {years,events};
+ return via?{years,events,via}:{years,events};
 }
 
 const tokens=s=>new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[]);
@@ -201,9 +210,9 @@ export function pastFacts(past,a,b,reverse,input='',count=2){
  const ago=Number(input.match(/\b(\d{1,5})\s+years? ago\b/i)?.[1]);
  const target=/\b(?:you were|were you|you turned)\b/i.test(input)?self:other;
  const rows=past.events.map((e,i)=>{
-   const text=eventText(e,a,b);
+   const text=eventText(e,a,b,reverse?1:0);
    let score=0;
-   for(const w of tokens(e.text))if(q.has(w)&&!['the','had','they','with','for','and','that','was','were','from'].includes(w))score+=50;
+   for(const w of tokens(text))if(q.has(w)&&!['the','had','they','with','for','and','that','was','were','from'].includes(w))score+=50;
    if(earlyDays.test(input)&&!i)score+=35;
    if(childhood.test(input)&&target.age-e.ago<18){
       const then=target.age-e.ago;

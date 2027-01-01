@@ -1,5 +1,5 @@
 // Android navigation with a large town, an opt-in introduction and travel.
-const {webview,shot,errors,selectLatest}=require('./mobile.cjs');
+const {webview,shot,errors,selectLatest,untilSaved}=require('./mobile.cjs');
 const assert=require('node:assert/strict');
 (async()=>{
  const {page:p,browser}=await webview(null,false);
@@ -77,6 +77,10 @@ const assert=require('node:assert/strict');
    assert.equal(state.townPopulations.town1.profile.kind,'harbor');
    assert.equal(state.config.atlas.extra.site7.town,'town1');
    await hit('go:docks');await p.locator('#location h1').filter({hasText:state.config.locations.docks}).waitFor();
+   await untilSaved(p,async()=>{
+      const db=await import('./store.js');
+      return (await db.loadStory(await db.getPref('active'))).place==='docks';
+   });
    await p.reload();await selectLatest(p);
    const reloaded=await read();
    assert.equal(reloaded.place,'docks');assert.equal(reloaded.population.linked[id],'guest0');

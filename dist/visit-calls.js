@@ -19,7 +19,7 @@ const notNow=/\b(?:what if|imagine|pretend|wish|if (?:i|we|she|he|they|you) (?:c
 const refused=/\b(?:not (?:able to|coming|now|today|going|interested|on (?:the|her|his|their) way)|too busy|no (?:answer|reply|response|luck|signal)|voice ?mail|hangs? up on|doesn'?t|didn'?t|don'?t(?! (?:worry|forget|bring|go anywhere))|isn'?t|wasn'?t|can'?t|cannot|couldn'?t|won'?t|do not|will not|unable|(?:said|says) no|line (?:is|was) busy|phone (?:is|was) off|can'?t get through|no pick ?up|hasn'?t|haven'?t|not (?:answering|picking up|responding)|has not (?:answered|responded)|still (?:ringing|waiting)|declin(?:e[ds]?|ing)|refus(?:e[ds]?|ing)|unanswered|not picking up|never|no need|no one (?:answers|picks)|without (?:calling|inviting)|only joking|kidding)\b/;
 const called=/\b(?:call(?:ed|s)?|dial(?:s|ed|led)?|phon(?:e[ds]?)|ring(?:s)?|rang|text(?:ed|s)?|messag(?:e[ds]?)|phone|voicemail|hangs? up|hung up|sent (?:a |the )?(?:text|message))\b/;
 const unique=list=>list.length===1?list[0]:null;
-const familyWord=/\b(?:mother|father|sister|brother|aunt|uncle|grandmother|grandfather|daughter|son|cousin|wife|husband|partner|fiancee?|girlfriend|boyfriend)\b/;
+const familyWord=/\b(?:mother|father|sister|brother|aunt|uncle|grandmother|grandfather|daughter|son|cousin|wife|husband|spouse|partner|fiancee?|girlfriend|boyfriend)\b/;
 function linked(s,host,guest){
  const p=s.people[host];
  return !!(p&&(p.castTies?.[guest]&&p.castTies[guest].kind!=='aware'||p.life?.connections?.[guest]?.stage>=1||p.life?.partnerId===guest));
@@ -39,8 +39,9 @@ export function contactId(s,line,host='player',reported=false){
  if(relation){
    const yours=text.includes(' your '+relation+' '),mine=text.includes(' my '+relation+' ');
    const owner=(reported?yours:mine)?'player':host;
-   const kin=people.filter(id=>kinOf(s,owner,id)===relation||
-       owner!=='player'&&family(s.people[owner]?.castTies?.[id]?.label).split(' ').includes(relation));
+   const kin=people.filter(id=>!s.people[owner]?.castTies?.[id]?.quiet&&(kinOf(s,owner,id,false)===relation||
+       relation==='spouse'&&s.people[owner]?.life?.connections?.[id]?.stage===7||
+       owner!=='player'&&family(s.people[owner]?.castTies?.[id]?.label).split(' ').includes(relation)));
    if(kin.length===1)return kin[0];
    if(!kin.length&&(yours||mine)&&!people.some(id=>matches(preference(s,owner,id)?.direct)))return;
  }

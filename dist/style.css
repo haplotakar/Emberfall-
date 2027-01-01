@@ -834,6 +834,9 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .pastRow>div{justify-content:space-between;color:#ffdfa7}
 .pastRow>div b{line-height:1.35}
 .pastRow .ib{color:var(--gold);flex:none}
+.pastRow summary{min-height:44px}
+.pastRow details p{padding:0 12px 10px;margin:0}
+.pastRow details p b{display:block;font:600 .83rem/1.7 var(--ui);color:#ffdfa7;overflow-wrap:anywhere}
 .pastRow p{font:1.04rem/1.55 var(--text);color:#f0eee9}
 .pastEditor .tieFaces small{margin-top:-6px}
 @media(max-width:370px){

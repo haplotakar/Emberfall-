@@ -4,7 +4,8 @@ import {uid} from './store.js';
 import {townOf,townKeys,townName,townAt} from './locality.js';
 import {placeKeys,isAddress} from './map.js';
 import {homeOf} from './residences.js';
-import {familyCards,contactTypes,familyTypes,roleTitle,generateRelative,familyDesign,familyYears,checkRelative} from './family.js';
+import {familyCards,contactTypes,familyTypes,roleTitle,generateRelative,familyDesign,familyYears,checkRelative,parentRole,spouseRole} from './family.js';
+import {linksOf,isPartner} from './cast-links.js';
 import {generatePast,pastLabel,yearLimit,checkPast} from './shared-past.js';
 import {openPast,pastButton} from './past-ui.js';
 
@@ -31,6 +32,21 @@ export function openFamily(cfg,{anchor,save,cancel,scope,allowed}){
  $('#panel').addEventListener('leavesheet',()=>{form=null;},{once:true});
  relative();
 }
+function rolesFor(key){
+ const roles=familyTypes(person(key));
+ if(key==='player'||person(key).unavailableForMarriage||person(key).relation==='partner'||linksOf(familyCards(form.cfg)).some(t=>isPartner(t.kind)&&(t.to===key||t.from===key))){
+    delete roles.husband;delete roles.wife;
+ }
+ return roles;
+}
+const throughPlayer=()=>form.anchor!=='player'&&parentRole(form.role);
+const viaFriend=key=>key==='player'&&throughPlayer();
+function choicesFor(key){
+ const p=person(key),choices=contactTypes(p,form.card);
+ for(const k of ['wife','husband'])if(!rolesFor(key)[k]||spouseRole(form.role))delete choices['kin:'+k];
+ return throughPlayer()?{friendParent:'Friend of '+anchor().name+' · through their '+roleTitle(form.role).toLowerCase(),...choices}:choices;
+}
+const pastKind=k=>k.startsWith('kin:')?parentRole(k.slice(4))?'parent':spouseRole(k.slice(4))?'married':'family':k;
 function roll(){
  const f=form;
  f.card=generateRelative(f.cfg,anchor(),f.role,f.key,uid());
@@ -42,7 +58,7 @@ function relative(){
     sel('anchor','Whose family?',optionNames([...f.people]),f.anchor);
  const title=c?roleTitle(f.role)+' of '+p.name:'Who are you adding?';
  sheet(head(1,title,f.scope)+pick+
-    sel('role','Relationship to '+p.name,{'':'Choose a family role',...familyTypes(p)},f.role)+
+    sel('role','Relationship to '+p.name,{'':'Choose a family role',...rolesFor(f.anchor)},f.role)+
     (c?'<div class="familyName">'+field('name','Name',c.name,'maxlength="79"')+ib('fm:name','dice','Suggest another name')+'</div>'+
        '<div class="familyFields">'+field('age','Age',c.age,'min="18" max="99999" inputmode="numeric" step="1"','number')+
        field('job','Occupation',c.role,'maxlength="64"')+'</div>'+
@@ -114,8 +130,9 @@ function primary(){
  const f=form;
  if(f.primary)return f.primary;
  const years=familyYears(anchor(),f.card,f.role);
- return f.primary={key:f.anchor,kind:'family',auto:true,shared:'',notes:'',
-   past:generatePast(f.cfg,anchor(),f.card,years,'family',f.key)};
+ const kind=pastKind('kin:'+f.role);
+ return f.primary={key:f.anchor,kind,auto:true,shared:'',notes:'',
+   past:generatePast(f.cfg,anchor(),f.card,years,kind,f.key)};
 }
 function candidates(index=-1){
  const used=new Set([form.anchor,...form.other.filter((_,i)=>i!==index).map(c=>c.key)]);
@@ -127,14 +144,23 @@ function capturePrimary(){
  const r=read();
  Object.assign(primary(),{shared:r.shared,notes:r.notes||''});
 }
+function coParent(){
+ const f=form;
+ if(f.anchor==='player'||!parentRole(f.role))return;
+ const parents=linksOf(familyCards(f.cfg)).filter(t=>t.kind==='parent'&&t.to===f.anchor&&!t.quiet);
+ const pair=candidates().filter(([k])=>parents.some(t=>t.from===k)&&choicesFor(k)['kin:'+(f.card.gender==='Female'?'wife':'husband')]);
+ if(pair.length===1)return pair[0];
+}
 function history(){
  const f=form,p=primary();
  const others=f.other.map((r,i)=>choice('fm:other:'+i,person(r.key).name+(r.key==='player'?' (you)':''),
-     contactTypes(person(r.key),f.card)[r.kind]+' · '+pastLabel(r.past),'',icon('edit',17))).join('');
+     choicesFor(r.key)[r.kind]+' · '+pastLabel(r.past),'',icon('edit',17))).join('');
+ const spouse=coParent();
  const knowsPlayer=f.anchor==='player'||f.other.some(r=>r.key==='player');
  sheet(head(3,'Who do they know?',f.scope)+tag()+
     pastButton('fm:past',p.past,'Years with '+anchor().name)+shared(anchor(),p)+
     '<h3>Other connections</h3>'+hint('Give each person a different history. No one gets a phone number automatically.')+
+    (spouse?btn('fm:marry','Married to '+spouse[1].name+'?','heart','secondary'):'')+
     others+(candidates().length?btn('fm:add','Add someone they know','plus','secondary'):'')+
     (knowsPlayer?'':'<div class="tieNote">'+icon('group',17)+hint('You haven’t met '+f.card.name+' yet. Add yourself above if you know each other.')+'</div>'),
     'fm:backHome','fm:save','Add relative');
@@ -143,7 +169,7 @@ function contact(){
  const f=form,r=f.contact,p=person(r.key);
  const pick=optionNames(candidates(f.index));
  panel('Another connection','<div class="familyForm tieStack">'+tag()+
-   sel('key','Who else do they know?',pick,r.key)+sel('kind','Connection',contactTypes(p,f.card),r.kind)+
+   sel('key','Who else do they know?',pick,r.key)+sel('kind','Connection',choicesFor(r.key),r.kind)+
    field('years','Years known before Day 1',r.past?.years??r.years,'min="0" max="'+yearLimit(f.card,p)+'" step="1" inputmode="numeric"','number')+
    hint('0 means less than a year. Maximum '+yearLimit(f.card,p)+' years.')+
    btn('fm:preview',r.past?pastLabel(r.past):'Preview memories','hourglass','secondary')+
@@ -151,21 +177,26 @@ function contact(){
    (f.index>=0?btn('fm:remove','Remove connection','trash','light tieRemove'):'')+'</div>',
    btn('fm:list','Cancel','','secondary')+btn('fm:keep','Keep connection','check','primary'),'fm:list');
  input('key').onchange=()=>{
-    f.contact={key:input('key').value,kind:'familiar',years:0,shared:'',notes:''};
+    f.contact=newContact(input('key').value);
     contact();
  };
+}
+function newContact(key){
+ const f=form,family=viaFriend(key);
+ const years=family?Math.min(yearLimit(f.card,person(key)),anchor().age,anchor().playerPast?.years??1):0;
+ return {key,kind:family?'friendParent':'familiar',years,shared:'',notes:''};
 }
 function captureContact(){
  const f=form,r=f.contact,v=read();
  const years=Number(input('years').value);
  if(!input('years').value)throw Error('Enter how many years they’ve known each other.');
  const p=person(r.key);
- if(!r.past||years!==r.past.years||v.kind!==r.kind)r.past=generatePast(f.cfg,p,f.card,years,v.kind,f.key+r.key);
+ if(!r.past||years!==r.past.years||v.kind!==r.kind)r.past=generatePast(f.cfg,p,f.card,years,pastKind(v.kind),f.key+r.key,v.kind==='friendParent'?anchor():null);
  Object.assign(r,v);
 }
 function editPast(edge,done){
  const f=form;
- openPast({cfg:f.cfg,a:person(edge.key),b:f.card,kind:edge.kind,past:edge.past,
+ openPast({cfg:f.cfg,a:person(edge.key),b:f.card,kind:pastKind(edge.kind),past:edge.past,through:edge.kind==='friendParent'?anchor():null,
     save:past=>{edge.past=past;edge.auto=false;done();},cancel:done});
 }
 export async function familyAction(key){
@@ -198,9 +229,16 @@ export async function familyAction(key){
    capturePrimary();
    if(action==='past')return editPast(primary(),history);
    if(action==='backHome')return home();
+   if(action==='marry'){
+      const [key,p]=coParent();
+      const role=f.card.gender==='Female'?'wife':'husband';
+      f.index=-1;
+      f.contact={...newContact(key),kind:'kin:'+role,years:familyYears(p,f.card,role)};
+      return contact();
+   }
    if(action==='add'||action==='other'){
       f.index=action==='add'?-1:Number(arg);
-      f.contact=f.index<0?{key:candidates()[0][0],kind:'familiar',years:0,shared:'',notes:''}:structuredClone(f.other[f.index]);
+      f.contact=f.index<0?newContact(candidates()[0][0]):structuredClone(f.other[f.index]);
       return contact();
    }
    if(action==='save'){

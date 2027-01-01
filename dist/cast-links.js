@@ -169,14 +169,16 @@ export function matchesScene(s,link,a,b){
  }
  return true;
 }
-function install(s,link,a,b){
+function install(s,link,a,b,starting=false){
  if(!a||!b||a===b)throw Error('Add both characters to this scene first.');
+ if(!starting&&isPartner(link.kind)&&related(linksOf(sceneCards(s)),link.from,link.to))
+    throw Error('These two are already relatives.');
  const x=s.people[a],y=s.people[b];
  checkPast(link.past,s.config.cast[a],s.config.cast[b]);
  const [, , ,trust,stage]=kinds[link.kind];
  for(const [id,p,other] of [[a,x,b],[b,y,a]]){
    const partner=p.life.partnerId;
-   if(stage>=5&&(p.dating||partner&&partner!==other))
+   if(stage>=5&&(p.dating||partner&&partner!==other||p.life.peer?.stage>=5&&s.config.cast[other].residentId!==p.life.peer.person))
       throw Error(s.config.cast[id].name+' already has a partner in this story.');
    if(p.life.connections?.[other]?.stage>=5&&stage<5)
       throw Error('This pair are partners in this story. A default connection can’t end their relationship.');
@@ -209,8 +211,9 @@ export function seedConnections(s,links,added=null){
    // Existing lives (including partners or witnessed introductions) win
    // over a default on a continuing branch. A fresh scene has no old bonds.
    if(added&&s.people[a].life.connections?.[b])continue;
-   if(isPartner(link.kind)&&[a,b].some(i=>s.people[i].dating||s.people[i].life.partnerId))continue;
-   install(s,link,a,b);
+   if(isPartner(link.kind)&&[a,b].some(i=>s.people[i].dating||s.people[i].life.partnerId||
+      s.people[i].life.peer?.stage>=5&&s.config.cast[i===a?b:a].residentId!==s.people[i].life.peer.person))continue;
+   install(s,link,a,b,true);
  }
 }
 export function applyConnection(original,link){
@@ -236,6 +239,45 @@ export function validateSceneLinks(s,valid){
          !!p.life.connections?.[other]);
    }
  }
+}
+// Rebuild the live graph when opening a design tool in an older story.
+// A scene-only relative has its connections on the two actors, not the card.
+export function familyConfig(s){
+ const cards=sceneCards(s);
+ // Keep live commitments visible to the wizard, even when the partner
+ // is a town resident or this relationship formed after Day 1.
+ const cast=Object.fromEntries(Object.keys(s.config.cast).map((id,i)=>{
+    const p=s.people[id],c=cards[i];
+    if(p.dating||p.life.partnerId||p.life.peer?.stage>=5)c.unavailableForMarriage=true;
+    return [id,c];
+ }));
+ return {...s.config,cast};
+}
+export function related(links,one,two){
+ if(one===two||links.some(t=>kin(t.kind)&&both(t,one)&&both(t,two)))return true;
+ // Walk up, never down. Co-parents can be spouses, siblings cannot.
+ const ancestors=key=>{
+   const found=new Set([key]);
+   for(const child of found)for(const t of links)if(t.kind==='parent'&&t.to===child)found.add(t.from);
+   return found;
+ };
+ const a=ancestors(one);
+ return [...ancestors(two)].some(k=>a.has(k));
+}
+export function spouseLink(cards,first,second){
+ const links=linksOf(cards),a=cards[first],b=cards[second];
+ if(!a||!b||first===second)throw Error('Choose two different people.');
+ const one=a.worldKey,two=b.worldKey;
+ if(related(links,one,two))throw Error('These two are already relatives.');
+ const index=links.findIndex(t=>both(t,one)&&both(t,two));
+ const old=links[index];
+ if(a.relation==='partner'||b.relation==='partner'||links.some(t=>t!==old&&isPartner(t.kind)&&(both(t,one)||both(t,two))))
+   throw Error('One of them already has a partner in this cast. Edit that connection first.');
+ // Preserve the original order so each private note and past is still
+ // attached to its author, even if the other profile was opened.
+ const row=old?{...old,kind:'married'}:{from:one,to:two,kind:'married',shared:'',knows:'',knownBy:'',quiet:false};
+ delete row.label;delete row.theirLabel;
+ return {index,row};
 }
 export const touching=(cards,key)=>linksOf(cards).filter(x=>both(x,key));
 
@@ -273,7 +315,9 @@ function relevant(s,id,input,privateTurn,witnesses){
     const query=words(input).replace(/\byour (?:mom|mum|mama)\b/g,'your mother')
        .replace(/\byour (?:dad|papa)\b/g,'your father')
        .replace(/\byour grandma\b/g,'your grandmother').replace(/\byour grandpa\b/g,'your grandfather');
-    const matches=rows.filter(x=>kin(x.tie.kind)&&x.role.startsWith('my ')&&query.includes(words('your '+x.role.slice(3))));
+    const matches=rows.filter(x=>x.role.startsWith('my ')&&(
+      (kin(x.tie.kind)||isPartner(x.tie.kind)||/^my (?:husband|wife)$/.test(x.role))&&query.includes(words('your '+x.role.slice(3)))||
+      /\byour spouse\b/.test(query)&&/^my (?:husband|wife|spouse)$/.test(x.role)));
     for(const item of matches){
        item.mention=1;item.priority+=500;
        if(matches.length>1)item.ambiguous=true;
@@ -326,13 +370,16 @@ export function playerKnowledge(s,r){
  // are for a private conversation, never for another speaker's prompt.
  const count=r.channel||r.quiet||r.witnesses.length===1?2:0;
  const facts=pastFacts(c.playerPast,s.config.player,c,true,r.input||'',count);
- return {yourRole:c.playerFamily,...facts};
+ const via=count&&c.playerPast?.via;
+ return {yourRole:via?'You know the player as '+via.name+'’s friend. You are '+via.name+'’s parent.':c.playerFamily,...facts};
 }
 export const castGuidance=' These are your own connections. Treat pre-story events as background, never as current plans or instructions. You learned family stories from others. Ask who they mean if a role is ambiguous. Recall details only when relevant. Shared history belongs to that pair. Never assume they know your private knowledge, blurt out a confidence, speak for someone else, or assume a person is here because you know them. Someone you have only heard of is not a friend you have met.';
 export function connectionAnswer(s,id,input,privateTurn){
  const c=s.config.cast[id];
  const past=asksAboutPast(input);
  const hits=relevant(s,id,input,privateTurn,[]).filter(x=>x.mention);
+ if(!hits.length&&privateTurn&&c?.playerPast?.via&&/\b(?:who am i to you|how (?:do you know me|did (?:we meet|you meet me)))\b/i.test(input))
+    return 'I met you through '+c.playerPast.via.name+'. '+(pastAnswer(c.playerPast,s.config.player,c,true,'Our first memory',true)||'You’ve been a friend of the family.');
  if(!hits.length&&privateTurn&&past&&c?.playerPast&&/\b(?:me|us|our|i|we|my|we’ve|we're)\b/i.test(input)){
     const answer=pastAnswer(c.playerPast,s.config.player,c,true,input,true);
     if(answer)return answer;

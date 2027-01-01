@@ -1,7 +1,7 @@
 // Terms of address have a direction. A child may say "Mama" while her
 // brother says "Mom" to that same person. Never rewrite either card's name.
 import {worldKey} from './cast-links.js';
-import {familyTitles} from './relationship-titles.js';
+import {familyTitles,titleFor} from './relationship-titles.js';
 import {sexOf} from './names.js';
 import {fold} from './regions.js';
 
@@ -12,7 +12,7 @@ const relativeNames={
  sister:['Sis','Sister','Big Sis','Little Sis'],brother:['Bro','Brother','Big Bro','Little Bro'],
  grandmother:['Grandma','Grandmother','Nana'],grandfather:['Grandpa','Grandfather','Gramps']
 };
-const plain={mother:'mom',father:'dad',sister:'sister',brother:'brother',grandmother:'grandma',grandfather:'grandpa'};
+const plain={wife:'wife',husband:'husband',spouse:'spouse',mother:'mom',father:'dad',sister:'sister',brother:'brother',grandmother:'grandma',grandfather:'grandpa'};
 const kinWords={mom:'mother',mum:'mother',momma:'mother',mama:'mother',mommy:'mother',dad:'father',daddy:'father',papa:'father',sis:'sister',bro:'brother',grandma:'grandmother',grandpa:'grandfather'};
 export const familyWords=value=>fold(value).replace(/\b(?:mom|mum|momma|mama|mommy|dad|daddy|papa|sis|bro|grandma|grandpa)\b/g,k=>kinWords[k]);
 
@@ -25,7 +25,9 @@ export function kinOf(s,from,to,privateTurn=true){
  else if(to==='player')label=familyTitles(s,from)?.player;
  else{
     const tie=s.people[from]?.castTies?.[to];
-    if(!tie||tie.quiet&&!privateTurn||!['family','parent','siblings','cousins'].includes(tie.kind))return;
+    if(tie?.quiet&&!privateTurn)return;
+    if(s.people[from]?.life?.connections?.[to]?.stage===7)return titleFor('Married',character(s,to)).toLowerCase();
+    if(!tie||!['family','parent','siblings','cousins'].includes(tie.kind))return;
     label=tie.label;
  }
  if(!label)return;
@@ -52,7 +54,7 @@ export function addressFor(s,from,to,privateTurn=true,defaults=false){
  const fallback=name?name.split(/\s+/)[0]:'';
  const direct=allowed&&pref.direct||options[0]||fallback;
  const about=allowed&&pref.about||(plain[role]?'my '+plain[role]:direct);
- return {role,direct,about,options,custom:!!allowed,special:!!allowed||!!options.length};
+ return {role,direct,about,options,custom:!!allowed,special:!!allowed||!!options.length||!!plain[role]};
 }
 export function withCallName(s,from,to,values){
  const c=character(s,from),key=identityOf(s,to);

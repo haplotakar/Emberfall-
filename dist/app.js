@@ -13,7 +13,8 @@ import {physicalSheet,poseSheet,savePose} from './physical-ui.js';
 import {automaticSpeaker} from './group-talk.js';
 import {directionPanel,saveDirection} from './direction-ui.js';
 import {editWorld,worldAction} from './world-editor.js';
-import {linkAction} from './links-ui.js';
+import {familyConfig,applyConnection,sceneCards,scenePair} from './cast-links.js';
+import {openLinks,spouseButton,linkAction} from './links-ui.js';
 import {familyButton,openFamily,familyAction} from './family-ui.js';
 import {namesLink,openNames,namesAction} from './addressing-ui.js';
 import {sceneHistory,pastAction} from './past-ui.js';
@@ -547,7 +548,7 @@ function natureChoice(id){
 }
 // Keep director actions atomic. In particular a failed family save cannot
 // leave an empty house, a half-connection or somebody in the current room.
-async function saveBackground(before,next,name,connection=false){
+async function saveBackground(before,next,name,connection=false,message=''){
  if(s!==before||busy||navigating)throw Error('Reopen the character to edit the current scene.');
  navigating=true;
  try{
@@ -556,7 +557,7 @@ async function saveBackground(before,next,name,connection=false){
    next.savedAt=Date.now();
    await save(next,before,{castName:name,revision,connection});
    s=next;stored=true;undo=null;activate(s.config);close();draw(false);
-   toast(connection?'Shared past saved.':'Added '+name+' to this scene.');
+   toast(message||(connection?'Shared past saved.':'Added '+name+' to this scene.'));
  }finally{navigating=false;}
 }
 function sceneNames(id){
@@ -580,7 +581,7 @@ function sceneNames(id){
 }
 function familyFor(id){
  const before=s;
- openFamily(s.config,{anchor:id==='player'?'player':worldKey(id,s.config.cast[id]),
+ openFamily(familyConfig(s),{anchor:id==='player'?'player':worldKey(id,s.config.cast[id]),
     scope:'This scene only. You can make them a default later in Edit world.',
     cancel:()=>id==='player'?player():who(id),
     save:async({design,cards})=>{
@@ -623,6 +624,7 @@ function who(id){
       (!s.trip&&selfAware(s)&&s.config.player.hidden&&!p.knowsForm?choice('confide:'+id,'Reveal your secret','Tell only '+name+' your true identity.','eye',arrow):''):'')+
     choice('planEdit:'+id,'Make a plan','Set a time, location and activity.','hourglass',arrow)+
     namesLink('names:'+id)+
+    (Object.keys(s.people).length>1?spouseButton(s,id):'')+
     (Object.keys(s.config.cast).length<64?familyButton('family:'+id):'')+
     (known||p.castTies?choice('background:'+id,'Shared past','Years known and memories from before Day 1.','hourglass',arrow):'')+
     (known?choice('network:'+id,'Relationship map','Explore connections around '+name+'.','network',arrow):'')+
@@ -789,7 +791,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.32')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.33')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
@@ -992,6 +994,15 @@ async function route(key){
     case 'cl':return linkAction(key);
     case 'names':return sceneNames(k);
     case 'cn':return namesAction(key);
+    case 'spouse':{
+      const before=s;
+      return openLinks(sceneCards(s),{cfg:s.config,focus:worldKey(k,s.config.cast[k]),live:true,shortcut:true,
+        done:()=>who(k),save:async(_,tie)=>{
+           const names=scenePair(before,tie).map(id=>before.config.cast[id].name).join(' & ');
+           await saveBackground(before,applyConnection(before,tie),names,true,'Spouses connected.');
+           who(k);
+        }});
+    }
     case 'family':return familyFor(k);
     case 'fm':return familyAction(key);
     case 'past':return pastAction(key);

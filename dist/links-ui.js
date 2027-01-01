@@ -1,8 +1,10 @@
 import {$,esc,btn,icon,panel,choice,field,sel,area,toggle,panelAlert,readFields} from './ui.js';
 import {openPast,pastButton} from './past-ui.js';
+import {knownToPlayer} from './connections.js';
+import {titleFor} from './relationship-titles.js';
 import {duration} from './shared-past.js';
 import {portrait} from './screen.js';
-import {linkTypes,linksOf,withLinks,validateLinks,scenePair,touching,matchesScene} from './cast-links.js';
+import {spouseLink,linkTypes,linksOf,withLinks,validateLinks,scenePair,touching,matchesScene} from './cast-links.js';
 
 let owner;
 const back='cl:list';
@@ -18,6 +20,7 @@ function faces(a,b){
 }
 function heading(t){
  const [a,b]=rowNames(t);
+ if(t.kind==='married')return 'Married · '+titleFor('Married',byKey(t.from))+' & '+titleFor('Married',byKey(t.to));
  if(t.kind==='aware')return a+' has heard of '+b;
  if(t.kind==='mentor')return a+' mentors '+b;
  if(t.familyRoles)return t.familyRoles[1].replace(/^my /,'')+' · '+t.familyRoles[0].replace(/^my /,'');
@@ -35,7 +38,48 @@ export function linkButton(key,cards,focus){
 export function openLinks(cards,options){
  owner={cards,...options,query:'',page:0};
  $('#panel').addEventListener('leavesheet',()=>{owner=null;},{once:true});
+ if(options.shortcut)return spouses();
  list();
+}
+export function spouseButton(s,id){
+ const p=s.people[id],other=p.life.partnerId;
+ const named=knownToPlayer(p)&&other&&p.life.connections?.[other]?.stage===7&&!p.castTies?.[other]?.quiet&&knownToPlayer(s.people[other]);
+ const c=named&&s.config.cast[other];
+ return choice('spouse:'+id,c?titleFor('Married',c)+' · '+c.name:'Connect a spouse',
+    'Director view · Choose a spouse from this scene.','heart',icon('chev',17),'tieDoor');
+}
+function spouses(first,second=''){
+ const {cards,focus,shortcut,live}=owner;
+ const choices=Object.fromEntries(cards.map((c,i)=>[i,name(c)]));
+ const start=first??(focus?indexOf(focus):0),a=cards[start];
+ const peers={...choices};
+ delete peers[start];
+ const links=linksOf(cards),existing=links.find(t=>t.kind==='married'&&(t.from===a.worldKey||t.to===a.worldKey));
+ if(existing)second=indexOf(existing.from===a.worldKey?existing.to:existing.from);
+ const b=cards[second],cancel=shortcut?'cl:done':back;
+ let help='',error=false;
+ owner.pair=null;
+ if(b){
+   try{
+     const {row,index}=spouseLink(cards,start,second);
+     owner.pair={row,index};
+     const old=links[index];
+     help=note(a.name+' is '+b.name+'’s '+titleFor('Married',a).toLowerCase()+'. '+b.name+' is '+a.name+'’s '+titleFor('Married',b).toLowerCase()+'.')+
+       (old?note(old.kind==='married'?'Already married. You can review their history in Connections.':'This updates “'+heading(old)+'”. Their history, private notes and privacy setting stay with the same people.'):'');
+   }catch(e){error=true;help=note(e.message);}
+ }
+ panel('Connect spouses','<div class="tieStack">'+
+   note(live?'Director view · Changes only this scene. Rewind keeps the previous version.':'Both cards will show the marriage in new scenes.')+
+   faces(a,b)+(focus?'':sel('spouseA','First person',choices,start))+
+   sel('spouseB','Spouse of '+a.name,{'':'Choose a character',...peers},second)+
+   (help?'<div class="tieNote">'+icon(error?'lock':'heart',18)+'<div>'+help+'</div></div>':'')+
+   (owner.pair&&!existing?toggle('privateMarriage','Keep the marriage private',owner.pair.row.quiet,'Hide it on the public map and in group conversations.'):'')+
+   note('A marriage does not move anyone, change your relationship or exchange numbers.')+'</div>',
+   btn(cancel,existing?'Done':'Cancel','','secondary')+
+   (existing?'':btn('cl:wed','Connect spouses','heart','primary',!owner.pair?'disabled':'')),cancel);
+ const one=$('[data-field="spouseA"]'),two=$('[data-field="spouseB"]');
+ if(one)one.onchange=()=>spouses(Number(one.value));
+ two.onchange=()=>spouses(start,two.value===''?'':Number(two.value));
 }
 function list(message=''){
  const {cards,focus,active,apply}=owner;
@@ -64,6 +108,7 @@ function list(message=''){
  panel('Connections','<div class="tieStack"><h3>'+esc(title)+'</h3>'+note(help)+
    (message?'<div class="castNotice" role="status">'+icon('check',17)+esc(message)+'</div>':'')+
    (visible.length>6?'<input id="findLink" class="searchbox" placeholder="Find a name or relationship" aria-label="Search connections" type="search">':'')+
+   (cards.length>=2?btn('cl:spouses','Connect spouses','heart','secondary'):'')+
    '<div id="tiePage" class="tieStack"></div>'+
    (cards.length>=2?note(hint):'')+'</div>',
    btn('cl:done','Done','check','secondary')+(cards.length>=2?btn('cl:new','Add connection','plus','primary'):''),'cl:done');
@@ -116,6 +161,7 @@ function form(){
  const noteA='What '+a+' knows about '+b;
  const noteB='What '+b+' knows about '+a;
  const subtitle=one?a+' knows of '+b+'. '+b+' has no starting knowledge of '+a+'.':
+    d.kind==='married'?a+' is '+b+'’s '+titleFor('Married',first).toLowerCase()+'. '+b+' is '+a+'’s '+titleFor('Married',second).toLowerCase()+'.':
     d.kind==='parent'?a+' is the parent. '+b+' is their adult child.':
     d.kind==='mentor'?a+' is the mentor. '+b+' is the student.':
     custom?'Describe the connection from each side.':'Both characters start out knowing each other.';
@@ -168,6 +214,7 @@ async function commit(ties,msg,changed){
 async function save(){
  capture();
  const {cards,draft:d,index,focus}=owner;
+ if(d.kind==='married')spouseLink(cards,Number(d.first),Number(d.second));
  if(focus&&cards[d.first].worldKey!==focus&&cards[d.second].worldKey!==focus)
     throw Error('Choose '+name(byKey(focus))+' on one side of this connection.');
  const row={from:cards[d.first].worldKey,to:cards[d.second].worldKey,kind:d.kind,quiet:d.quiet,
@@ -188,6 +235,14 @@ export async function linkAction(key){
  try{
     if(action==='done'){owner=null;return state.done();}
     if(action==='list')return list();
+    if(action==='spouses')return spouses();
+    if(action==='wed'&&state.pair){
+       const {row,index}=state.pair,ties=linksOf(state.cards);
+       row.quiet=$('[data-field="privateMarriage"]').checked;
+       state.index=index;
+       ties[index<0?ties.length:index]=row;
+       return await commit(ties,'Spouses connected.',row);
+    }
     if(action==='prev'||action==='next')return state.navigate(action==='prev'?-1:1);
     if(action==='new')return start();
     if(action==='edit')return start(i);

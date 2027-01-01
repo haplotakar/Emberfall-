@@ -5,7 +5,7 @@ import {core,sceneFile,relations,presets} from './settings.js';
 import {startingCommitments,knownToPlayer} from './connections.js';
 import {titleFor} from './relationship-titles.js';
 import {wizard} from './maker.js';
-import {linksOf,keepLinks,withLinks,applyConnection,touching,sceneCards,scenePair} from './cast-links.js';
+import {familyConfig,linksOf,keepLinks,withLinks,applyConnection,touching,sceneCards,scenePair} from './cast-links.js';
 import {sceneHistory,withScenePast} from './past-ui.js';
 import {duration} from './shared-past.js';
 import {familyButton,openFamily} from './family-ui.js';
@@ -109,7 +109,7 @@ function promote(existing){
  const {source,record:{cards}}=editor;
  const who=source.config.cast[existing],key=worldKey(existing,who);
  const defaults=new Set(cards.map(c=>c.worldKey));
- const relatives=touching(sceneCards(source),key).filter(t=>t.familyRoles&&defaults.has(t.from===key?t.to:t.from));
+ const relatives=touching(sceneCards(source),key).filter(t=>(t.familyRoles||t.kind==='married')&&defaults.has(t.from===key?t.to:t.from));
  if(!relatives.length)return design(-1,existing);
  const people=relatives.map(t=>cards.find(c=>c.worldKey===(t.from===key?t.to:t.from)).name);
  panel('Keep family connections?', '<p>'+esc(who.name)+' has family in the starting cast.</p>'+
@@ -130,7 +130,7 @@ function design(index,existing,includeFamily=false){
  if(existing&&includeFamily){
     const defaults=new Set(cards.map(c=>c.worldKey));
     for(const t of touching(sceneCards(source),basis.worldKey)){
-       if(t.familyRoles&&defaults.has(t.from===basis.worldKey?t.to:t.from))connections.push({...t,knows:'',knownBy:''});
+       if((t.familyRoles||t.kind==='married')&&defaults.has(t.from===basis.worldKey?t.to:t.from))connections.push({...t,knows:'',knownBy:''});
     }
  }
  wizard('default',source,async(_,card,balance,links)=>{
@@ -160,7 +160,7 @@ export async function worldAction(key){
    if(action==='done'){editor=null;return owner.done(source);}
    if(action==='main')return render();
    if(action==='sceneTools')return sceneTools();
-   if(action==='liveFamily')return openFamily(source.config,{
+   if(action==='liveFamily')return openFamily(familyConfig(source),{
      scope:'Adds a relative only to “'+source.scene.title+'”. Rewind keeps the previous version.',
      cancel:()=>sceneTools(),
      save:async({design,cards})=>{

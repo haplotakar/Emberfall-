@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Spouses and family memories in 0.3.33
+
+Open a character’s **Connect a spouse** action to link two existing characters in the current timeline. For defaults, use **Character connections → Connect spouses**. The family wizard also generates a spouse or offers to connect a second parent to the first. A commitment changes both directions together. Prior interactions, private notes and trust stay attached to each person. Marriage does not assign a home, introduce strangers or exchange phone numbers.
+
+Choose **Friend of …** in the other connections step when creating a friend’s parent. In existing scenes, review the parent’s **Shared past** with you to generate memories through a friend. A dated event can carry two recollections. The director can review both. Each model request receives only that speaker’s perspective.
+
 ## Chance events in 0.3.32
 
 Choose **Chance events** in World rules or Settings. Set an interruption frequency and select the kinds of trouble that can occur. These choices work in all three play modes. Existing scenes keep earlier surprise preferences. A world without a preference starts on manual.
@@ -285,6 +291,8 @@ Run `node test/dialogue-routing.cjs` to test a shared key, separate Android cred
 Run `node test/campaign.cjs PATH` with extracted 0.3.29 assets. It takes an existing timeline through a manual roll, a pause, all three play modes, a chapter decision and Rewind. `test/campaign.test.mjs` covers both endings of each story, legal moves and costs, companion presence, dice, travel, save validation and magic rules.
 
 Run `node test/reply-storage.cjs` to interrupt the save before and after a scripted model reply, retry the storage operation and reload a mixed turn without a second submission.
+
+Run `node test/spouses.cjs PATH` with the extracted 0.3.32 assets to check older families, adding a spouse in either direction, a friend’s parent, split recollections, edit invalidation, Rewind and saved cast isolation. The previous assets are optional.
 
 Run `node test/visit-upgrade.cjs PATH`, `node test/visit-calls.cjs PATH` and `node test/family-visit.cjs PATH` with extracted 0.3.26 assets. These cover an old missed visit, a call in progress, closing during a reply, cancellation, a relayed invitation, arrival and rewind. `node test/addressing.cjs` exercises the scene and world editors and a call to a parent on a mobile viewport. The test bridge blocks external traffic.
 

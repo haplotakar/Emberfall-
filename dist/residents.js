@@ -5,6 +5,7 @@ import {areaKey,areas,campusAt} from './rooms.js';
 import {currentTown,townInfo,townAt,local} from './locality.js';
 import {modernWorld,districtNames} from './regions.js';
 import {regionalNames} from './names.js';
+import {interval} from './town-format.js';
 
 const professions=[
  ['University student','Graduate student','Student','Student'],
@@ -257,9 +258,9 @@ export function peopleHere(s){
  return census(s)?.venues[s.place]?.rooms[areaKey(s)]?.ids||[];
 }
 const getGender=bits=>(bits>>>23)%2?'Female':'Male';
-function identity(s,town){
+function identity(s,town,pop){
  const cfg=s.config,info=townInfo(cfg,town),contemporary=modernWorld(cfg.preset);
- const pop=activePopulation(s),profile=pop.profile;
+ const profile=pop.profile;
  const names=regionalNames(town===local?cfg:{...cfg,atlas:info},pop);
  const cityAreas=contemporary&&info.country?districtNames(info):[];
  const district=[...new Set([info.district,...cityAreas.slice(0,10),...(contemporary?['Town center','West district','North side']:['Market quarter','Old town','Outer ward','North road'])].filter(Boolean))];
@@ -279,16 +280,38 @@ function identity(s,town){
       district:choose(district,scatter(bits^0x5cd914ea)),interest:choose(ambitions,scatter(bits^0xbe54700f))};
  };
 }
+// Only read the requested register. The Director can inspect an existing town
+// without visiting it, advancing the clock or promoting a resident.
+export function townRegister(s,town,pop){
+ const details=identity(s,town,pop);
+ return id=>Number.isInteger(id)&&id>=0&&id<pop.count?{id,...details(residentSeed(pop,id),id)}:undefined;
+}
+// Sample a small, rotating set of the same pages used by the census.
+// No more than ~2,000 potential bystanders at a 50,000-resident town.
+export function meetingSample(s,places,seed){
+ const pop=activePopulation(s),index=venueList(s,currentTown(s),pop.target);
+ const size=Math.ceil(1600*interval/pop.target);
+ const result=new Map();
+ scanResidents(pop,(id,bits,code,before)=>{
+    const zone=zoneOf(bits,code,pop.now,pop.profile,id);
+    const pos=actualPlace(pop,index,id,bits,code,zone,before);
+    if(!pos||pos.passing||!places.has(pos.key))return;
+    const target=pos.key+'/'+pos.room;
+    if(!result.has(target))result.set(target,[]);
+    result.get(target).push(id);
+ },seed%interval,size);
+ return result;
+}
 export function registry(s){
  const pop=activePopulation(s),town=currentTown(s);
  if(!pop)return;
- const details=identity(s,town);
- return id=>localId(pop,id)?{id,...details(residentSeed(pop,id),id)}:undefined;
+ const get=townRegister(s,town,pop);
+ return id=>localId(pop,id)?get(id):undefined;
 }
 export function resident(s,id){
  const pop=activePopulation(s);
  if(!pop||!localId(pop,id))return;
- const town=currentTown(s),details=identity(s,town),state=stateAt(pop,id);
+ const town=currentTown(s),details=identity(s,town,pop),state=stateAt(pop,id);
  const {bits}=state,who=details(bits,id),job=who.job;
  const index=venueList(s,town,pop.target),current=state.recent[0].code;
  const history=state.recent.map(({code,since})=>{

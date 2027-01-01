@@ -16,7 +16,8 @@ import {weeklyAt,freeDay} from './weekly.js';
 import {returnActivity,returnStops} from './return-travel.js';
 import {participantTask,participating,endsAt} from './pastimes.js';
 import {pruneStrangers} from './stranger-memory.js';
-import {activePopulation,advancePopulation} from './population.js';
+import {activePopulation,ensurePopulation,advancePopulation} from './population.js';
+import {meetLocals} from './town-links.js';
 import {townOf,currentTown,townAt} from './locality.js';
 import {feel} from './feelings.js';
 import {decisionQueue,discretionaryStep} from './decisions.js';
@@ -243,7 +244,7 @@ function eventAt(s,witness) {
 export function advance(s,minutes,witness=true){
   if(s.pendingCheck)return;
   const end=s.time+Math.round(clamp(minutes,0,10080)),start=s.time;
-  if(end>start)advancePopulation(s,end);
+  if(end>start)ensurePopulation(s);
   const notice=witness&&minutes<=120?(id,pick)=>observedWork(s,id,pick,present(s),memory,add):null;
   let changes=[];
   for(let d=day(start)-1;d<day(end);d++){
@@ -311,6 +312,7 @@ export function advance(s,minutes,witness=true){
         stepCommunity(s,activity,after,add,memory,witness);
         if([1125,1170,1220].includes(m))after=present(s);
       }
+      if(m===750||m===1125)meetLocals(s,activity,after);
       dressForDay(s,activity,(id,item,why)=>{
         const visible=witness&&(id==='player'||after.includes(id));
         const line=(id==='player'?'You change':cast[id].name+' changes')+' into '+item.name+'.';
@@ -344,6 +346,7 @@ export function advance(s,minutes,witness=true){
     s.mana=Math.min(s.config.player.maxMana,s.mana+gain(s.config.player.maxMana));
     for(const id of ids)s.people[id].mana=Math.min(cast[id].maxMana,s.people[id].mana+gain(cast[id].maxMana));
   }
+  if(end>start)advancePopulation(s,end);
   s.time=end;pruneStrangers(s);
   if(s.hunterTrail&&!activeTrail(s))delete s.hunterTrail;
   if(s.incident)reconcileIncident(s);

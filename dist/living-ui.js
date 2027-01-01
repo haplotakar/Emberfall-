@@ -12,7 +12,8 @@ const small=text=>'<small>'+esc(text)+'</small>';
 export function lifeControl(s){
  const opts=s.lifeOptions||{};
  panel('Independent life','<p>Choose what can happen as game time passes. These settings belong to this story and follow it into linked scenes.</p>'+
-   (s.config.atlas?toggle('society','Social gatherings',!!opts.society,'Friends organize outings, introduce each other and make invitations. Existing plans take priority.')+
+   (s.config.atlas?toggle('townGrowth','Meet locals off screen',opts.townGrowth!==false,'Cast members can meet residents during their own time in public places. Turning this off keeps existing ties.')+
+    toggle('society','Social gatherings',!!opts.society,'Friends organize outings, introduce each other and make invitations. Existing plans take priority.')+
     '<div id="reviewChanges">'+toggle('changes','Review big changes',!!opts.changes,'See suggestions for work, family or shared homes before anything changes.')+'</div>':
     choice('legacyTown','Add a town to this older world','Keep this scene and add a population to unlock gatherings.','world'))+
    toggle('giveGifts','Personal gifts',!!opts.gifts,'Someone close may pick up a small gift from their own savings while visiting a shop. They wait for a moment alone with you.')+
@@ -30,7 +31,8 @@ export function livingAction(s,key,change){
  if(a==='lifeApply'){
     const gifts=$('[data-field=giveGifts]').checked;
     const society=!!$('[data-field=society]')?.checked,changes=society&&!!$('[data-field=changes]')?.checked;
-    return change(next=>changeLife(next,{gifts,society,changes}),'Independent life');
+    const townGrowth=$('[data-field=townGrowth]')?.checked!==false;
+    return change(next=>changeLife(next,{gifts,society,changes,townGrowth}),'Independent life');
  }
  if(a==='socialLog')return socialLog(s,id==='private');
  if(a==='outing')return outing(s,Number(id));

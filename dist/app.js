@@ -3,6 +3,7 @@ import {openWithModel} from './incident-chat.js';
 import {builtInPart} from './incident-cast.js';
 import {mobileAction} from './handset-ui.js';
 import {showNetwork} from './network-ui.js';
+import {townMap} from './town-map.js';
 import {leadLink,threadsAction} from './thread-ui.js';
 import {incidentAction,incidentLink} from './incident-ui.js';
 import {eventLink} from './event-options.js';
@@ -794,7 +795,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.36')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.37')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
@@ -1126,6 +1127,7 @@ async function route(key){
     case 'poseClear':case 'poseSave':return storyChoice(next=>savePose(next,k,a==='poseClear'),'Room details');
     case 'nearby':nearby();break;
     case 'network':if(s)return showNetwork(s,key);break;
+    case 'townMap':if(s)return townMap(s,key);break;
     case 'characters':return characters(s);
     case 'promises':case 'newPromise':case 'reviewPromise':case 'editPromise':case 'storePromise':case 'finishPromise':
       return promisesAction(s,key,storyChoice,()=>s);

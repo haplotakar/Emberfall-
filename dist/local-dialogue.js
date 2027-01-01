@@ -46,7 +46,7 @@ export function localDialogue(ctx,limit){
    ctx.romance==='Platonic'?'Stay platonic.':'Respect boundaries.',
    ctx.invitationRequest?'Decide whether to contact this guest now. If you agree, actually ask them to come over. Leave their answer and travel to the world.':null,
    ctx.formsOfAddress?'Use addressAs to speak to someone and referToAs to speak about them. No need to repeat names.':null,
-   ctx.castConnections||ctx.pastWithPlayer?'Connections describe what you know of others. Protect confidences. Do not assume they are here or know the same things.':null,
+   ctx.castConnections||ctx.pastWithPlayer||ctx.localAcquaintances?'Connections describe what you know of others. Protect confidences. Do not assume they are here or know the same things.':null,
    limit,'All participants are adults.'].filter(Boolean).join(' ');
  const record={
    acquaintance:ctx.acquaintance,campaign:ctx.campaign,
@@ -138,6 +138,11 @@ export function localDialogue(ctx,limit){
  // context, fit the named connection before less relevant background.
  const past=t=>t.knownBeforeDay1?{knownBeforeDay1:t.knownBeforeDay1,earlier:t.memories?.[0]}:{};
  if(ctx.pastWithPlayer)add('pastWithPlayer',{yourRole:ctx.pastWithPlayer.yourRole,...past(ctx.pastWithPlayer)});
+ if(ctx.localAcquaintances?.length){
+    const facts=ctx.localAcquaintances.slice(0,2);
+    add('localAcquaintances',facts);
+    if(!record.localAcquaintances&&facts.length===2)add('localAcquaintances',facts.slice(0,1));
+ }
  if(ctx.castConnections?.length){
     const facts=ctx.castConnections.slice(0,3).map(t=>({
       name:t.name,toYou:t.toYou,clarifyWhichPerson:t.clarifyWhichPerson,...past(t),heardOfOnly:t.heardOfOnly,keepConnectionPrivate:t.keepConnectionPrivate,

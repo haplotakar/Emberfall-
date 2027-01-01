@@ -3,6 +3,7 @@ import {asRemembered,playerLine} from './memory-names.js';
 import {roleNote} from './relationship-titles.js';
 import {activityContext as currentPastime} from './pastimes.js';
 import {peerContext} from './peer-bonds.js';
+import {localKnowledge} from './town-links.js';
 import {castKnowledge,castGuidance,connectionAnswer,playerKnowledge} from './cast-links.js';
 import {townAt,currentTown,townInfo,townOf,localLocations} from './locality.js';
 import {contactRequest,contactAnswer,knownToPlayer,labelFor} from './connections.js';
@@ -408,6 +409,7 @@ export function dialoguePrompt(s,r){
   const hiddenCouple=!r.quiet&&r.witnesses.length>1&&discreet(s,r.id);
   const c=shieldBackground(s,r.id,inCostume(cast[r.id],garment(s,r.id))),p=s.people[r.id],romantic=!hiddenCouple&&eligible(s,r.id);
   const connections=castKnowledge(s,r),withPlayer=playerKnowledge(s,r);
+  const neighbors=localKnowledge(s,r.id,r.input,!!r.quiet||r.witnesses.length===1);
   const identity={
     name:c.name,age:c.age,role:c.role,gender:c.gender,pronouns:c.pronouns,
     personality:c.voice,style:c.style,archetype:c.dere,traits:vibeOf(s,r.id)[0],
@@ -440,9 +442,9 @@ export function dialoguePrompt(s,r){
   const formsOfAddress=addressHints(s,r);
   const relay=r.relay?' Decide whether to contact the guest in invitationRequest. If you agree, actually ask them to come over this turn. Show the call or text in your own words, or report what you did if on the phone. The guest decides. Leave their reply and journey to the world.':'';
   const group=r.exchange?' This is a group conversation. roomExchange contains only words and actions heard or seen here. Follow your role in it. Respond to the last speaker as appropriate. Leave the player and all other roles to them.':'';
-  return [{role:'system',content:instructions+(formsOfAddress?addressRule:'')+relay+scene+(personal.lifeStory?' lifeStory is your recollection. Use relevant memories naturally. Respect their date, source and privacy. Do not bring up unrelated events.':'')+subtext+continuity+group+(connections||withPlayer?castGuidance:'')},
+  return [{role:'system',content:instructions+(formsOfAddress?addressRule:'')+relay+scene+(personal.lifeStory?' lifeStory is your recollection. Use relevant memories naturally. Respect their date, source and privacy. Do not bring up unrelated events.':'')+subtext+continuity+group+(connections||withPlayer||neighbors?castGuidance:'')},
     {role:'user',content:JSON.stringify({
-      characterCard:shieldBackground(s,r.id,identity),castConnections:connections,pastWithPlayer:withPlayer,formsOfAddress,voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
+      characterCard:shieldBackground(s,r.id,identity),castConnections:connections,localAcquaintances:neighbors,pastWithPlayer:withPlayer,formsOfAddress,voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
       yourHome:homeContext(s.config,r.id),
       town:onReturn?'In transit':townInfo(s.config,ownTown)?.city,
       country:onReturn?undefined:townInfo(s.config,ownTown)?.country||undefined,

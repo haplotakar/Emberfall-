@@ -2,6 +2,8 @@ import {$,btn,choice,icon,esc,panel} from './ui.js';
 import {network,castName,edge,mapCategories} from './relationship-map.js';
 import {dressed} from './wardrobe.js';
 import {portrait} from './screen.js';
+import {townOf} from './locality.js';
+import {populationIn} from './population.js';
 import {knownToPlayer} from './connections.js';
 const card=id=>id==='player'?'player':'who:'+id;
 const link=(id,view='story',filter='all',page=0,other='')=>['network',id,view,filter,page,other].join(':');
@@ -10,7 +12,13 @@ const point=(i,n)=>{
  return {x:(50+38*Math.sin(theta)).toFixed(2),y:(50-37*Math.cos(theta)).toFixed(2)};
 };
 function diagram(s,m,view){
- const key=e=>link(m.focus,view,m.filter,m.page,e.id);
+ return connectionWheel(m,{
+   nameOf:id=>castName(s,id),face:id=>portrait(dressed(s,id)),
+   actionFor:e=>e.id===m.focus?card(e.id):link(m.focus,view,m.filter,m.page,e.id),
+   turn:n=>link(m.focus,view,m.filter,n)
+ });
+}
+export function connectionWheel(m,{nameOf,face,actionFor,turn}){
  const cells=m.visible.map((e,i)=>({...e,...point(i,m.visible.length)}));
  const line=(a,b,kind,secondary)=>'<line x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" class="netStroke tone-'+kind+(secondary?' peer':'')+'"/>';
  const center={x:50,y:50,id:m.focus,kind:'center',label:m.focus==='player'?'You':'In focus'};
@@ -21,13 +29,13 @@ function diagram(s,m,view){
    return '<path d="M'+a.x+' '+a.y+' Q'+cx+' '+cy+' '+b.x+' '+b.y+'" fill="none" class="netStroke peer tone-'+kind+'"/>';
  }).join('');
  const nodes=[center,...cells].map((e,i)=>{
-   const name=castName(s,e.id),action=i?key(e):card(e.id),title=i?name+' · '+e.label:'Open '+name;
+   const name=nameOf(e.id),action=actionFor(e),title=i?name+' · '+e.label:'Open '+name;
    return '<button type="button" class="netPerson tone-'+e.kind+'" data-act="'+esc(action)+'" aria-label="'+esc(title)+'" style="left:'+e.x+'%;top:'+e.y+'%">'+
-      portrait(dressed(s,e.id))+'<b>'+esc(name.split(/\s+/)[0])+'</b><small>'+esc(e.label)+'</small></button>';
+      face(e.id)+'<b>'+esc(name.split(/\s+/)[0])+'</b><small>'+esc(e.label)+'</small></button>';
  }).join('');
  const pages=m.pages<=1?'':'<div class="netPages">'+
-   btn(link(m.focus,view,m.filter,m.page-1),'Previous','back','',!m.page?'disabled':'')+
-   '<small>'+(m.page+1)+' of '+m.pages+'</small>'+btn(link(m.focus,view,m.filter,m.page+1),'Next','chev','',m.page+1===m.pages?'disabled':'')+'</div>';
+   btn(turn(m.page-1),'Previous','back','',!m.page?'disabled':'')+
+   '<small>'+(m.page+1)+' of '+m.pages+'</small>'+btn(turn(m.page+1),'Next','chev','',m.page+1===m.pages?'disabled':'')+'</div>';
  return '<div class="netWheel"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+
     '<circle cx="50" cy="50" r="37.5" class="orbit"/><circle cx="50" cy="50" r="22" class="orbit"/>'+cross+map+'</svg>'+nodes+'</div>'+pages;
 }
@@ -70,7 +78,10 @@ export function showNetwork(s,key){
     '<div class="netRows">'+m.visible.map(row).join('')+'</div>':empty;
  const switcher=director?btn(link(focus,'story'),'Return to my view','eye','secondary'):
    btn(link(focus,'director'),'Reveal private ties','lock','secondary');
- panel('Relationship map',header+search+'<section id="mapBody">'+content+'</section>',
+ const wider=director&&s.config.atlas&&(focus==='player'||populationIn(s,townOf(s.config,s.config.cast[focus])))?
+   choice(focus==='player'?'townMap:directory':'townMap:cast:'+focus,'Town connections',
+     focus==='player'?'Follow friends of friends and off-screen introductions.':'See who '+name+' knows outside the cast.','network',icon('chev',16)):'';
+ panel('Relationship map',header+search+'<section id="mapBody">'+wider+content+'</section>',
    switcher+btn('characters','Cast','group','primary'),parent);
  const box=$('#mapSearch'),results=$('.netResults');
  const selectedFilter=$('.netFilters [aria-pressed=true]');

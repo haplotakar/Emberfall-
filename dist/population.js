@@ -277,8 +277,9 @@ function advanceRegular(pop,end,romantic){
  // thousands of identical records just because someone arrived elsewhere.
  pop.now=end;pop.count=count;
 }
-export function scanResidents(pop,fn){
- for(let g=0;g<interval;g++){
+export function scanResidents(pop,fn,first=0,limit=interval){
+ for(let n=0;n<Math.min(interval,limit);n++){
+   const g=(first+n)%interval;
    const page=loadPage(pop,g);
    for(let i=0;i<page.length;i+=width){
      const id=g+i/width*interval;

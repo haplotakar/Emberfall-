@@ -1,6 +1,7 @@
 import {carryExperience} from './decisions.js';
 import {residentLook} from './resident-look.js';
 import {linkPair} from './peer-bonds.js';
+import {bringTownTies} from './town-links.js';
 import {introduceByName,labelFor,setStartingCommitment} from './connections.js';
 import {currentTown,local} from './locality.js';
 import {activePopulation,student,faculty,peerStages} from './population.js';
@@ -130,6 +131,7 @@ export function introduce(s,c,{duration=60,announce=true,source='encounter',visi
  if(!p.noRomance&&sc.newRomance!==false&&sc.focus.length<(sc.dynamic==='single'?1:sc.dynamic==='triangle'?2:64))sc.focus.push(id);
  if(visitor){
     const pop=activePopulation(s);
+    bringTownTies(s,id,visitor,linkPair,memory);
     pop.linked[visitor.id]=id;
     p.life.energy=visitor.energy;
     p.life.localHistory={arrived:visitor.arrived,district:visitor.district,skill:visitor.skill,morale:visitor.morale,rank:visitor.rank};

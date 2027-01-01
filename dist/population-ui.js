@@ -129,6 +129,7 @@ function townPerson(s,id,where,page,age,source,inspecting=false){
       '<p>'+esc(card.task)+'. '+esc(card.why)+'</p>'+
       '<p>Personal project · '+esc(card.interest)+'</p>'+
       (card.contact?note('Regular contact · '+(titleFor(peerStages[card.peerStage],{gender:card.contactGender})||peerStages[card.peerStage])):'')+
+      choice('townMap:resident:'+route,'Town connections','Director view · Explore the people they know.','network',arrow)+
       '<h3>Recent activity</h3>'+rows(card.history)+
       (log.length?'<h3>Highlights this week</h3>'+rows(log):'')+
       note('A short history rolls forward for seven game days. Skills, savings and relationships can last longer.'),'','resident:'+route);

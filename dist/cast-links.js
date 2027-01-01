@@ -1,5 +1,6 @@
 // A design is one pair of stable world identities. guest0 is only a seat in
 // a particular scene. The two live perspectives below are stored separately.
+import {localAnswer} from './town-links.js';
 import {checkPast,pastFacts,pastAnswer,asksAboutPast} from './shared-past.js';
 import {snapshot} from './snapshot.js';
 import {titleFor} from './relationship-titles.js';
@@ -384,7 +385,8 @@ export function connectionAnswer(s,id,input,privateTurn){
     const answer=pastAnswer(c.playerPast,s.config.player,c,true,input,true);
     if(answer)return answer;
  }
- if(!hits.length||!past&&!/\b(?:who(?:’s|'s| is| was)|how (?:do|did) you (?:know|meet)|(?:do|did) you know|what do you know about|tell me about|are you (?:and|friends with|related to))\b/i.test(input))return;
+ if(!hits.length)return localAnswer(s,id,input,privateTurn);
+ if(!past&&!/\b(?:who(?:’s|'s| is| was)|how (?:do|did) you (?:know|meet)|(?:do|did) you know|what do you know about|tell me about|are you (?:and|friends with|related to))\b/i.test(input))return;
  if(hits.length>1&&hits.every(x=>x.ambiguous))return 'Which one did you mean?';
  if(hits.length!==1)return;
  const {name,tie,role,peer}=hits[0];

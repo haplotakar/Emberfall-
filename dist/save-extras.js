@@ -44,7 +44,7 @@ export function validateExtras(s,valid,defaults=[]){
  const sc=s.scene,phone=s.phone;
  validatePersonal(s,valid,actor);
  valid(validPairs(s,actor));
- if(s.lifeOptions!=null)valid(map(s.lifeOptions)&&['gifts','society','changes'].every(k=>s.lifeOptions[k]==null||typeof s.lifeOptions[k]==='boolean'));
+ if(s.lifeOptions!=null)valid(map(s.lifeOptions)&&['gifts','society','changes','townGrowth'].every(k=>s.lifeOptions[k]==null||typeof s.lifeOptions[k]==='boolean'));
  valid(validCampaign(s,actor));
  valid(validThreads(s,actor,stage));valid(validIncidents(s,actor,stage));
  valid(validGifts(s,actor));valid(validCommunity(s,actor));

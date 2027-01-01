@@ -1,6 +1,7 @@
 import {blocksRomance,linkPair} from './cast-links.js';
 export {linkPair};
 import {titleFor} from './relationship-titles.js';
+import {validContacts,validTownStory} from './town-links.js';
 import {seedOf} from './names.js';
 import {townOf,townInfo,local} from './locality.js';
 import {peerStages,peerOf} from './population.js';
@@ -62,6 +63,7 @@ export function checkPeerLinks(s,valid){
  const positive=n=>Number.isSafeInteger(n)&&n>0;
  for(const [id,p] of Object.entries(s.people)){
    const {connections,partnerId,localHistory:h,peer}=p.life;
+   valid(validContacts(s,id));
    if(partnerId!==undefined)valid(typeof partnerId==='string'&&connections?.[partnerId]?.stage>=5&&s.people[partnerId]?.life.partnerId===id);
    const card=s.config.cast[id];
    if(h)valid(card.residentId!==undefined&&Number.isSafeInteger(h.arrived)&&h.arrived>=0&&h.arrived<=s.time&&typeof h.district==='string'&&h.district.length<=500&&
@@ -77,6 +79,7 @@ export function checkPeerLinks(s,valid){
      valid(other!==id&&match&&r&&positive(r.stage)&&r.stage<peerStages.length&&positive(r.turns)&&positive(r.days)&&r.days<=r.turns);
      valid(Number.isSafeInteger(r.at)&&Number.isSafeInteger(r.since)&&r.at>=r.since&&r.since>=0&&r.at<=s.time);
      valid(['at','since','turns','days','stage'].every(k=>r[k]===match[k]));
+     valid(validTownStory(s,id,other,r.townStory,match.townStory));
      if(r.stage>=5)valid(partnerId===other);
    }
  }

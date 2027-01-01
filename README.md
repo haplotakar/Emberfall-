@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Calls, visits and family dialogue in 0.3.27
+
+Try “Can you come over?” on a call, use **Invite here** in a text, or ask “Kaede, can you call your mom and invite her over?” A confirmed visit becomes a calendar entry with an origin-based ETA and a fixed meeting room. The guest travels on the world clock. Tap the arrival notice for **Plans** or end the call and choose **Wait for …**. **Record a visit** can recover an agreement from an old scene without replaying old calls. A companion can invite a relative without handing out a phone number.
+
+**Characters → What they call people** gives each speaker separate wording for talking to and about someone. Family links provide defaults such as “Mom” and “my mom.” Use **Only in private** to keep a nickname out of groups. The same editor under **Edit world** sets future defaults. The preferences use world identities and leave past dialogue and card names unchanged.
+
 ## Local incident dialogue in 0.3.26
 
 When a player speaks or acts during an incident, Android now sends the exact visible line as the local model’s last message. This helps it distinguish a new question from a bystander’s earlier words. The scene, speaker’s knowledge, and any recalled memories travel separately as reference material. Earlier dialogue pairs keep their actual speakers. The change also applies when collecting a background turn. The local phone and text formats are unchanged.
@@ -235,6 +241,8 @@ The first local build creates a private development signing key in `$TOOLS/test.
 
 ## Tests
 
+See the [app audit](docs/app-audit.md) for the release baseline, reproduced issues and verification results.
+
 Use Node.js 24. For full hybrid coverage, build the APK or run `bash engine/build.sh` first. No paid API call is required. The browser suites use Playwright with Chromium installed at `/usr/bin/chromium`. They load the static assets through an isolated test origin with external traffic blocked. The speaker and portrait tests use test doubles. The sample saves under `test/` exercise compatibility with older installs.
 
 ```sh
@@ -251,6 +259,10 @@ for suite in incident-chat incident-offline incidents staged-incident story-thre
   node "test/$suite.cjs" || exit 1
 done
 ```
+
+Run `node test/visit-upgrade.cjs PATH`, `node test/visit-calls.cjs PATH` and `node test/family-visit.cjs PATH` with extracted 0.3.26 assets. These cover an old missed visit, a call in progress, closing during a reply, cancellation, a relayed invitation, arrival and rewind. `node test/addressing.cjs` exercises the scene and world editors and a call to a parent on a mobile viewport. The test bridge blocks external traffic.
+
+For optional local inference, run `node test/local-visits.mjs HOST_RUNNER MODEL OUTPUT` with a compatible GGUF. Use `node test/local-visits.mjs replay unused OUTPUT` to replay the saved model answers against identical prompts.
 
 Run `node test/incident-signals.cjs PATH` with 0.3.24 or 0.3.25 assets to test a public offer, a private hold, editing the signal, reload and a confirmed call.
 

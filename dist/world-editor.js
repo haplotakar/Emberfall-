@@ -9,6 +9,7 @@ import {linksOf,keepLinks,withLinks,applyConnection,touching,sceneCards,scenePai
 import {sceneHistory,withScenePast} from './past-ui.js';
 import {duration} from './shared-past.js';
 import {familyButton,openFamily} from './family-ui.js';
+import {designNames,namesLink,openNames} from './addressing-ui.js';
 import {openLinks,linkButton} from './links-ui.js';
 import {list,loadStory,worldCast,saveWorldCast} from './store.js';
 import {worldId,worldKey,defaultLimit,startingCard,defaultCard,inWorld,matchCard,prepareCast,addToScene} from './world-cast.js';
@@ -65,7 +66,7 @@ function render(message='',focus=-1){
    choice('wc:sceneTools','Update saved scene','Add family and shared memories to “'+scene+'”.','hourglass',icon('chev',16),'tieDoor')+
    '<div class="castHeading"><h3>Default characters</h3><span>'+cards.length+' / '+limit+'</span></div>'+
    secondary(subtitle)+(message?'<div class="castNotice" role="status">'+icon('check',17)+esc(message)+'</div>':'')+
-   (cards.length?linkButton('wc:links',cards):'')+
+   (cards.length?linkButton('wc:links',cards)+namesLink('wc:names'):'')+
    (canAdd?familyButton('wc:family'):'')+
    (cards.length>5?searchBox:'')+
    (cards.length?'<div class="defaultList">'+rows+'</div><small id="noDefaults" hidden>No matches.</small>':
@@ -194,6 +195,14 @@ export async function worldAction(key){
       if(owner===editor)sceneTools('Shared past applied to '+source.scene.title+'.');
       return;
    }
+   if(action==='names')return openNames(designNames(source.config.player,cards),{
+      defaults:true,done:()=>render(),
+      async save(from,changed){
+         const updated=owner.record.cards.map(c=>c.worldKey===changed.worldKey?changed:c);
+         if(!await persist(owner,updated))throw Error('Reopen Edit world to see the latest changes.');
+         return designNames(source.config.player,updated);
+      }
+   });
    if(action==='family'){
       const setup=prepareCast(source.config,cards,true);
       if(setup.skipped.length)throw Error('Resolve the skipped defaults before adding relatives.');

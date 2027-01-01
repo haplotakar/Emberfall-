@@ -16,6 +16,10 @@ import {cast,activity,add,memory,adjust,spots,advance,present} from './world.js'
 import {bankFor,heardWords} from './recall.js';
 import {speakerMemory} from './memory.js';
 import {characterLine} from './offline.js';
+import {areaKey} from './rooms.js';
+import {visitAsk} from './visit-language.js';
+import {thirdPartyAsk,spokenInvitation} from './visit-calls.js';
+import {addressFor} from './addressing.js';
 import {proposeFromOpening} from './plans.js';
 import {eligible} from './romance.js';
 import {socialCues,offeredName} from './social-cues.js';
@@ -174,11 +178,13 @@ export function dial(s,id,viaModel=false){
  event(s,'Calling '+labelFor(s,id)+'…');
  const latest=thread(s,id).at(-1);
  const justSpoke=latest?.tag==='call'&&s.time-latest.time<20;
+ const vocative=addressFor(s,id,'player');
+ const name=vocative.special?vocative.direct:p.knownName;
  const hello=justSpoke?(c.style==='Formal'?'I’m still here. Go ahead.':c.style==='Wry'?'That was quick. What did we miss?':'Hey, did we get cut off?'):
     /sleep|rest/i.test(task)?'Mm… hello? Is everything okay?':
     c.style==='Formal'?'This is '+c.name+' speaking. How can I help?':
     c.dere==='Tsundere'?'Yeah, I’ve got a minute.':c.dere==='Dandere'?'Hi… Is the sound okay?':c.style==='Direct'?'I’m here. Go ahead.':
-    p.knownName?'Hey, '+p.knownName+'. What’s up?':'Hello? This is '+c.name+'.';
+    name?'Hey, '+name+'. What’s up?':'Hello? This is '+c.name+'.';
  firstLine(s,id,hello,'call');return true;
 }
 export function answerCall(s){
@@ -281,7 +287,7 @@ export function phoneTake(s,r,n){
 }
 // The same apology or boundary matters across all three channels. Keep
 // simulations authoritative without supplying a script to the actor.
-function contactAnswer(s,id,text,mode,requests,answer,visibleAction,delayed){
+function contactAnswer(s,id,text,mode,requests,answer,visibleAction,delayed,inviteAt){
  const p=s.people[id],cues=socialCues(text);
  let line='',fixed=false;
  if(cues.insult){
@@ -306,13 +312,14 @@ function contactAnswer(s,id,text,mode,requests,answer,visibleAction,delayed){
     p.topics[mode]=(p.topics[mode]||0)+1;
  }
  const reply=line?phoneLine(line,mode):requests.viaModel?'':phoneReply(s,id,text,mode);
- answer(s,id,text,reply,requests,{quiet:true,channel:mode,fixed,visibleAction,delayed});
+ answer(s,id,text,reply,requests,{quiet:true,channel:mode,fixed,visibleAction,delayed,inviteAt});
 }
 export function finishContactTurn(s,parsed,requests,answer,dialoguePrompt){
  const active=connected(s);
  if(active?.mode!=='call')return false;
  const {id,mode}=active;
- const spoken=parsed.spoken.join(' ').trim();
+ const invited=parsed.invited||(!parsed.spoken.length&&spokenInvitation(s,id,parsed.actions));
+ const spoken=invited?(invited.spoken||'The caller asks you to come over now.'):parsed.spoken.join(' ').trim();
  if(!spoken&&parsed.actions.some(x=>/^(?:i\s+)?(?:hang up|end the call)[.!]?$/i.test(x))){
    s.turn++;return endCall(s);
  }
@@ -337,7 +344,7 @@ export function finishContactTurn(s,parsed,requests,answer,dialoguePrompt){
  s.turn++;
  const row=add(s,'you',spoken,{segments:parsed.segments});
  markPhone(s,row,id,mode);
- contactAnswer(s,id,spoken,mode,requests,answer,parsed.actions.join(' '));
+ contactAnswer(s,id,spoken,mode,requests,answer,parsed.actions.join(' '),undefined,invited);
  for(const request of requests)request.prompt=dialoguePrompt(s,request);
  advance(s,exchangeMinutes(s,spoken));
  return true;
@@ -345,11 +352,18 @@ export function finishContactTurn(s,parsed,requests,answer,dialoguePrompt){
 
 // A text is a separately composed, literal message. It never enters the
 // scene parser or the list of witnesses to speech or actions in the room.
+export function rememberInviteSpot(s,sent){
+ if(visitAsk(sent.text,'player')||thirdPartyAsk(sent.text))sent.inviteAt={place:s.place,room:areaKey(s)};
+}
 export function sendText(s,sms,requests,answer,dialoguePrompt,visibleAction){
  if(!validText(s.config,sms)||!hasNumber(s,sms.id))throw Error('Exchange numbers before sending a text.');
  const id=sms.id,input=sms.text.trim();
  markPhone(s,add(s,'you',input),id,'text');
- if(waitToRead(s,id,s.phone.book.at(-1)))return;
+ const sent=s.phone.book.at(-1);
+ if(waitToRead(s,id,sent)){
+   rememberInviteSpot(s,sent);
+   return;
+ }
  contactAnswer(s,id,input,'text',requests,answer,visibleAction);
  const remote=requests.at(-1);
  remote.prompt=dialoguePrompt(s,remote);
@@ -368,7 +382,10 @@ export function continuePhone(s,lead,requests,answer,dialoguePrompt){
    if(!batch)throw Error('They haven’t caught up with these messages yet.');
    for(const m of batch)delete m.queued;
    const text=batch.map(m=>m.text).join('\n').slice(-1800);
-   contactAnswer(s,id,text,'text',requests,answer,undefined,delayedContext(batch));
+   const delivery=delayedContext(batch);
+   const last=batch.findLast(row=>row.inviteAt);
+   if(last)delivery.at=last.inviteAt;
+   contactAnswer(s,id,text,'text',requests,answer,undefined,delivery);
  }
  const last=requests.at(-1);last.prompt=dialoguePrompt(s,last);
 }

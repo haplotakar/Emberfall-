@@ -62,6 +62,26 @@ In modern settings, open the phone and tap its gear. **Immediate replies** keeps
 - **Groups → New group** needs two to eight contacts. Each reader has their own availability. Pick who should write the next AI text. The request uses the group transcript and the speaker’s public details. It excludes their direct messages and private memory search. **Invite** proposes a public meetup. People can be busy or have to change plans. Travel there yourself.
 - The picture button can share scenery, your character portrait when available or a photo you pick. The in-game phone keeps the most recent 16 pictures per story. Full backups and rewind records may also contain them. Only the caption goes to the dialogue model. Describe what you want the character to notice. A picture-free backup leaves the caption in the conversation.
 
+## Invite someone over
+
+On a call or in a private text, tap **Invite here**. Edit the draft if you like, then send it. You can also just ask, “Could you come over now?” Use a specific time for a later meeting. Only the words you speak go through the call. You can write an action such as *I call Kaede.* before your question if you have her number.
+
+- “Here” means the place and room you invited them to, even if you move before they reply. If you want them to meet you at home instead, name your place.
+- Ask a friend, “Kaede, can you call your mom and invite her over?” Her mom needs a character card and a family link to Kaede. Kaede can reach her through that connection even if you don’t have her number. You still need to exchange numbers to call her yourself.
+- A confirmed visit shows the guest, destination and ETA. Tap it for **Plans**. A refusal, unanswered call or scheduling conflict leaves the guest where they are. You can ask for an update if a friend has only said they’ll call.
+- End your call, keep playing, or choose **Wait for …** to advance the game clock to the next arrival in this room. If you leave, the guest normally waits up to an hour at the agreed spot. A message alone never moves your player.
+- Tapping **Hang up** during an invitation lets the reply finish first. The stop button can still interrupt it. A visit doesn’t require another model reply.
+
+For an invitation already accepted in an older scene, or an agreement the game missed, open **+ → Plans → Record a visit** in the meeting room. Choose who invited the visitor and who agreed to come. Review the ETA and tap **Start their trip**. It starts now, leaves your earlier conversation intact and sends no new request. Use **Plans** to edit or cancel.
+
+## What they call people
+
+Open **+ → Characters**, select someone and tap **What they call people**. Pick the person they’re talking to. **Speaking to them** sets the direct name, such as “Mama.” **Talking about them** sets a phrase like “my mom.” The preview shows both. Tap **Save names**. **Use defaults** followed by **Save names** removes that pair’s override.
+
+Existing family roles supply **Mom**, **Dad**, **Sis** and **Bro**. A friend who knows your family can say “your mom” or “your brother.” Each speaker gets their own choices. Turn on **Only in private** for a nickname that belongs in one-to-one conversations. In a group they’ll use the usual name or family title.
+
+Use **Edit world → What they call people** to set defaults for new scenes. Changes on a live character’s profile stay in that story. **Your character → What you call people** lets you address people by your own nicknames. You still write your own words. Names on cards, phone labels and old conversations stay as they were.
+
 ## Test a world on your phone
 
 Open **Settings → Device test** from the welcome screen. Start with **12,000 local residents** and **16 detailed characters**. Tap **Run on this device** and leave Emberfall in the foreground. When it says **Reload verified**, note **Typical turn with saving** and **Slower turn**. Try **50,000** and **64** to check the upper settings. Repeat on a cool phone with the same world type for a closer comparison.

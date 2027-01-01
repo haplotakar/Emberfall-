@@ -58,7 +58,13 @@ export function withLinks(cards,links){
 }
 export function keepLinks(cards){
  const members=new Set(cards.map(c=>c.worldKey));
- return withLinks(cards,linksOf(cards).filter(x=>members.has(x.to)));
+ return withLinks(cards,linksOf(cards).filter(x=>members.has(x.to))).map(c=>{
+    if(c.callNames){
+       c.callNames=c.callNames.filter(x=>x.to==='player'||members.has(x.to));
+       if(!c.callNames.length)delete c.callNames;
+    }
+    return c;
+ });
 }
 export function copyLinks(cfg,cards){
  const byKey=new Map(cards.map(c=>[c.worldKey,c.castLinks]));
@@ -76,9 +82,24 @@ function fieldsOK(x){
  return x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.kind==='string'&&Object.hasOwn(kinds,x.kind)&&typeof x.quiet==='boolean'&&safe(x.shared,600);
 }
 const both=(link,key)=>link.from===key||link.to===key;
+export function checkCallNames(card,self=card?.worldKey){
+ const rows=card?.callNames;
+ if(rows===undefined)return;
+ const spoken=v=>safe(v,44)&&v===v.trim()&&(!v||/^[\p{L}\p{M}\p{N} .'\u2019\-~·♡♥]+$/u.test(v)&&/[\p{L}\p{N}]/u.test(v));
+ const seen=new Set();
+ if(!Array.isArray(rows)||rows.length>64)throw Error('Check the list of names.');
+ for(const x of rows){
+   if(!x||!safe(x.to,320)||!x.to||x.to===self||seen.has(x.to)||typeof x.private!=='boolean'||
+       !spoken(x.direct)||!spoken(x.about)||!x.direct&&!x.about)
+      throw Error('Use a short name or family title, up to 44 characters.');
+   seen.add(x.to);
+ }
+}
 export function validateLinks(cards,player){
+ checkCallNames(player,'player');
  const byId=new Map(cards.map(c=>[c.worldKey,c]));
  for(const c of cards){
+   checkCallNames(c);
    if(c.playerFamily!==undefined&&(c.relation!=='family'||!safe(c.playerFamily,48)||!c.playerFamily.trim()))
      throw Error('Check the family role on '+c.name+'.');
    checkPast(c.playerPast,player||{age:99999,name:'Player'},c);

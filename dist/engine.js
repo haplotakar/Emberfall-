@@ -1,3 +1,5 @@
+import {actionCall} from './visit-calls.js';
+import {nextVisitor} from './visits.js';
 import {incidentTurn,characterBeat} from './incident-chat.js';
 import {aside} from './incident-intents.js';
 import {askGroup} from './group-messages.js';
@@ -29,7 +31,7 @@ import {dialoguePrompt} from "./dialogue.js";
 import {currentContact,motivation,openingWords,deliveredContact} from './initiative.js';
 import {meetingNow} from './plans.js';
 import {followThrough} from './commitments.js';
-import {acceptIncoming,continuePhone,connected,finishContactTurn,sendText,showText,canUsePhone,validText} from './phone.js';
+import {dial,acceptIncoming,continuePhone,connected,finishContactTurn,sendText,showText,canUsePhone,validText} from './phone.js';
 import {cast,ids,spots,items,begin,clock,day,add,adjust,advance,arrival,clamp,clue,grant,memory,note,observe,parseWait,present,travel} from './world.js';
 import {answer,targetOf,talk,settle} from './dialogue.js';
 
@@ -330,6 +332,17 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   const action=parsed.mode==='do';
   const finish=()=>{observe(s);return {s,requests};};
   if(action&&!s.trip&&!(inDanger(s)&&aside(visible)))observeBody(s,present(s),'player',parsed.actions,target||s.last);
+  if(!connected(s)&&action&&canUsePhone(s)&&!inDanger(s)&&!sms&&!routeKey){
+    const start=actionCall(s,parsed.actions);
+    if(start&&dial(s,start.guest,viaModel)){
+      if(!connected(s)||!parsed.spoken.length&&!start.invite){
+        s.turn++;return finish();
+      }
+      // A narrated invitation is shown as the player's original action.
+      // Only the invitation reaches the phone, never their thoughts.
+      if(start.invite&&!parsed.spoken.length)parsed.invited=start.invite;
+    }
+  }
   if(connected(s)){
     finishContactTurn(s,parsed,requests,answer,dialoguePrompt);
     for(const r of requests)notePlace(s,r.row,false);
@@ -428,6 +441,11 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   if(action&&!s.trip&&/\b(?:investigate|examine|follow|look into|trace|explore) (?:my |the )?(?:unusual signs|origins|family secret|true nature|hidden nature|identity clues?)\b/.test(a)&&investigate(s,'player'))return finish();
   if(missionTurn(s,action?parsed.actions.join(' '):visible,check,random,action))return finish();
   if(action){
+    const guest=/^(?:i )?wait (?:here )?(?:for|until) (?!\d)[^.!?]{1,86}$/.test(a)&&nextVisitor(s);
+    if(guest&&(!/\b(?:seconds?|minutes?|hours?|days?)\b/.test(a))&&
+       (a.includes(guest.id)||a.includes(labelFor(s,guest.id).toLowerCase().split(' ')[0])||/\b(?:them|her|him|the guest|my friend|the visitor)\b/.test(a))){
+      skip(s,guest.a.arrival-s.time,false);return finish();
+    }
     const duration=parseWait(a,s.time);
     if(duration){skip(s,duration,/\b(rest|sleep|nap)\b/.test(a));return finish();}
     if(/^(?:i )?roll\b/.test(a)){

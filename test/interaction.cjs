@@ -63,6 +63,8 @@ function bridge(){
   await click('settings');await click('ai');await p.locator('[data-field=key]').fill('fake-test-credential');await click('cloud');
   await send('Hello, world.');await waitJob();await reply('“Welcome.”');
   await click('settings');await click('export');
+  // Export reads the world cast asynchronously before calling the bridge.
+  await p.waitForFunction(()=>!!sessionStorage.getItem('save'));
   const save=await p.evaluate(()=>sessionStorage.save);assert.ok(save.includes('Welcome.'));assert.ok(!save.includes('fake-test-credential'));
   await click('worlds');
   const picker=p.waitForEvent('filechooser');await click('import');await (await picker).setFiles({name:'Emberfall.json',mimeType:'application/json',buffer:Buffer.from(save)});

@@ -16,6 +16,7 @@ import {spellCost,mayCast} from './magic.js';
 import {targetOf,talk,dialoguePrompt,answer} from './dialogue.js';
 import {roadside,moveRoom,leaveCompany,atDoor} from './world.js';
 import {audible} from './performance.js';
+import {thirdPartyAsk} from './visit-calls.js';
 import {laterPlan} from './plan-language.js';
 import {areaKey,mentionedRoom,roomTitle,areas} from './rooms.js';
 const flight='Dragon flight';
@@ -137,7 +138,7 @@ export function notePlace(s,row,reply=true,request=null){
 export function inviteTurn(s,row,target,requests){
  const text=row.text;
  notePlace(s,row,false);
- if(s.invite||s.trip||laterPlan(text)||!present(s).length)return false;
+ if(s.invite||s.trip||laterPlan(text)||thirdPartyAsk(text)||!present(s).length)return false;
  const canonicalText=canonical(text).replaceAll('*',''),id=targetOf(s,canonicalText,target);
  if(!present(s).includes(id))return false;
  const suggestion=surpriseRe.test(text)&&!noRe.test(text.replaceAll('’',"'"));

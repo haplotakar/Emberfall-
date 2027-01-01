@@ -6,14 +6,14 @@ import {publicMotion} from './memory.js';
 import {residentFace} from './resident-look.js';
 import {activityBar} from './pastime-ui.js';
 import {currentTown,townName,local} from './locality.js';
-import {displayFor,labelFor} from './connections.js';
+import {displayFor,labelFor,invitedRelative} from './connections.js';
 import {$,esc,btn,ib,icon} from './ui.js';
 import {queuedNote,phoneButton,notification,callBar,ringingCard} from './phone-ui.js';
 import {roomTitle} from './rooms.js';
 import {currentContact} from './initiative.js';
 import {replyChoices} from './topics-ui.js';
 import {relationshipChip} from './relationship-ui.js';
-import {planChip} from './plans-ui.js';
+import {planChip,waitButton} from './plans-ui.js';
 import {activePlans,currentProposal} from './agenda.js';
 import {backendName} from './conversation.js';
 import {connected,hasPhone} from './phone.js';
@@ -44,7 +44,7 @@ export function message(r,s,busy=false,beat=null,index=0){
   if(r.delivery==='pending')return '';
   if(r.delivery==='failed'){
     const action=s.lastReply&&s.log[s.lastReply.index]===r?'regenerate':s.lastReply?.retryNext&&s.log[s.lastReply.retryNext.index]===r?'retryNext':null;
-    return '<div class="undelivered" role="status"><div><b>'+esc(labelFor(s,r.who))+' · '+esc(backendName(r.source?.backend))+'</b><small>'+esc(r.problem||'No answer received.')+'</small>'+planChip(r)+'</div>'+
+    return '<div class="undelivered" role="status"><div><b>'+esc(labelFor(s,r.who))+' · '+esc(backendName(r.source?.backend))+'</b><small>'+esc(r.problem||'No answer received.')+'</small>'+planChip(r,s)+'</div>'+
       (!busy&&action?btn(action,'Retry','refresh','light'):'')+'</div>';
   }
   const visible=r.glance&&r.channel&&cast[r.who]?message({who:'narrator',time:r.time,literal:true,text:gestureLine(labelFor(s,r.who),r.glance)},s,busy):'';
@@ -61,7 +61,7 @@ export function message(r,s,busy=false,beat=null,index=0){
   const label=first&&r.source?btn('receipt:'+s.log.indexOf(r),backendName(r.source.backend),'','viaModel'):'';
   const metadata=(first?'<time>'+esc(clock(r.time))+'</time>'+label:'')+(last&&s.lastReply&&s.log[s.lastReply.index]===r?ib('regenerate','refresh','Regenerate reply','retry'):'');
   const connection=motion&&first?'<span>'+esc(labelFor(s,r.who))+'</span>':r.channel==='call'?'<span class="callMark">'+icon('phone',14)+' Call</span>':r.unsent?'<span>Only you</span>':'';
-  return visible+'<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(motion?'who:'+r.who:person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+connection+(r.target&&cast[r.target]?'<span>to '+esc(labelFor(s,r.target))+'</span>':'')+(who==='thought'?icon('lock',14):'')+metadata+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+(last?relationshipChip(s,r)+planChip(r)+placeChip(s,r)+buy:'')+'</div></article>';
+  return visible+'<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(motion?'who:'+r.who:person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+connection+(r.target&&cast[r.target]?'<span>to '+esc(labelFor(s,r.target))+'</span>':'')+(who==='thought'?icon('lock',14):'')+metadata+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+(last?relationshipChip(s,r)+planChip(r,s)+placeChip(s,r)+buy:'')+'</div></article>';
 }
 function askRoll(s){
   const q=s.pendingCheck;if(!q)return '';
@@ -121,7 +121,7 @@ export function refresh(s,mode,target,busy,ai,scroll=true){
   $('#app').classList.toggle('awaiting',!!s.pendingCheck||!!s.invite||ringing);
   $('#attached').innerHTML=queuedNote(s,ai);
   const lead=target&&here.includes(target)?target:here.includes(s.last)?s.last:!s.awaitAddress&&here.length===1?here[0]:null;
-  const prompt=ai&&lead&&!active&&!s.pendingCheck&&!s.trip&&!s.invite?btn('lead:'+lead,'Let '+labelFor(s,lead).split(' ')[0]+' lead','spark','pill'):'';
+  const prompt=ai&&lead&&!active&&!s.pendingCheck&&!s.trip&&!s.invite?btn('lead:'+lead,'Let '+(invitedRelative(s,lead)||labelFor(s,lead).split(' ')[0])+' lead','spark','pill'):'';
   const controls=[];
   if(ai&&s.config.atlas&&here.length&&!active&&!s.pendingCheck&&!s.trip&&!s.invite){
     if(here.length>1||!lead)controls.push(btn('nearby','Nearby','group','pill'));
@@ -142,7 +142,7 @@ export function refresh(s,mode,target,busy,ai,scroll=true){
   $('#suggestions').classList.toggle('sceneDeck',!!situation);
   if(situation)$('#suggestions').scrollLeft=0;
   const leadButton=!active&&!s.pendingCheck&&!busy&&!s.trip&&!s.invite?activeLead(s):'';
-  $('#suggestions').innerHTML=inScene||(busy&&inDanger(s)?'':gift+join+leadButton+replies+prompt+suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('')+controls.join(''));
+  $('#suggestions').innerHTML=inScene||(busy&&inDanger(s)?'':(busy?'':waitButton(s,'pill'))+gift+join+leadButton+replies+prompt+suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('')+controls.join(''));
   setMode(s,mode,target,ai,active);
   $('#send').innerHTML=icon(busy?'close':'send',21);
   $('#send').setAttribute('aria-label',busy?'Stop generation':'Send');

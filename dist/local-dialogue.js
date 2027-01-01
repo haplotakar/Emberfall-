@@ -44,6 +44,8 @@ export function localDialogue(ctx,limit){
    ctx.kind==='whisper'||ctx.kind==='shown text'?'A private exchange.':!remote?'Keep private matters to yourself.':null,
    ctx.departure?'Allow the goodbye.':null,ctx.travel?'Stay in transit.':null,
    ctx.romance==='Platonic'?'Stay platonic.':'Respect boundaries.',
+   ctx.invitationRequest?'Decide whether to contact this guest now. If you agree, actually ask them to come over. Leave their answer and travel to the world.':null,
+   ctx.formsOfAddress?'Use addressAs to speak to someone and referToAs to speak about them. No need to repeat names.':null,
    ctx.castConnections||ctx.pastWithPlayer?'Connections describe what you know of others. Protect confidences. Do not assume they are here or know the same things.':null,
    limit,'All participants are adults.'].filter(Boolean).join(' ');
  const record={
@@ -57,7 +59,7 @@ export function localDialogue(ctx,limit){
    agreements:ctx.currentMeeting&&!ctx.plansWithPlayer?.tentative?undefined:schedule(ctx.plansWithPlayer),
    outcome:trim(ctx.outcome,460),doNotRepeat:trim(ctx.avoidRepeating,230),
    nature:join([c.selfBelief,c.disclosure],240),
-   proposedTrip:ctx.proposedTrip,travel:ctx.travel
+   invitationRequest:ctx.invitationRequest,proposedTrip:ctx.proposedTrip,travel:ctx.travel
  };
  const latest={kind:ctx.kind,event:ctx.event};
  if(ctx.nearbyPhone)latest.nearbyPhone=ctx.nearbyPhone;
@@ -97,6 +99,10 @@ export function localDialogue(ctx,limit){
  const add=(key,value)=>{
     if(value&&length({...record,[key]:value,...latest})<=7100)record[key]=value;
  };
+ if(ctx.formsOfAddress){
+    const names=ctx.formsOfAddress.slice(0,4);
+    while(names.length&&!record.formsOfAddress){add('formsOfAddress',names.slice());names.pop();}
+ }
  if(ctx.incident){
     const x=ctx.incident;
     // Keep the current conflict and personal goal even if a large card

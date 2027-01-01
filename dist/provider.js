@@ -7,6 +7,8 @@ import {perform} from './performance.js';
 import {heardReply} from './inner-life.js';
 import {followThrough} from './commitments.js';
 import {deliveredContact} from './initiative.js';
+import {relayReply} from './visit-calls.js';
+import {useAddressNames} from './addressing.js';
 import {replyIntent} from './plans.js';
 import {notePlace} from './journey.js';
 import {phoneOpening,refreshText,phoneLine,markPhone} from './phone.js';
@@ -189,6 +191,7 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,deliv
   if(beats&&!row.channel)row.beats=beats;
   else delete row.beats;
   row.text=text;row.literal=true;row.source=source;delete row.delivery;delete row.problem;
+  useAddressNames(s,r,row);
   if(r.groupId)return deliverGroup(s,r,row,first);
   physicalReply(s,r,present(s),beats,first);
   if(delivery)applyPhoneReaction(s,r,row,delivery);
@@ -196,11 +199,12 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,deliv
     if(!row.phoneKey)markPhone(s,row,r.id,'text');
   }
   if(!r.side&&(!r.fixed||r.beforeDecision))replyIntent(s,r,row,!first);
+  const relayed=relayReply(s,r,row,source.backend==='builtin'&&!!r.relay);
   if(first&&r.initiative&&row.channel==='text')followThrough(s,r.id,'text','npc',r.contactPromise);
   if(first&&r.initiative&&!r.side)deliveredContact(s,r.id,r.outreachReason);
   if(!r.side)heardReply(s,r,row);
   if(row.channel)refreshText(s,row);
-  if(!r.side)notePlace(s,row,!r.departed&&!r.enRoute&&!row.channel&&!row.shownKey,r.travelRequest);
+  if(!r.side)notePlace(s,row,!relayed&&!r.relay&&!r.departed&&!r.enRoute&&!row.channel&&!row.shownKey,r.travelRequest);
   for(const id of r.witnesses){
     const p=s.people[id],updated=heardPerformance(s,id,r,row);
     if(first){

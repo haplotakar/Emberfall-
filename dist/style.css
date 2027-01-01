@@ -928,3 +928,15 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 @media(max-width:345px){.sceneBar .dangerChoice svg{display:none}.sceneBar .closeScene{min-width:32px;width:32px}}
 @media(max-height:550px){#suggestions.sceneDeck{display:block}#suggestions.sceneDeck .sceneIdeas{display:none}}
 .typingView #suggestions.sceneDeck{display:none}
+
+/* Names in dialogue */
+.nameEditor,.nameDirectory{display:flex;flex-direction:column;gap:12px;min-width:0}
+.nameDirectory{margin-top:12px;gap:8px}
+.nameDirection,.nameExample{background:#202634;border:1px solid #363e4b;border-radius:14px;padding:14px;overflow-wrap:anywhere}
+.nameDirection{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:.93rem}
+.nameDirection svg{color:var(--gold);flex:none}
+.nameDirection b:last-child{text-align:right}
+.nameEditor .pills{display:flex;gap:6px;flex-wrap:wrap;margin:0}
+.nameEditor .pill{min-height:42px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.nameExample{display:grid;gap:6px;font:1.1rem/1.4 Georgia,serif;color:#f5d6a6}
+.nameEditor .field{margin:0}

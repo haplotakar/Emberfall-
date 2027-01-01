@@ -14,7 +14,7 @@ export const byTime=(a,b)=>a.time-b.time;
 export const activePlans=(p,now)=>(p.arrangements||[]).filter(a=>openPlan(a)&&a.until>now).sort(byTime);
 export function currentProposal(p,t){
  const q=p.proposal;
- return q&&q.updated+720>=t&&(!q.time||q.time>=t-5)?q:null;
+ return q&&q.updated+(q.visit?60:720)>=t&&(!q.time||q.time>=t-5)?q:null;
 }
 export function savePlan(p,record,prior){
  if(!p.arrangements)p.arrangements=[];

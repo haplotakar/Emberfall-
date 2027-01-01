@@ -9,6 +9,7 @@ import {considerSurprises} from './surprises.js';
 import {recordHeard} from './life-story.js';
 import {reconcilePhysical} from './physical.js';
 import {heardName} from './memory-names.js';
+import {relativeTerm} from './addressing.js';
 import {weeklyAt,freeDay} from './weekly.js';
 import {returnActivity,returnStops} from './return-travel.js';
 import {participantTask,participating,endsAt} from './pastimes.js';
@@ -49,7 +50,8 @@ export function activity(id,t,s){
   if(meetingWithYou){
     const a=meetingWithYou;
     const other=p.knownName||'my contact';
-    const reason='Agreed to meet '+other+' at '+spots[a.place].name+' at '+clock(a.time)+'.';
+    const reason=a.visit?(a.invitedBy?cast[a.invitedBy]?.name||'A friend':other)+' invited me to '+locationLabel(s,a.place,a.room)+' for '+clock(a.arrival)+'.':
+       'Agreed to meet '+other+' at '+spots[a.place].name+' at '+clock(a.time)+'.';
     if(t<a.arrival)return [a.depart,null,'On the way to '+spots[a.place].name,reason];
     return [a.arrival,a.place,a.status==='kept'?'Spending time with '+other:'Waiting for '+other,reason];
   }
@@ -177,8 +179,15 @@ export function observe(s) {
     if(!s.trip&&a&&a.status==='confirmed'&&a.arrival<=s.time&&a.place===s.place&&(a.room||'main')===areaKey(s)){
       a.status='kept';a.metAt=s.time;p.met=true;feel(s,id,'met',a.title);
       if(s.outreach?.id===id&&s.outreach.reason==='waiting')delete s.outreach;
-      const fact='Met '+cast[id].name+' for '+a.title+' at '+locationLabel(s)+'.';
-      note(s,fact);memory(s,id,'I met '+(p.knownName||'my contact')+' for '+a.title+' as agreed at '+clock(a.time)+'.','important');
+      if(a.visit){
+        const spot=locationLabel(s),guest=cast[id].name;
+        note(s,guest+' joined you at '+spot+'.');
+        memory(s,id,'I met '+(p.knownName||'my contact')+' at '+spot+' at '+clock(s.time)+
+          (a.invitedBy?' after '+cast[a.invitedBy].name+' invited me over.':' as we agreed.'),'important');
+      }else{
+        note(s,'Met '+cast[id].name+' for '+a.title+' at '+locationLabel(s)+'.');
+        memory(s,id,'I met '+(p.knownName||'my contact')+' for '+a.title+' as agreed at '+clock(a.time)+'.','important');
+      }
       s.last=id;delete s.awaitAddress;
     }
   }
@@ -300,7 +309,10 @@ export function advance(s,minutes,witness=true){
       const enter=after.filter(id=>!before.includes(id)),exit=before.filter(id=>!after.includes(id));
       const movement=(list,verb)=>{
         if(!list.length||!witness)return;
-        const text=names(list)+' '+verb+(list.length===1?'s':'')+'.';
+        const visit=list.length===1&&meetingAt(s.people[list[0]],t);
+        const role=visit?.invitedBy&&relativeTerm(s,visit.invitedBy,list[0],false);
+        const subject=role?cast[visit.invitedBy].name.split(' ')[0]+'’s '+role:names(list);
+        const text=subject+' '+verb+(list.length===1?'s':'')+'.';
         if(minutes<=120)add(s,'event',text);
         else changes.push(text);
       };

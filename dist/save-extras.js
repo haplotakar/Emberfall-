@@ -97,6 +97,8 @@ export function validateExtras(s,valid,defaults=[]){
          a.formerPlace==null&&a.formerRoom==null&&stage(a.place)&&area(a.place,a.room))&&short(a.title,70)&&
          ['confirmed','kept','missed','cancelled'].includes(a.status)&&['manual','text','call','room'].includes(a.channel)&&['player','npc'].includes(a.from));
        valid(range(a.depart,a.created,a.time)&&range(a.arrival,a.time,a.time+10080)&&range(a.until,a.arrival,a.arrival+1440));
+       if(a.visit!=null)valid(a.visit===true);
+       if(a.invitedBy!=null)valid(a.visit&&actor(a.invitedBy)&&s.people[a.invitedBy]!==p);
        if(a.original!=null)valid(map(a.original)&&['player','npc'].includes(a.original.from)&&
          ['manual','text','call','room'].includes(a.original.channel)&&range(a.original.time,0,1e12));
        if(a.metAt!=null)valid(range(a.metAt,a.arrival,s.time));
@@ -105,6 +107,8 @@ export function validateExtras(s,valid,defaults=[]){
    }
    if(p.proposal){
      const q=p.proposal;
+     if(q.visit!=null)valid(q.visit===true&&q.time==null);
+     if(q.clarify!=null)valid(typeof q.clarify==='boolean');
      valid(map(q)&&(q.paused==null||typeof q.paused==='boolean')&&short(q.title,70)&&range(q.updated,0,s.time)&&['text','call','room'].includes(q.channel)&&['player','npc'].includes(q.from)&&
        (q.time==null||range(q.time,0,1e12))&&(q.place==null||stage(q.place)&&area(q.place,q.room))&&(!q.unmapped||short(q.unmapped,70))&&
        (q.nextDay==null||range(q.nextDay,0,2))&&(q.replace==null||range(q.replace,0,1e12)));
@@ -125,6 +129,7 @@ export function validateExtras(s,valid,defaults=[]){
      valid(map(e)&&range(e.key,last+1,phone.serial)&&actor(e.id)&&range(e.time,0,s.time)&&short(e.text,2500)&&
        (e.tag==='text'?(e.who===e.id||e.who==='you'):e.tag==='call'&&e.who==='event'));
      if(e.relationshipChange!=null)valid(e.tag==='text'&&e.who===e.id&&['dating','feelings'].includes(e.relationshipChange));
+     if(e.inviteAt!=null)valid(e.tag==='text'&&e.who==='you'&&map(e.inviteAt)&&(e.inviteAt.unmapped==='Removed from map'||stage(e.inviteAt.place)&&area(e.inviteAt.place,e.inviteAt.room)));
      if(e.visitPlace!=null)valid(stage(e.visitPlace)&&e.tag==='text'&&e.who===e.id);
      if(e.unread!=null)valid(e.unread===true&&e.tag==='text'&&e.who===e.id);
      if(e.shown!=null)valid(e.tag==='text'&&Array.isArray(e.shown)&&e.shown.length<=64&&new Set(e.shown).size===e.shown.length&&e.shown.every(id=>actor(id)&&id!==e.id));

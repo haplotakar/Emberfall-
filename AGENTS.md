@@ -1,0 +1,7 @@
+# Working on Emberfall
+
+- Read the build and test sections in README.md. There is no npm build or lint script. Use Node 24. Check JS with `node --check` and run `node --test test/*.test.mjs`. Build the Blood module first, following `engine/AGENTS.md`. The generated `dist/ember-core.js` stays out of Git.
+- Package against the existing Android toolchain and signing identity. Verify the APK with `test/verify.py` and set `APK_ASSETS` to the newly extracted assets for mobile checks. Keep binaries, local saves, credentials and signing files out of source control.
+- Use an isolated origin and the scripted Android bridge for mobile tests. A successful guest arrival alone is insufficient. Check the caller, exact room, clock, dialogue audience and phone-number ownership after a reload.
+- A release number appears in AndroidManifest.xml, the Settings screen and test/verify.py. Keep the version code increasing. Edit guide.mjs and run `node guide.mjs` to update the player guide.
+- When testing a backup, wait for the scripted Android export callback. Clicking Export starts an asynchronous world-cast read and does not mean the payload is ready.

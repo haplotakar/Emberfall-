@@ -238,6 +238,8 @@ export function reconcileRooms(s){
    if(item?.place&&item.room&&!areas(s,item.place).some(([k])=>k===item.room))item.room='main';
  };
  repair(s);
+ for(const entry of s.phone?.book||[])repair(entry.inviteAt);
+ for(const row of s.log||[])repair(row.inviting);
  for(const e of s.incidentIdeas||[])if(e.trigger&&(!s.config.locations?.[e.trigger.place]||!areas(s,e.trigger.place).some(([id])=>id===e.trigger.room)))delete e.trigger;
  for(const person of Object.values(s.people)){
    repair(person.visit);repair(person.proposal);

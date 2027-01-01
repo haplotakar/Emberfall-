@@ -161,3 +161,16 @@
 .smsPicture{display:block;width:min(225px,55vw);margin:0 0 6px;max-height:32dvh}
 #photoFile{max-width:100%}
 @media(max-width:400px){.phoneTabs button svg{display:none}.handset .smsFooter{gap:4px}.handset .smsFooter .primary{padding:9px}.smsMeta{gap:6px}.handset .smsName{gap:6px}.handset .smsName .face{height:35px;width:35px}}
+
+/* Phone invitations stay editable. The status opens the same calendar
+   from a call, text thread or conversation after hanging up. */
+.inCall small span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.inCall .inviteHere{color:#b2f2d9;min-height:44px;border-radius:24px;border:1px solid #5b897d;background:#244342;padding:7px 12px;gap:5px;font-size:.88rem;font-weight:650}
+.inCall .inviteHere svg,.visitChip svg{width:16px;height:16px;flex:none}
+.placeChip.visitChip span{white-space:pre-line}
+.placeChip.visitChip span::first-line{font-weight:650}
+.placeChip.visitChip{background:#193331;color:#bdebd8;border-color:#406b64;line-height:1.42;min-height:38px;max-width:100%;overflow-wrap:anywhere}
+.waitVisit{color:var(--gold);border-color:#7e694a;background:#362e28}
+.agendaCard .waitVisit{width:100%;margin-block:5px}
+@media(max-width:450px){.inCall .inviteHere{padding:6px 9px;font-size:.8rem}.inCall .inviteHere svg{display:none}.inCall .endCall{font-size:.8rem;padding-inline:10px}.inCall{gap:7px;padding-inline:8px}.inCall small{overflow:hidden;white-space:nowrap}}
+@media(max-width:365px){.inCall:has(.inviteHere) .face{display:none}.inCall .endCall svg{display:none}}

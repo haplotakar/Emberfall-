@@ -149,6 +149,8 @@ function cleanLinks(s,before,key,removed){
  const name=before.config.locations[key];
  for(const g of s.phone?.groups||[])if(g.invitation?.place===key&&(removed||isAddress(s.config,key)))delete g.invitation;
  for(const row of [...s.log,...(s.phone?.book||[])]){
+   if(removed&&row.inviteAt?.place===key)row.inviteAt={unmapped:'Removed from map'};
+   if(removed&&row.inviting?.place===key)delete row.inviting;
    if(row.visitPlace===key&&(removed||!isAddress(s.config,key)))delete row.visitPlace;
    if(removed&&row.planChange?.place===key)delete row.planChange;
    if(row.placeOffer&&(row.placeOffer.key===key||fold(row.placeOffer.name)===fold(name))){

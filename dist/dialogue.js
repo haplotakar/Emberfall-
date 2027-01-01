@@ -28,6 +28,9 @@ import {selfDescription,shieldBackground,knownRoots} from './identity.js';
 import {heardWords,searchBank,memoryTerms} from './recall.js';
 import {dialoguePins,sameMemory,heardPerformance,privateMemory} from './memory.js';
 import {areaKey,actorRoom,roomTitle,roomNotes,farewell} from './rooms.js';
+import {thirdPartyAsk,relayRequest,relayReply} from './visit-calls.js';
+import {dayTime} from './agenda.js';
+import {addressHints,addressRule,addressMatch,useAddressNames} from './addressing.js';
 import {playerIntent,planContext,planAnswer,meetingNow,playerTag,replyIntent} from './plans.js';
 import {holdConversation} from './world.js';
 import {perspective} from './perspective.js';
@@ -113,6 +116,11 @@ export function targetOf(s,str,target){
   const here=present(s);
   if(target&&here.includes(target))return target;
   let a=canonical(str).trim().replace(/^\*+|\*+$/g,'');
+  const greeting=a.match(/^(?:(?:hey|hi|hello|dear)[ ,]+)?([^,.!?]{1,46})(?:[,.!?]|$)/)?.[1];
+  if(greeting&&!/\b(?:my|your|her|his|their|our|i|call|tell|ask|where|who)\b/.test(greeting)){
+    const direct=addressMatch(s,'player',greeting,here);
+    if(direct)return direct;
+  }
   // A first name is an address only when it identifies one person.
   const names=ids.map(id=>[id,cast[id].name.trim().toLowerCase().split(/\s+/)[0]]);
   for(const [id,name] of names){
@@ -121,7 +129,7 @@ export function targetOf(s,str,target){
     a=a.replace(new RegExp('(?<![\\p{L}0-9])'+literal+'(?![\\p{L}0-9])','gu'),id);
   }
   const match=ids.find(id=>new RegExp('^(?:hey |hi |hello |dear )?'+id+'\\b|\\b(?:to|ask|tell|approach|whisper to|greet|at|hug|kiss|attack|punch|hit|give|thank|show|offer|pay|call|join|slap|with|toward|beside|beside the) '+id+'\\b').test(a));
-  if(match)return match;
+  if(match&&(!thirdPartyAsk(str)||here.includes(match)))return match;
   const direct=ids.find(id=>new RegExp('(?:^|[,!?]\\s*)'+id+'[.!? ]*$').test(a));
   if(direct)return direct;
   const byRole=here.find(id=>cast[id].role&&a.includes(cast[id].role.toLowerCase()));
@@ -166,7 +174,7 @@ function debt(s,id){
 }
 // A turn records a private context per listener. Only the visible event and a
 // speaker's own history are sent to an optional language model.
-export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action=false,channel=null,shown=false,initiative=false,side=false,motivation,questionTopic,visibleAction,delayed,audience,incidentTag,performance}={}){
+export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action=false,channel=null,shown=false,initiative=false,side=false,motivation,questionTopic,visibleAction,delayed,inviteAt,audience,incidentTag,performance}={}){
   const p=s.people[id],here=present(s);
   p.met=true;if(!channel){s.last=id;delete s.awaitAddress;}
   const spoken=channel?input:action&&!input.includes('*')?'':input.replace(/\*[^*]*\*/g,' ').trim();
@@ -175,7 +183,9 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
     fixed=true;
     if(decision.reply)reply=channel==='text'?decision.reply:'“'+decision.reply+'”';
   }
-  const intent=!incidentTag&&!decision&&!initiative&&!shown&&!s.invite&&(!action||input.includes('*')||/\b(?:ask|invite|agree|confirm|accept|cancel|suggest)\b/i.test(input))?playerIntent(s,id,channel==='text'?input:input.replace(/\*[^*]*\*/g,' ').trim(),channel):null;
+  const askedAloud=!channel&&action&&/\b(?:i )?(?:ask|tell|request) [^.!?]{1,60} (?:to |if )?(?:call|invite|phone|text|ring|message)\b/i.test(input);
+  const relay=!initiative&&!shown&&!s.trip&&relayRequest(s,id,askedAloud?input:spoken,inviteAt||delayed?.at);
+  const intent=!relay&&!incidentTag&&!decision&&!initiative&&!shown&&!s.invite&&(!action||input.includes('*')||/\b(?:ask|invite|agree|confirm|accept|cancel|suggest)\b/i.test(input))?playerIntent(s,id,channel==='text'?input:input.replace(/\*[^*]*\*/g,' ').trim(),channel,inviteAt||delayed?.at):null;
   const meeting=intent&&planAnswer(s,id,input,intent,channel);
   if(meeting){
     fixed=false;reply=meeting;p.topics.meetup=(p.topics.meetup||0)+1;
@@ -207,20 +217,22 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
   const verb=shown?null:channel==='text'?'texted':channel==='call'?'said over the phone':action?'acted':'said';
   const request={id,row,place:s.place,room:areaKey(s),history,important,input,action,quiet,witnesses,fixed,channel,shown,initiative,side,conversation,questionTopic,
     datingRequest:decision?.datingRequest,playerPlan:playerTag(intent?.decision),outcome:decision?decision.outcome:fixed?themeText(reply,id,s.config):undefined};
+  if(relay)request.relay=relay;
   if(incidentTag)request.incidentTag=incidentTag;
   if(channel)request.beside=togetherOnPhone(s,id,channel,visibleAction);
   if(channel==='call'&&request.beside?.action)playerMemory(s,id,'acted',request.beside.action);
-  if(delayed)request.delayed=delayed;
+  if(delayed)request.delayed={sent:delayed.sent,received:delayed.received,instruction:delayed.instruction};
   if(!incidentTag&&!delayed&&!initiative&&input)for(const other of witnesses)exchangeMemory(s,other,(shown?'Shown privately: ':'')+input.slice(0,shown?2200:channel==='text'?1800:520),request,verb);
   if(!side)heardPlayer(s,request);
   if(motivation)request.motivation=motivation;
   if(request.playerPlan)row.planChange=request.playerPlan;
+  if(!requests.viaModel)useAddressNames(s,request,row);
   if(!requests.viaModel&&request.beside){
     const reaction=splitPhoneReply(s,request,row.text,true);
     applyPhoneReaction(s,request,row,reaction);
   }
   if(!requests.viaModel&&!s.invite&&!side){
-    replyIntent(s,request,row);
+    if(!relayReply(s,request,row,true))replyIntent(s,request,row);
     heardReply(s,request,row);
     if(channel==='text')refreshText(s,row);
   }
@@ -424,10 +436,12 @@ export function dialoguePrompt(s,r){
   const subtext=personal.temperament?' Let temperament affect what you choose to do, how much you share and what you decline. Never recite traits, infer consent, or turn insecurity into conflict without a reason.':'';
   const continuity=visibleRoom?' visibleRoom records current physical details. Continue them until something changes. Never repeat the same action or move the player.':'';
   const scene=personal.incident?' '+personal.incident.perspective+' Treat the live incident as the priority. Open with your own immediate reaction to the latest visible move. Pick dialogue, a concrete physical action, or both in either order. You may take initiative, change tactics, hesitate, ask someone present for help, or respond to a witness. Ground your response in what you personally saw and heard. Your private motive is never a line to quote. Respect any check result. No recaps, scripted menus or forced ending. Never play another role.':'';
+  const formsOfAddress=addressHints(s,r);
+  const relay=r.relay?' Decide whether to contact the guest in invitationRequest. If you agree, actually ask them to come over this turn. Show the call or text in your own words, or report what you did if on the phone. The guest decides. Leave their reply and journey to the world.':'';
   const group=r.exchange?' This is a group conversation. roomExchange contains only words and actions heard or seen here. Follow your role in it. Respond to the last speaker as appropriate. Leave the player and all other roles to them.':'';
-  return [{role:'system',content:instructions+scene+(personal.lifeStory?' lifeStory is your recollection. Use relevant memories naturally. Respect their date, source and privacy. Do not bring up unrelated events.':'')+subtext+continuity+group+(connections||withPlayer?castGuidance:'')},
+  return [{role:'system',content:instructions+(formsOfAddress?addressRule:'')+relay+scene+(personal.lifeStory?' lifeStory is your recollection. Use relevant memories naturally. Respect their date, source and privacy. Do not bring up unrelated events.':'')+subtext+continuity+group+(connections||withPlayer?castGuidance:'')},
     {role:'user',content:JSON.stringify({
-      characterCard:shieldBackground(s,r.id,identity),castConnections:connections,pastWithPlayer:withPlayer,voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
+      characterCard:shieldBackground(s,r.id,identity),castConnections:connections,pastWithPlayer:withPlayer,formsOfAddress,voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
       yourHome:homeContext(s.config,r.id),
       town:onReturn?'In transit':townInfo(s.config,ownTown)?.city,
       neighborhood:!onReturn&&s.config.atlas?Object.fromEntries(localLocations(s.config,ownTown).filter(([k])=>placeKind(s.config,k)!=='veil'&&!isAddress(s.config,k))):undefined,
@@ -439,6 +453,7 @@ export function dialoguePrompt(s,r){
       scenePremise:!remote&&s.scene?.guests.includes(r.id)?s.scene.premise:undefined,
       romance:romantic?{pace:s.config.romance,stage:romanceStage(s,r.id),arc:arcOf(s,r.id).desc,arcDetails:s.scene?.arcNotes?.[r.id],dynamic:dynamics[s.scene?.dynamic||'organic'][1]}:'Platonic',
       day:day(s.time),time:clock(s.time),place:onReturn?'In transit':remote?(spots[location[1]]?.name||'Elsewhere'):s.trip?'In transit to '+spots[s.trip.to].name:spots[s.place].name,
+      invitationRequest:r.relay?{guest:cast[r.relay.guest].name,via:r.relay.channel,when:r.relay.time!=null?dayTime(r.relay.time):'now'}:undefined,
       proposedTrip:r.travelRequest?{askedBy:'player',to:r.travelRequest.site.name,when:'now',decision:'Answer in your own voice. You may accept, decline or suggest somewhere else. Neither person has moved.'}:undefined,
       travel:!remote&&s.trip?{from:spots[s.trip.from].name,destination:spots[s.trip.to].name,method:s.trip.mode,flyer:s.trip.flyer==='player'?'The player':s.trip.flyer===r.id?'You':undefined,minutesLeft:s.trip.due-s.time}:undefined,
       // Use only the speaker's surroundings. A phone call cannot reveal

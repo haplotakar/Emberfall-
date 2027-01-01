@@ -1,12 +1,10 @@
-import {townOf,townDistance} from './locality.js';
-import {townCenter} from './towns.js';
-import {returning} from './return-travel.js';
+import {visitChange} from './visit-calls.js';
+import {visitIntent,visitEstimate,visitRoute,estimateArrival} from './visits.js';
 import {activePlans,clockAt,conflicts,currentProposal,dayOf,dayTime,meetingAt,openPlan,planStatus,savePlan,waitingTime} from './agenda.js';
-import {actorRoom,areaKey,areas,locationLabel,roomTitle} from './rooms.js';
+import {areas,locationLabel} from './rooms.js';
 import {audible} from './performance.js';
 import {lineInfo,laterPlan} from './plan-language.js';
 import {activity} from './world.js';
-import {travelTime} from './geography.js';
 
 const channelName=channel=>channel==='text'?'text':channel==='call'?'call':channel==='manual'?'journal':'in person';
 export const participantPlans=(s,id)=>activePlans(s.people[id],s.time);
@@ -19,25 +17,6 @@ export function allPlans(s){
 }
 export const ongoing=(s,a)=>openPlan(a)&&a.until>s.time;
 export const planDescription=(s,a)=>[a.title,dayTime(a.time),wherePlan(s,a),planStatus(a,s.time)].join(' · ');
-function estimateArrival(s,id,details,now,prior){
- const start=details.time;
- // Use the speaker's own routine, never the player's current travel speed
- // or position. Allow enough time to walk from another room.
- const cfg=s.config;
- const home=townOf(cfg,cfg.cast[id]),nowAt=activity(id,now,s)[1];
- const current=!nowAt&&returning(s,id,now);
- const free=current?current.until:now;
- const at=activity(id,Math.max(now,start-1),s)[1];
- const from=at||(!current&&nowAt)||(cfg.atlas?.towns?townCenter(cfg,home):'home');
- const cost=from===details.place?(actorRoom(s,id,start,from)!==(details.room||'main')?2:0):travelTime(cfg,from,details.place);
- // Even when the predicted shift will be back in their home town,
- // someone still visiting another city cannot appear there immediately.
- const least=nowAt?townDistance(cfg,nowAt,details.place):0;
- const required=Math.max(cost,now+least>start?least:0);
- const depart=Math.max(now,start-required),arrival=Math.max(start,Math.max(depart,free)+required);
- const until=Math.max(start+waitingTime,arrival+15);
- return {depart,arrival,until};
-}
 function peerConflict(p,depart,until){
  const meeting=p.life?.meeting;
  if(meeting&&meeting.status!=='missed'&&meeting.time<until&&meeting.time+30>depart)return meeting;
@@ -45,7 +24,7 @@ function peerConflict(p,depart,until){
 export function book(s,id,q,now=s.time,prior=null){
  const p=s.people[id];
  if(!p||!Number.isSafeInteger(q.time)||q.time<now||!s.config.locations[q.place]||!areas(s,q.place).some(([key])=>key===(q.room||'main')))return {error:'Choose a place and a time that is still ahead.'};
- const schedule=estimateArrival(s,id,q,now,prior);
+ const schedule=estimateArrival(s,id,q,now);
  const other=conflicts(p,schedule.depart,schedule.until,prior);
  if(other)return {error:'There’s already a plan with '+s.config.cast[id].name+' around '+clockAt(other.time)+'. Edit that plan or pick another time.'};
  const busy=peerConflict(p,schedule.depart,schedule.until);
@@ -64,11 +43,21 @@ export function cancelPlan(p,a,now){
  return {kind:'cancelled',a};
 }
 const full=q=>!!q?.place&&Number.isInteger(q.time)&&!q.unmapped;
-function applyLine(s,id,text,who,channel,t=s.time){
+function applyLine(s,id,text,who,channel,t=s.time,at,history=false){
  if(!text||!s.people[id]||!s.config.locations)return;
- const p=s.people[id],q=currentProposal(p,t),open=activePlans(p,t);
- if(!q&&!open.length&&!laterPlan(text)&&!/\b(?:meet|date|plans?|how about|pick (?:me|you) up|lunch|dinner|coffee|breakfast|hang out|come over|catch up|study together)\b/i.test(text))return;
+ const p=s.people[id],open=activePlans(p,t);
+ // Old threads can restore a dated appointment. "Come over" in last
+ // night's messages is never permission to start a new visit today.
+ const visit=!history&&visitIntent(s,id,text,who,channel,t,currentProposal(p,t),at);
+ if(visit?.handled)return;
+ if(visit?.kind)return visit;
+ const q=currentProposal(p,t);
+ if(!visit?.scheduled&&!q&&!open.length&&!laterPlan(text)&&!/\b(?:meet|date|plans?|how about|pick (?:me|you) up|lunch|dinner|coffee|breakfast|hang out|come over|catch up|study together)\b/i.test(text))return;
  let f=lineInfo(s,text,t,q,!!channel,id,who);
+ if(visit?.scheduled){
+   const {place,room,unmapped}=visit.scheduled;
+   f={...f,place,room,unmapped,suggested:true,paused:false};
+ }
  if(!q&&open.length&&f.modify)f=lineInfo(s,text,t,open[0],!!channel,id,who);
  // Once the subject changes a bare yes/no belongs to the new subject.
  // Keep the tentative entry for an explicit confirmation or the journal.
@@ -124,6 +113,7 @@ function applyLine(s,id,text,who,channel,t=s.time){
 }
 function tag(result){
  if(!result)return;
+ if(result.guest)return visitChange(result);
  if(result.kind==='conflict')return {kind:'conflict'};
  if(result.kind==='declined')return;
  if(result.kind==='proposal'&&!full(result.a))return;
@@ -133,8 +123,8 @@ export function proposeFromOpening(s,id,row){
  const res=applyLine(s,id,row.text,'npc',row.channel,row.time);
  if(res){row.planChange=tag(res);return res;}
 }
-export function playerIntent(s,id,text,channel){
- const decision=applyLine(s,id,text,'player',channel);
+export function playerIntent(s,id,text,channel,at){
+ const decision=applyLine(s,id,text,'player',channel,s.time,at);
  return {decision,proposal:currentProposal(s.people[id],s.time)};
 }
 // Plan changes on the player's part are final. A regenerated reply replaces
@@ -148,7 +138,7 @@ export function replyIntent(s,r,row,regenerating=false){
    if(saved.proposal)p.proposal=structuredClone(saved.proposal);else delete p.proposal;
  }
  const previous={proposal:p.proposal&&{...p.proposal},plans:p.arrangements?.map(a=>({...a}))};
- const res=applyLine(s,r.id,audible(row),'npc',row.channel,row.time);
+ const res=!r.relay&&applyLine(s,r.id,audible(row),'npc',row.channel,row.time);
  if(!r.beforeDecision&&(res||previous.proposal?.paused!==p.proposal?.paused))r.beforeDecision=previous;
  const change=tag(res)||r.playerPlan;
  if(change)row.planChange=change;else delete row.planChange;
@@ -161,21 +151,22 @@ export function planContext(s,id){
  const p=s.people[id],q=currentProposal(p,s.time);
  const future=activePlans(p,s.time).slice(0,8);
  let conflict;
+ if(q?.visit&&q.place&&visitRoute(s,id,q).error)conflict='Already committed. Do not accept. Ask for a different time.';
  if(q?.time!=null){
    const skip=future.find(a=>a.time===q.replace);
-   const {depart,until}=full(q)?estimateArrival(s,id,q,s.time,skip):{depart:q.time,until:q.time+waitingTime};
+   const {depart,until}=full(q)?estimateArrival(s,id,q,s.time):{depart:q.time,until:q.time+waitingTime};
    if(peerConflict(p,depart,until)||conflicts(p,depart,until,skip))conflict='Already committed then. Do not accept. Ask for a different time.';
  }
  const past=(p.arrangements||[]).filter(a=>!ongoing(s,a)).slice(-4).reverse();
  const records=[...future,...past].map(a=>({
     purpose:a.title,agreedFor:dayTime(a.time),location:wherePlan(s,a),status:planStatus(a,s.time),
-    initiatedBy:(a.original||a).from==='npc'?'you':'player',via:channelName((a.original||a).channel),
+    initiatedBy:a.invitedBy?s.config.cast[a.invitedBy]?.name:(a.original||a).from==='npc'?'you':'player',via:channelName((a.original||a).channel),
     ...(a.original?{originalTime:dayTime(a.original.time),revisedVia:channelName(a.channel)}:{}),
     ...(a.arrival>a.time?{expectedArrival:dayTime(a.arrival)}:{}),
     ...(a.metAt!=null?{metAt:dayTime(a.metAt)}:{}),
     ...(ongoing(s,a)?{reservedUntil:dayTime(a.until)}:{})
  }));
- return !records.length&&!q?undefined:{agreements:records,...(q?{tentative:{...(conflict?{conflict}:{}),proposedBy:q.from==='npc'?'you':'player',purpose:q.title,when:q.time!=null?dayTime(q.time):q.nextDay?'tomorrow, time not set':'time not set',where:wherePlan(s,q),via:channelName(q.channel)}}:{})};
+ return !records.length&&!q?undefined:{agreements:records,...(q?{tentative:{...(conflict?{conflict}:{}),proposedBy:q.from==='npc'?'you':'player',purpose:q.title,when:q.visit?(q.place?visitEstimate(s,id,q):'Now. Ask for the address.'):q.time!=null?dayTime(q.time):q.nextDay?'tomorrow, time not set':'time not set',where:wherePlan(s,q),via:channelName(q.channel)}}:{})};
 }
 export function planNotes(s,id){
  const p=s.people[id];
@@ -192,6 +183,11 @@ export function planAnswer(s,id,input,outcome,channel){
  const say=line=>channel==='text'?line:'“'+line+'”';
  const where=a=>wherePlan(s,a).replace(' · ', ', ');
  const at=a=>(dayOf(a.time)>dayOf(s.time)?'tomorrow at ':'at ')+clockAt(a.time);
+ if(decision?.kind==='here')return say('I’m right here with you.');
+ if(decision?.kind==='visiting'){
+   const a=decision.a;
+   return say('I’m on my way. I should be there by '+clockAt(a.arrival)+'.');
+ }
  if(decision?.kind==='cancelled')return say('Thanks for letting me know. I won’t wait at '+s.config.locations[decision.a.place]+' then.');
  if(decision?.kind==='declined')return say('All right. We can leave it open for now.');
  if(decision?.kind==='conflict')return say('I’ve already put something down for that time. Can we move it?');
@@ -201,6 +197,17 @@ export function planAnswer(s,id,input,outcome,channel){
  }
  if(decision?.kind==='proposal'&&q){
    if(p.anger>=15)return say('No, I’m still upset. I need some time.');
+   if(q.visit){
+     if(!q.place)return say('I’m not sure where to go. Can you give me an address?');
+     const route=visitRoute(s,id,q);
+     if(route.error||p.spaceRequested||p.avoidUntil>s.time)return say('I can’t come right now. Can we try another time?');
+     if(route.here)return say('I’m already here.');
+     const eta=clockAt(route.previous?.arrival??route.arrival);
+     return say(card.style==='Formal'?'Certainly. I’ll be there by '+eta+'.':
+       card.dere==='Tsundere'?'Fine, I’m heading over. Give me until '+eta+'.':
+       card.dere==='Dandere'?'Of course. I’ll be there by '+eta+'.':
+       choose('On my way! I should get there around '+eta+'.','I’ll grab my things. See you at '+eta+'.'));
+   }
    if(!q.time)return say(q.place?'What time should I be at '+where(q)+'?':'What time did you have in mind?');
    if(peerConflict(p,q.time,q.time+waitingTime))return say('I already promised to meet someone then. Could we pick a different time?');
    if(!q.place){
@@ -209,7 +216,7 @@ export function planAnswer(s,id,input,outcome,channel){
      return say(q.unmapped?'I don’t know '+q.unmapped+'. Can you pick a spot on the map?':when+' could work. Where should we meet?');
    }
    const skip=active.find(a=>a.time===q.replace);
-   const {depart,until}=estimateArrival(s,id,q,s.time,skip);
+   const {depart,until}=estimateArrival(s,id,q,s.time);
    if(peerConflict(p,depart,until))return say('I already promised to meet someone then. Could we pick a different time?');
    if(conflicts(p,depart,until,skip))return say('I can’t do that time. Can we find another one?');
    const details=where(q)+' '+at(q);
@@ -247,7 +254,7 @@ export function restoreTextPlans(s){
  const eligible=new Set(Object.keys(s.people).filter(id=>!s.people[id].proposal&&!s.people[id].arrangements));
  for(const entry of s.phone?.book||[]){
    if(!eligible.has(entry.id)||entry.tag!=='text'||entry.time>s.time||entry.time<s.time-1440||entry.time==null)continue;
-   const res=applyLine(s,entry.id,entry.text,entry.who==='you'?'player':'npc','text',entry.time);
+   const res=applyLine(s,entry.id,entry.text,entry.who==='you'?'player':'npc','text',entry.time,null,true);
    if(res?.kind==='confirmed'){res.a.restored=true;count++;}
  }
  for(const id of eligible){
@@ -266,7 +273,8 @@ export function meetingNow(s,id){
  if(!a)return;
  const at=wherePlan(s,a);
  const first=a.original||a;
- const agreed='You '+(first.from==='npc'?'suggested':'agreed to')+' this meeting '+(first.channel==='text'?'by text':first.channel==='call'?'on a call':first.channel==='manual'?'in the calendar':'in person')+
+ const agreed=a.invitedBy?s.config.cast[a.invitedBy].name+' invited you to join them at '+at+'. You agreed to come.':
+   'You '+(first.from==='npc'?'suggested':'agreed to')+' this meeting '+(first.channel==='text'?'by text':first.channel==='call'?'on a call':first.channel==='manual'?'in the calendar':'in person')+
    (a.original?'. The updated time is ':' for ')+clockAt(a.time)+'.';
  if(s.time<a.arrival)return {
    status:'traveling',at,agreed,

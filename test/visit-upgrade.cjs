@@ -1,0 +1,92 @@
+// Start entirely on the last released assets. An already answered old
+// call cannot authorize travel just because someone installed an update.
+const {webview,selectLatest,shot,errors,untilSaved}=require('./mobile.cjs');
+const {bridge,controls}=require('./held-replies.cjs');
+const path=require('node:path'),assert=require('node:assert/strict');
+
+(async()=>{
+ const previous=process.argv[2];
+ if(!previous)throw Error('Provide the extracted 0.3.26 assets.');
+ const {page:p,browser}=await webview(bridge,false,true);
+ const {hit,jobs,submit,wait,finish,settled,state}=controls(p);
+ const origin='https://appassets.androidplatform.net/';
+ const old=route=>route.fulfill({path:path.join(path.resolve(previous),decodeURIComponent(route.request().url().slice(origin.length))||'index.html')});
+ const reload=async()=>{await p.reload();await selectLatest(p);};
+ const trip=s=>s.people.guest0.arrangements?.at(-1);
+ p.setDefaultTimeout(25000);
+ try{
+    await p.route(origin+'**',old);await p.reload();
+    await p.evaluate(async()=>{
+      if(!(await (await fetch('./app.js')).text()).includes('Emberfall 0.3.26'))throw Error('Incorrect starting version');
+      const {blankConfig,extraPerson}=await import('./settings.js'),{generateWorld,fillWorld}=await import('./geography.js');
+      const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',people:'Nobody yet',household:'I live alone'}));
+      cfg.player.name='Ren';cfg.encounters='off';cfg.dice='story';cfg.populationSeed=284;cfg.populationTarget=1000;
+      cfg.cast.guest0={...extraPerson(0),name:'Kaede',sharedNumber:true,role:'Ceramics student',base:'work',routine:'day',goal:'social',route:'nia',resides:false,relation:'friend',style:'Wry',dere:'Tsundere',portrait:'anowelara'};
+      const {sceneDefaults,buildScene}=await import('./scenes.js');
+      const before=buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',time:'11:00',place:'home',guests:[],focus:['guest0']},null,true);
+      before.room='kitchen';
+      const {dial,endCall}=await import('./phone.js');
+      if(!dial(before,'guest0',true))throw Error('No connection');
+      const result=(await import('./engine.js')).play(before,{text:'Can you come over?'},()=>.9,true);
+      const s=result.s;
+      (await import('./provider.js')).replaceLine(s,result.requests[0],'Of course, I’m on my way!',{backend:'openrouter'});
+      endCall(s);
+      if(s.people.guest0.arrangements?.length)throw Error('Could not reproduce the old issue.');
+      s.id='old-visit';s.savedAt=Date.now();s.notes='Keep this note.';
+      await (await import('./store.js')).save(s);
+    });
+    await p.unroute(origin+'**',old);await reload();
+    const original=await state();
+    assert.equal(trip(original),undefined);
+    assert.match(await p.locator('#story').innerText(),/on my way/);
+    await hit('actions');await hit('plans');await hit('recordVisit');
+    assert.match(await p.locator('#visitPreview').innerText(),/Expected/);
+    assert.equal((await state()).time,original.time);
+    await shot(p,'Record-visit');
+    await hit('saveVisit');
+    await p.locator('#suggestions .waitVisit').waitFor();
+    await reload();
+    const booked=await state();
+    assert.equal(booked.notes,original.notes);assert.equal(trip(booked).room,'kitchen');
+    assert.equal(trip(booked).channel,'manual');
+    assert.equal((await jobs()).length,0);
+    await hit('actions');await hit('plans');
+    const key='guest0:'+trip(booked).time;
+    await hit('planCancel:'+key);await hit('dropPlan:'+key);
+    await untilSaved(p,async()=>(await (await import('./store.js')).loadStory('old-visit')).people.guest0.arrangements.at(-1).status==='cancelled');
+    await reload();assert.equal(await p.locator('#suggestions .waitVisit').count(),0);
+    await hit('phone');await hit('dial:guest0');
+    await shot(p,'Invite-here');
+    await submit('Could you come over here now?');
+    await wait(1);
+    await hit('hangup');
+    await p.locator('.endCall:disabled').waitFor();
+    await untilSaved(p,async()=>(await (await import('./store.js')).loadStory('old-visit')).lastReply?.endAfterReply===true);
+    await p.reload();
+    await finish(0,{text:'I’m coming right over. Give me twenty minutes.'});
+    await selectLatest(p);await settled(1);
+    assert.equal((await jobs()).length,1);
+    const traveling=await state();
+    assert.equal(traveling.phone.active,undefined);
+    assert.equal(trip(traveling).status,'confirmed');
+    assert.equal(trip(traveling).arrival,original.time+20);
+    assert.equal(traveling.people.guest0.arrangements.filter(a=>a.status==='confirmed').length,1);
+    assert.ok(!await p.evaluate(()=>sessionStorage.aborted));
+    await p.locator('#suggestions .waitVisit').click();
+    await untilSaved(p,async()=>(await (await import('./store.js')).loadStory('old-visit')).people.guest0.arrangements.at(-1).status==='kept');
+    await hit('actions');await hit('checkpoint');await hit('recover:0');
+    await p.locator('#suggestions .waitVisit').waitFor();
+    const restored=await state();
+    assert.notEqual(restored.id,'old-visit');
+    assert.equal(trip(restored).status,'confirmed');
+    assert.equal(trip(restored).arrival,trip(traveling).arrival);
+    assert.equal(trip(await p.evaluate(async()=>(await import('./store.js')).loadStory('old-visit'))).status,'kept');
+    assert.equal((await jobs()).length,1);
+    assert.deepEqual(errors,[]);
+    console.log('Recovered an agreed visit from 0.3.26, cancelled it, hung up early on a fresh invitation, resumed one job and rewound the arrival independently.');
+ }catch(err){
+    await shot(p,'Upgrade-failed').catch(()=>{});
+    console.error((await p.locator('body').innerText()).slice(-510),errors);
+    throw err;
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

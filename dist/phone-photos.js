@@ -1,7 +1,7 @@
 // Only the caption has a path to dialogue. Images live in a small local
 // album, with separate immutable records reused by rewind checkpoints.
 import {handset,readWhenFree,delayed} from './handset.js';
-import {markPhone,canUsePhone} from './phone.js';
+import {markPhone,canUsePhone,rememberInviteSpot} from './phone.js';
 import {hasNumber} from './connections.js';
 import {add,advance} from './world.js';
 import {postGroup} from './group-messages.js';
@@ -21,7 +21,7 @@ export function sendOnly(s,id,words,photo){
  markPhone(s,add(s,'you',text),id,'text');
  const entry=s.phone.book.at(-1);
  if(photo)entry.photo=photo;
- entry.queued=true;
+ entry.queued=true;rememberInviteSpot(s,entry);
  readWhenFree(s,id);
  advance(s,1);
 }

@@ -2,14 +2,24 @@ import {commitmentStage,titleFor} from './relationship-titles.js';
 import {feelings,openToRomance} from './feelings.js';
 import {modernWorld,fold} from './regions.js';
 import {audible} from './performance.js';
+import {relativeTerm} from './addressing.js';
 
 // The name a character knows for the player (knownName), the name the
 // player has learned (introduced), and exchanging numbers are independent.
 export const knownToPlayer=p=>!!p&&(p.introduced!=null||!['stranger',undefined].includes(p.relation)||!!p.dating||p.endedAt!=null);
+// An introduction by relationship need not disclose a stranger's name.
+export function invitedRelative(s,id){
+ const by=s.people[id]?.arrangements?.findLast(a=>a.invitedBy&&a.visit)?.invitedBy;
+ if(!by||!knownToPlayer(s.people[by]))return;
+ const role=relativeTerm(s,by,id,false);
+ if(role)return s.config.cast[by].name.split(' ')[0]+'’s '+role;
+}
 export function labelFor(s,id){
  const card=s.config.cast[id];
  if(!card)return id==='player'?s.name:'Someone';
  if(knownToPlayer(s.people[id]))return card.name;
+ const relation=invitedRelative(s,id);
+ if(relation)return relation;
  return (card.role||'Stranger')+' · '+(card.gender==='Female'?'woman':card.gender==='Male'?'man':'adult');
 }
 export function displayFor(s,text){

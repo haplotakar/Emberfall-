@@ -19,6 +19,17 @@ The Android shell hosts the bundled modules on an app-private WebView origin. Ja
 | 7 | A 442-message scene repeatedly rebuilt 4,098 descendant nodes, even on a routine refresh. | Screen, transcript and keyboard | Bound the initial visible history, keep old rows searchable by speaker and phrase, and preserve the reader’s place through keyboard movement, search and replies. Keep private messages and other scenes separate. |
 | 8 | Opening Rewind read every version of every part in a scene, then read the current story again. Selecting a point repeated that work. | Frame index, scene store and Rewind | Opening the picker does not load image, resident or character records. Restore the exact point selected with intact artwork and no writes to the original scene. |
 
+### Additional player requests during the audit
+
+The following feature checks follow the same build, test and release process. Each has its own upgrade coverage. They fit between the event work and the remaining interface and storage work.
+
+| Request | Files to inspect | Success criterion |
+| --- | --- | --- |
+| Spouses and family history | Family, connection editor, shared past and relationship map | Link existing parents as spouses in both directions. Personal memories reflect how a parent knows a child’s friend. |
+| A connected circle for a default character | World cast, family, links, new character wizard and network | Generate parents, siblings, friends and acquaintances with relationships between them. Reuse existing people and preserve their history. |
+| Regional names and a wider social map | Names, local residents, background decisions and map | Expand regional naming and let new relationships form off screen without leaking unknown people into the player’s view. |
+| Homes with movement and sound | Rooms, schedules, dialogue audience and memories | Let people move inside a home, hear nearby speech or calls for attention, and respect privacy and line of sight. |
+
 The renderer and Rewind findings were measured on synthetic high-history saves in Chromium, under a shared CPU load. Counts and saved-state invariants are more reliable than elapsed time on this host. Performance on a physical phone can differ.
 
 ## Verification
@@ -43,3 +54,4 @@ Each row also passed the signed package, asset, static and eight Blood checks. T
 | 0.3.29 | Block new dialogue jobs on a failed save. Retry storage without resending a turn. | 49 | 78 | 14 |
 | 0.3.30 | Add Life & Romance, Adventure RPG and Hybrid to new and existing timelines. Completed all 36 story, path and difficulty combinations in a separate simulation. | 50 | 79 | 14 |
 | 0.3.31 | Give each speaker one of two OpenRouter profiles using only their visible event. Preselect full Aion 3.5 and verify separate key slots, manual overrides, recovery, and paired requests. | 51 | 80 | 14 |
+| 0.3.32 | Opt-in public surprises, independent risk settings and evidence-based hunter encounters with expiring leads. | 52 | 81 | 14 |

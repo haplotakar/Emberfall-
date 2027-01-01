@@ -4,6 +4,7 @@ import {add,advance,adjust,grant,moveRoom,memory,note,observe,present,spots,trav
 import {labelFor,knownToPlayer} from './connections.js';
 import {mayCast,spellCost} from './magic.js';
 import {selfAware} from './identity.js';
+import {publicSign} from './world-events.js';
 import {formatMoney} from './regions.js';
 import {propose} from './journey.js';
 
@@ -193,6 +194,7 @@ function battleMove(s,move,outcome){
      add(s,'event','Binding · '+price.label,{literal:true});
      const source=s.config.laws?.source;
      if(source==='runes'){advance(s,5);outcome=2;}
+     if(outcome>=2)publicSign(s,true);
      if(source==='pact'&&outcome<2){s.hp=Math.max(0,s.hp-1);add(s,'event','Pact · −1 HP');}
    }
    const impact=code==='bind'?(q.path==='weaver'?5:4):code==='appeal'&&q.path==='envoy'?3:2;

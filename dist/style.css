@@ -999,3 +999,11 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .routeLink>span{min-width:0}
 .modes [data-act="route:next"]{color:#a5decf;background:#66bead1c;min-width:53px}
 @media(max-width:350px){.modes [data-act="route:next"]{font-size:.68rem;letter-spacing:-.2px;padding-inline:4px}}
+
+.chanceFields{display:grid;gap:13px;min-width:0}
+.chanceFields>.field,.chanceFields>.toggle{margin:0;min-width:0}
+.chanceFields>.toggle{padding:0 0 13px;border-bottom:1px solid #ffffff14}
+.chanceFields>small{line-height:1.5}
+.chanceFields select{min-width:0;max-width:100%;text-overflow:ellipsis}
+.chanceFields h3{margin:8px 0 2px}
+#worldEvents summary{font-size:1rem}

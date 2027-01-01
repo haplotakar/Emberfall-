@@ -14,7 +14,8 @@ import {applyLook} from './appearance.js';
 import {seedOf,diceFor,nameIdeas,setGender} from './names.js';
 import {introduce} from './encounters.js';
 import {meetingAt} from './agenda.js';
-import {isAddress,placeKind,roleKey} from './map.js';
+import {roleKey} from './map.js';
+import {drawEvent,validEvents} from './world-events.js';
 import {currentTown,townOf,local} from './locality.js';
 import {keepMilestone} from './life-story.js';
 import {mayCast,spellCost,speciesOf} from './magic.js';
@@ -148,25 +149,20 @@ export function reconcileIncident(s){
 export function onNewArrival(s){
  reconcileIncident(s);
  if(!s.incident&&!away(s)&&!s.phone?.active&&!s.pastime&&stagedArrival(s,beginIncident))return;
- const {pace,scope}=s.incidentOptions||{};
- if(!pace||pace==='manual'||away(s)||s.incident||s.phone?.active||s.pastime||!s.config.atlas||
-   s.turn<1||isAddress(s.config,s.place)||areaKey(s)!=='main'||s.place===s.scene?.place&&s.time<s.scene.until||
-   s.time-(s.incidentLog?.[0]?.time??-Infinity)<(pace==='rare'?4320:1440)||
-   present(s).some(id=>meetingAt(s.people[id],s.time)))return;
- const n=seedOf([s.config.populationSeed,s.turn,s.place,s.time,'interrupt'].join(':'));
- if(n%100>=(pace==='rare'?4:14))return;
- const place=placeKind(s.config,s.place);
- const options=['lost','animal','missing','accident'];
- if(['docks','park','landmark'].includes(place))options.push('blocked','storm');
- if(['modern','arcane'].includes(s.config.preset))options.push('outage','rumor',...(place==='docks'?['lastTrain']:[]));
- if(scope==='all'&&s.config.magic)options.push('ward','beast','rift');
- if(['danger','all'].includes(scope)&&Object.keys(s.people).length<64){
-    options.push('pickpocket','scam','accusation');
-    if(['park','landmark','docks','market'].includes(place))options.push('knife','pursuit');
-    if(!['modern','arcane'].includes(s.config.preset))options.push('bandits');
+ trySurprise(s);
+}
+export function trySurprise(s){
+ const event=drawEvent(s);
+ if(!event)return;
+ if(event.notice){
+   s.hunterTrail=event.trail;s.lastNotice=s.time;
+   add(s,'narrator',event.notice,{literal:true});
+   logFor(s,present(s),event.notice);
+   note(s,event.notice);
+   return;
  }
- const picks=options.filter(k=>k!==s.incidentLog?.[0]?.kind);
- beginIncident(s,picks[Math.floor(n/100)%picks.length],{automatic:true});
+ beginIncident(s,event.kind,{...event.options,automatic:true});
+ if(event.kind==='hunter')delete s.hunterTrail;
 }
 export function incidentContext(s,r){
  const x=s.incident;if(!inDanger(s)||r.channel||r.departed||!present(s).includes(r.id))return;
@@ -316,7 +312,7 @@ export function tryIncident(s,option,check,random,payment,responding=false){
 export function validIncidents(s,actor,place){
  const short=(a,n)=>typeof a==='string'&&a.length<=n;
  const at=a=>Number.isSafeInteger(a)&&a>=0&&a<=s.time;
- if(!validIdeas(s,actor,place))return false;
+ if(!validEvents(s)||!validIdeas(s,actor,place))return false;
  const opt=s.incidentOptions;
  if(opt&&(!Object.hasOwn(encounterPace,opt.pace)||!Object.hasOwn(surprisesAllowed,opt.scope)))return false;
  if(s.incidentLog!=null&&(!Array.isArray(s.incidentLog)||s.incidentLog.length>48||!s.incidentLog.every(e=>e&&at(e.time)&&at(e.began)&&

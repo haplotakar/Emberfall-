@@ -37,6 +37,7 @@ import {aims} from './life.js';
 import {dynamics,routes,dere} from './romance.js';
 import {sceneDefaults,buildScene,openers,tones,toneLine} from './scenes.js';
 import {playStyles} from './campaign-book.js';
+import {eventFields,readEvents} from './event-options.js';
 import {missions,findMission} from './adventure.js';
 import {keyControls,hasKey,chooseKey} from './credentials.js';
 import {portraitModels,checkCatalog,defaultImage,validModel,supportsReference,checkImagePrice,imageHint} from './router.js';
@@ -127,6 +128,7 @@ function rules(){
     (cfg.atlas?num('populationTarget','Local population target',populationTarget(cfg),1000,populationLimit)+
       desc('Choose 1,000 to 50,000 residents. About 90% live here when the story starts. New neighbors arrive over two weeks. Only the people you meet join the cast.')+
       sel('encounters','When to introduce new people',encounterModes,cfg.encounters)+desc('Your starting cast is up to you. New people get their own schedules, memories and relationships.'):'')+
+    (cfg.atlas?sections('worldEvents','Chance events · What can happen?',eventFields(cfg)):'')+
     toggle('magic','Magic exists',cfg.magic,'Enable spells, transformations and magical quests.')+
     (cfg.magic?go('askMagic','Answer magic questions','light','spark')+sel('source','Where does power come from?',sources,l.source)+desc(sources[l.source][1])+columns(sel('cost','Casting cost',costs,l.cost),num('regen','MP per hour (%)',l.regen,0,100))+
     sel('visibility','How do people react?',visibility,l.visibility)+area('rules','Custom magic lore',l.rules,'Example: Only dragons can speak to the dead.','900')+desc('Custom lore guides AI writing. The controls above determine the mechanical rules.'):'')+
@@ -140,6 +142,7 @@ function captureRules(){
   const o={};read(o);
   if(validTarget(o.populationTarget))cfg.populationTarget=o.populationTarget;
   for(const key of ['title','lore','magic','intimacy','dice','encounters','playStyle'])if(key in o)cfg[key]=o[key];
+  if(o.interruptPace)cfg.eventRules=readEvents(cfg,o);
   for(const key of Object.keys(cfg.laws))if(key in o)cfg.laws[key]=o[key];
   if(placeKeys(cfg).some(k=>k in o))cfg.locations=Object.fromEntries(placeKeys(cfg).map((k,i)=>[k,o[k]||cfg.atlas?.names[k]||presets[cfg.preset].names[i]]));
   if(cfg.atlas&&cfg.preset==='arcane'&&cfg.atlas.veil!==cfg.magic)generateWorld(cfg,cfg.answers);

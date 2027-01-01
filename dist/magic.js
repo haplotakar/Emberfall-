@@ -1,5 +1,6 @@
 import {inCostume,garment} from './wardrobe.js';
 import {learnNature} from './knowledge.js';
+import {publicSign} from './world-events.js';
 import {selfAware,familiarWith,guardianKnowledge} from './identity.js';
 import {add,adjust,advance,cast,memory,note,present,clamp} from './world.js';
 export const pools={Human:100,Dragon:5000,Elf:300,'Half-elf':200,Demon:1500,Angel:2500,Spirit:700,Vampire:800,Werewolf:200,Kitsune:900,Fae:650,Beastfolk:150,Merfolk:350,Shapeshifter:450,Android:0,Celestial:10000,'Reincarnated hero':1000,Custom:100};
@@ -105,5 +106,6 @@ export function useMagic(s,a,id,check,random,action=true,reply=(speaker,text)=>a
     if(!shift&&pc.hidden&&(/breathe fire|dragon breath/.test(a)||l.source==='innate'))for(const k of here)learnNature(s,k,'suspected');
     reply(speaker,text);for(let k of here){memory(s,k,'You saw the traveler use magic.');if(l.visibility==='banned')adjust(s,k,-4,0,4);}
   }
+  publicSign(s,true);
   advance(s,delay);return true;
 }

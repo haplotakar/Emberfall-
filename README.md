@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Chance events in 0.3.32
+
+Choose **Chance events** in World rules or Settings. Set an interruption frequency and select the kinds of trouble that can occur. These choices work in all three play modes. Existing scenes keep earlier surprise preferences. A world without a preference starts on manual.
+
+A public encounter can occur on entering a suitable place or choosing to wait at least an hour there. Scheduled incidents have priority. In a magic world, hunters can investigate public magic. A notice can lead to a second encounter over the next week in the same town. A witness report gives a hunter a lead without revealing a disguised character’s identity. Manual incidents remain available separately.
+
 ## Two OpenRouter dialogue models in 0.3.31
 
 Connect a regular model in **Settings → Character dialogue**, then choose **Second OpenRouter model**. The initial second model is [Aion 3.5](https://openrouter.ai/aion-labs/aion-3.5) (`aion-labs/aion-3.5`). Mini remains a separate preset. The second model can share the regular key or use a separate credential. Android resolves remembered keys from separate Keystore-backed slots. Browser keys use the existing encrypted credential store. Profiles live on this device. No credentials go into story saves.
@@ -271,6 +277,8 @@ for suite in incident-chat incident-offline incidents staged-incident story-thre
   node "test/$suite.cjs" || exit 1
 done
 ```
+
+Run `node test/world-events.cjs` to follow a public dragon sighting across days and a reload. `test/world-events.test.mjs` exercises all three play modes, the frequency settings, privacy, expiration, cooldowns, older settings and scheduled incidents.
 
 Run `node test/dialogue-routing.cjs` to test a shared key, separate Android credential reference, overrides, a background result, a paired private text and room reply, and missing credentials. `test/dialogue-routing.test.mjs` uses a local HTTP stub to assert request counts, selected models and privacy boundaries.
 

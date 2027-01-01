@@ -1,8 +1,11 @@
 import {present} from './world.js';
 import {ideaBy,ideaTitle,saveIdea,forgetIdea,runIdea,planIncident} from './incident-ideas.js';
 import {placeKeys} from './map.js';
-import {$,area,btn,choice,esc,field,panel,sel,toast,toggle} from './ui.js';
-import {incidentFamilies,incidentKinds,allowedIncident,threatLevels,encounterPace,surprisesAllowed} from './incident-catalog.js';
+import {$,area,btn,choice,esc,field,panel,sel,toast,toggle,readFields} from './ui.js';
+import {incidentFamilies,incidentKinds,allowedIncident,threatLevels} from './incident-catalog.js';
+import {rulesFor,activeTrail,saveRules} from './world-events.js';
+import {eventFields,readEvents} from './event-options.js';
+import {townName} from './locality.js';
 import {beginIncident,incidentActions,incidentActors,inDanger,endIncident} from './incidents.js';
 import {locationLabel,areas,areaKey} from './rooms.js';
 import {labelFor} from './connections.js';
@@ -30,11 +33,10 @@ function catalog(s,section='threat'){
  input('incidentGroup').onchange=draw;draw();
 }
 function options(s){
- const o=s.incidentOptions||{};
- panel('Surprise incidents','<p>Choose whether anything unexpected can happen when you enter a public area.</p>'+
-   sel('interruptPace','Frequency',encounterPace,o.pace||'manual')+sel('interruptType','What can happen',surprisesAllowed,o.scope||'minor')+
-   small('Rare gives a 4% chance per eligible arrival and at least three days between incidents. Occasional gives a 14% chance and at least one day. Your home, private rooms and scheduled meetings are excluded.')+
-   '<p>Entering an incident uses no AI credits. New adversaries can join the cast as strangers. You decide whether to talk, act or end the incident.</p>',
+ const lead=activeTrail(s);
+ const warning=lead?.warned!=null?choice('incident:dismissTrail','Let this lead go','A tracker is asking around '+townName(s.config,lead.town)+'. Tap to end this search.','eye'):'';
+ panel('Chance events',warning+eventFields(s.config,rulesFor(s))+
+   '<p>Adversaries can join the cast as strangers. You decide whether to talk, act, walk away or end the incident. Your changes apply to this timeline and new scenes made from it.</p>',
    btn('incident:settings','Save','check','primary'),'incident');
 }
 function prepare(s,k,idea){
@@ -118,9 +120,13 @@ export async function incidentAction(s,key,change,send,latest){
  const [,a,k,index]=key.split(':');
  if(a==='options')return options(s);
  if(a==='history')return history(s);
+ if(a==='dismissTrail'&&activeTrail(s)?.warned!=null){
+   return change(next=>{delete next.hunterTrail;},'Let the lead go');
+ }
  if(a==='settings'){
-    const pace=read('interruptPace'),scope=read('interruptType');
-    return change(next=>{next.incidentOptions={pace,scope};},'Surprise settings');
+    const o={};readFields($('.chanceFields'),o);
+    const rules=readEvents(s.config,o);
+    return change(next=>saveRules(next,rules),'Chance events');
  }
  if(s.trip||s.invite||s.phone?.active)return toast('Finish the call or journey first.');
  if(a==='stop')return change(next=>endIncident(next),'End incident');

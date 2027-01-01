@@ -40,6 +40,16 @@ Use **Play mode** during world or scene creation, or tap **Globe → Play mode**
 
 Regular conversation still advances world time. It spends no campaign actions. **Pause** and **Resume** are inside the campaign. A continuation carries progress forward. A fresh timeline starts without a campaign.
 
+## Let the world surprise you
+
+Open **World rules → Chance events** while building a world. In an existing story use **Settings → Chance events** or **+ → Start an incident → Surprises**. The choices work in everyday life, adventures and Hybrid.
+
+- **Only when I choose** leaves incidents in your hands. **Rare** has a 4% chance at each eligible moment with at least three days between surprises. **Occasional** gives a 14% chance with at least one day between them.
+- Pick the kinds of trouble that exist. You can allow ordinary delays and lost items, for example, and leave robberies off. A robbery can occur in a market or outdoor public place. Conditions, location and available people affect what can happen.
+- A chance arises when entering a public area or deliberately waiting there for at least an hour. The clock running in the background cannot start one. A scheduled incident has priority. Homes, side rooms, meetings, calls and active campaign sites are protected.
+- In a magic world, choose **Supernatural hunters → Only after public magic**. Try a public transformation, then return to human form. A later notice may describe the sighting. A tracker may arrive on another day in the same town. They have a lead, and still need evidence to identify you. **Also investigate local rumors** allows patrols even without a public spell.
+- A notice expires in a week. Choose **Settings → Chance events → Let this lead go** to drop it early. If someone has already arrived, speak to them, act, leave or end the incident. An unexpected entrance spends no AI credits on its own.
+
 ## Stage an incident
 
 Open a scene and tap **+ → Start an incident**. The Journal has the same control. Pick an adversary, obstacle, or a situation specific to your setting. Choose **Your own idea** to write a custom antagonist or obstacle.

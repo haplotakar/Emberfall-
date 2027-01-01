@@ -4,7 +4,7 @@ import {incidentTurn,characterBeat} from './incident-chat.js';
 import {aside} from './incident-intents.js';
 import {askGroup} from './group-messages.js';
 import {playThread} from './story-threads.js';
-import {inDanger} from './incidents.js';
+import {inDanger,trySurprise} from './incidents.js';
 import {observeBody} from './physical.js';
 import {startGroup,takeFloor,groupLine} from './group-talk.js';
 import {snapshot} from './snapshot.js';
@@ -105,6 +105,7 @@ function skip(s,n,rest){
   const dur=[n>=60?Math.floor(n/60)+' h':'',n%60?n%60+' min':''].filter(Boolean).join(' ');
   add(s,'event',dur+(rest?' of rest':' later')+'   ·   '+(was!==day(s.time)?'Day '+day(s.time)+'   ·   ':'')+clock(s.time));
   if(rest)arrival(s);
+  else if(n>=60&&s.config.eventRules)trySurprise(s);
 }
 function discovery(s){
   const t=s.config.atlas;

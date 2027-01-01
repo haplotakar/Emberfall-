@@ -5,6 +5,7 @@ import {waitingForPhone,tickPhone} from './handset.js';
 import {storyClock,advanceStories} from './story-threads.js';
 import {reconcileIncident,onNewArrival} from './incidents.js';
 import {atSite,opening} from './campaign-book.js';
+import {publicSign,activeTrail} from './world-events.js';
 import {stepCommunity,gatheringAt} from './community.js';
 import {considerSurprises} from './surprises.js';
 import {recordHeard} from './life-story.js';
@@ -181,6 +182,7 @@ export function grant(s,id,n=1) {
   if(s.bag[id]<=0)delete s.bag[id];
 }
 export function observe(s) {
+  if(s.transformed)publicSign(s);
   for(let id of present(s)){
     let p=s.people[id];if(s.transformed)learnNature(s,id);p.seen=true;p.lastPlace=s.place;p.lastRoom=areaKey(s);p.lastSeen=s.time;
     const a=meetingAt(p,s.time);
@@ -343,6 +345,7 @@ export function advance(s,minutes,witness=true){
     for(const id of ids)s.people[id].mana=Math.min(cast[id].maxMana,s.people[id].mana+gain(cast[id].maxMana));
   }
   s.time=end;pruneStrangers(s);
+  if(s.hunterTrail&&!activeTrail(s))delete s.hunterTrail;
   if(s.incident)reconcileIncident(s);
   if(s.physical)reconcilePhysical(s,present(s));
   if(witness&&changes.length)add(s,'event',present(s).length?names(present(s))+' '+(present(s).length>1?'are':'is')+' here now.':'The place is quiet now.');

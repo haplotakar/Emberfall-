@@ -6,6 +6,8 @@ const {webview,shot,errors}=require('./mobile.cjs'),assert=require('node:assert/
  const answer=async()=>{let n=0;while(await p.locator('[data-act="mk:qSkip"]').count()){if(n++>60)throw Error('Too many questions');await click('mk:qPick:0');}return n;};
  await click('worlds');await click('create');await shot(p,'Worlds');
  await click('mk:preset:fantasy');await shot(p,'Questions');await click("mk:qCustom");await p.locator('[data-field=custom]').fill('The isles above a sea of clouds');await click('mk:qNext');await click('mk:qPick:1');assert.ok(await answer()>=8);assert.ok((await p.locator('[data-field=lore]').inputValue()).includes('The isles above'));await p.locator('[data-field=title]').fill('The Shimmering Isles');await select('playStyle','hybrid');await shot(p,'Magic');
+ await p.locator('#worldEvents summary').click();
+ await select('interruptPace','rare');await select('hunters','signs');await p.locator('[data-field=risk_robbery]').check();await shot(p,'WorldEvents');
  await click('mk:hero');await click('mk:gender:Female');await p.locator('[data-field=name]').fill('Kaede');await select('species','Dragon');await shot(p,'Origin');assert.equal(await answer(),36);await click('mk:portraits');await click('mk:pick:askynia');await click('mk:generate');await shot(p,'Portrait');await click('mk:portraits');await click('mk:editBack');await shot(p,'Player');
  await click('mk:cast');await shot(p,'Cast');
  for (const n of ['Iris','Fynn']){await click('mk:add');await click('mk:gender:'+(n==='Iris'?'Female':'Male'));await p.locator('[data-field=name]').fill(n);if(n==='Fynn')await click('mk:doneChar');else{await click('mk:types');await shot(p,'Personality');await click('mk:choose:Kuudere');assert.equal(await answer(),4);await click('mk:doneChar');}}
@@ -18,8 +20,8 @@ const {webview,shot,errors}=require('./mobile.cjs'),assert=require('node:assert/
    const db=await import('./store.js');
    const story=await db.loadStory(await db.getPref('active'));
    const record=await db.worldCast(story);
-   return {style:story.config.playStyle,stored:!!record.revision,names:record.cards.map(c=>c.name),unique:new Set(record.cards.map(c=>c.worldKey)).size};
+   return {events:story.config.eventRules,style:story.config.playStyle,stored:!!record.revision,names:record.cards.map(c=>c.name),unique:new Set(record.cards.map(c=>c.worldKey)).size};
  });
- assert.deepEqual(defaults,{style:'hybrid',stored:true,names:['Iris','Fynn'],unique:2});
+ assert.deepEqual(defaults,{events:{pace:'rare',groups:['everyday','travel','robbery'],hunters:'signs'},style:'hybrid',stored:true,names:['Iris','Fynn'],unique:2});
  console.log('Wizard, dragon mana, starting defaults and save passed');await browser.close();assert.deepEqual(errors,[]);
 })().catch(e=>{console.error(e,errors);process.exit(1)});

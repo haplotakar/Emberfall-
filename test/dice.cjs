@@ -3,13 +3,19 @@ const {webview,untilSaved,shot,errors}=require('./mobile.cjs'),assert=require('n
   const {page:p,browser}=await webview();
   p.setDefaultTimeout(60000);
   const act=k=>p.locator('[data-act="'+k+'"]:visible').last().click();
-  const send=async text=>{await p.locator('#input').fill(text);await p.locator('#send').click();};
+  const send=async text=>{
+    // Saving settings and closing the sheet is asynchronous. A click while
+    // the sheet still owns focus can be lost on a slow Android WebView.
+    await p.locator('#panel[open]').waitFor({state:'detached'});
+    await p.locator('#input').fill(text);await p.locator('#send').click();
+  };
   const save=()=>p.evaluate(async()=>{
     const db=await import('./store.js');return db.loadStory(await db.getPref('active'));
   });
   await untilSaved(p,async()=>!!(await (await import('./store.js')).getPref('active')));
   const a=await save();await send('*I cast a light spell* (Keep this secret.)');
   await p.locator('.rollRequest').waitFor();await shot(p,'Check');
+  await untilSaved(p,async()=>{const db=await import('./store.js');return !!(await db.loadStory(await db.getPref('active'))).pendingCheck;});
   const q=await save();assert.ok(q.pendingCheck);assert.equal(q.mana,a.mana);assert.equal(q.turn,a.turn);
   await p.reload();await require('./mobile.cjs').selectLatest(p);await p.locator('.rollRequest').waitFor();
   await act('manualRoll');await p.locator('[data-field=face]').fill('16');await shot(p,'Manual');await act('enterRoll');
@@ -32,6 +38,7 @@ const {webview,untilSaved,shot,errors}=require('./mobile.cjs'),assert=require('n
   await send('*I jump over a fallen log*');await act('rollCheck');await p.locator('.diceStage').waitFor({state:'attached'});
   await p.locator('.diceStage').waitFor({state:'detached'});assert.equal((await save()).log.filter(r=>r.die).length,2);
   await act('settings');await p.locator('[data-field=dice]').selectOption('auto');await p.locator('[data-field=animation]').selectOption('off');await act('saveSettings');
+  await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).config.dice==='auto';});
   await send('*I cast another light spell*');
   await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).mana===90;});
   assert.equal(await p.locator('.diceStage').count(),0);assert.equal((await save()).log.filter(r=>r.die).length,3);

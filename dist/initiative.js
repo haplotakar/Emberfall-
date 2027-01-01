@@ -16,7 +16,7 @@ export const contactPace={natural:'Natural',quiet:'Important moments only',off:'
 export const motives=['waiting','missed','followUp','concern','news','checkIn','bond'];
 const day=1440,breaks=[510,750,1125,1220];
 const phone=s=>modernWorld(s.config.preset);
-const unavailable=s=>s.pending||s.pendingCheck||s.trip||s.invite||s.phone?.active||s.contactPace==='off';
+const unavailable=s=>s.pending||s.pendingCheck||s.incident||s.trip||s.invite||s.phone?.active||s.contactPace==='off';
 const occupied=task=>/\b(?:asleep|away|sleeping|resting|on patrol|working|teaching|on duty|in class|studying|finishing work|in conversation|on the way|picking up extra work|part-time shift|trading supplies|tending the bar|serving lunch|checking cargo|keeping accounts|traveling|deliveries)\b/i.test(task);
 export function contactMade(s,id){
  const p=s.people[id];

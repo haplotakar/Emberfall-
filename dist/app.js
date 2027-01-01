@@ -1,3 +1,6 @@
+import {controlIncident,moveFor,setMove} from './incident-deck.js';
+import {openWithModel} from './incident-chat.js';
+import {builtInPart} from './incident-cast.js';
 import {mobileAction} from './handset-ui.js';
 import {showNetwork} from './network-ui.js';
 import {leadLink,threadsAction} from './thread-ui.js';
@@ -183,7 +186,11 @@ async function generate(resuming=false){
       toast('Choose a dialogue model to retry this reply.');return ai();
     }
     r.variant=((r.variant||0)+1)%4;
-    replaceLine(s,r,alternateTake(s,r,r.variant));
+    if(r.incidentTag&&s.incident?.live?.tag===r.incidentTag){
+      const {event}=JSON.parse(r.prompt[1].content);
+      const take=builtInPart(s,r.id,event,r.sceneBeat||(r.quiet?'reply':s.incident.live.last)||'reply',r.variant);
+      replaceLine(s,r,take.text,{backend:'builtin'},take.beats);
+    }else replaceLine(s,r,alternateTake(s,r,r.variant));
     draw();await commit();return;
   }
   busy=true;controller=new AbortController();
@@ -265,12 +272,14 @@ async function send(turn){
   let result;
   try{result=stageTurn(s,turn,Math.random,!!sessionAI);}catch(e){toast(e.message);return;}
   if(turn.sms)detach(s,true);
+  if(turn.customMove)setMove(s);
+  if(s.incident&&!turn.show&&!turn.lead&&!turn.incident&&!turn.thread&&turn.text.trim())target=null;
   if(!turn.show&&!turn.lead&&!turn.incident&&!turn.thread){$('#input').value='';$('#input').style.height='';}
   close();
   if(result.waiting){s=result.s;draw();await commit();return;}
   return finishTurn(result);
 }
-async function storyChoice(fn,label,relationship=false){
+async function storyChoice(fn,label,relationship=false,opening=false){
   if(!s||s.pendingCheck||busy||navigating)return;
   const next=snapshot(s);
   try{
@@ -278,7 +287,10 @@ async function storyChoice(fn,label,relationship=false){
     if(fn(next)===false){activate(s.config);return toast('This choice is no longer available.');}
   }catch(e){activate(s.config);return toast(e.message);}
   next.turn++;observe(next);
-  return finishTurn({s:next,requests:[],change:label?(relationship?{reviewName:label}:{storyLabel:label}):null});
+  let requests=[];
+  if(opening&&sessionAI)try{requests=openWithModel(next);}catch(e){activate(s.config);return toast(e.message);}
+  if(next.incident&&!s.incident)target=null;
+  return finishTurn({s:next,requests,change:label?(relationship?{reviewName:label}:{storyLabel:label}):null});
 }
 async function finishTurn(result,manual=false){
   close();
@@ -290,7 +302,7 @@ async function finishTurn(result,manual=false){
   if(result.requests.length){
     // Save each speaker's own prompt. A mixed turn can have a local reply
     // and a private text. Each generation receives only its own prompt.
-    const packed=r=>({id:r.id,groupId:r.groupId,stageBefore:r.stageBefore,side:r.side,circle:r.circle,index:s.log.indexOf(r.row),witnesses:r.witnesses,shown:r.shown,datingRequest:r.datingRequest,relationshipEdit:r.relationshipEdit,contactRequest:r.contactRequest,disclosure:r.disclosure,beside:r.beside,channel:r.channel,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,promiseEdits:r.promiseEdits,contactPromise:r.contactPromise,outreachReason:r.outreachReason,questionTopic:r.questionTopic,questionEdit:r.questionEdit,initiative:r.initiative,travelRequest:r.travelRequest,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
+    const packed=r=>({id:r.id,incidentTag:r.incidentTag,sceneBeat:r.sceneBeat,groupId:r.groupId,stageBefore:r.stageBefore,side:r.side,circle:r.circle,index:s.log.indexOf(r.row),witnesses:r.witnesses,shown:r.shown,datingRequest:r.datingRequest,relationshipEdit:r.relationshipEdit,contactRequest:r.contactRequest,disclosure:r.disclosure,beside:r.beside,channel:r.channel,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,promiseEdits:r.promiseEdits,contactPromise:r.contactPromise,outreachReason:r.outreachReason,questionTopic:r.questionTopic,questionEdit:r.questionEdit,initiative:r.initiative,travelRequest:r.travelRequest,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
     const first=result.requests[0],second=result.requests.find(r=>r!==first&&r.channel==='text');
     const r=second&&!sessionAI?second:first;
     s.lastReply=packed(r);
@@ -616,7 +628,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.22')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.23')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
     choice('deviceTest','Device test','Compare town engines on this device.','clock',arrow)+
@@ -648,8 +660,9 @@ function help(){
   panel('How to play','<h3>Write it in one message</h3>'+hintLine('*I sit down.* (I hope nobody saw me.) Hi, how was your day?')+
    '<p>Plain text is spoken. Use *stars* for actions and (parentheses) for private thoughts. Do and Think work on the whole message. The engine never shows thoughts to characters.</p>'+
    '<h3>Who can hear you?</h3><p>Tap a portrait to address someone. Others nearby can still listen. Choose Whisper to speak privately.</p>'+
-   '<h3>Adversaries and obstacles</h3><p>Tap + → Start an incident to choose an encounter. Edit the opening and select a character, a new stranger or narration only. Start now or tap Save for later to set a one-time arrival trigger for a particular room. Surprise incidents start off. An incident never orders an AI reply by itself.</p>'+
-   '<p>Use the incident button above your keyboard to assess the situation, act or end the encounter. You can speak and act in your own words. Rolls use your current dice settings. Journal → Story leads has extra adventures and follow-ups.</p>'+
+   '<h3>Adversaries and obstacles</h3><p>Tap + → Start an incident to choose an encounter. Edit the opening and select a character, a new stranger or narration only. Start now or tap Save for later to set a one-time arrival trigger for a particular room. Surprises start off. You can write their first words and action. With a model connected, Let AI open the scene uses one reply when you start now.</p>'+
+   '<p>Write in chat, for example <em>*I step between Kaede and the robber.* How much do you need? (I keep an eye on the exit.)</em> Only you see the thought. Tap a pencil to edit an idea before sending. Choose amount lets you confirm a payment from your wallet.</p>'+
+   '<p>Tap Cast to talk to someone here, whisper, or let them act. Conversation settings can allow two or three speakers on public turns. Each AI speaker uses a separate reply. My move lets you choose a skill, goal and optional outcomes for your next message. Tap the encounter title for quick checks, or × to end it.</p>'+
    '<h3>Connections</h3><p>Journal → Relationship map shows who you know. Select a portrait to center on someone else. Reveal private ties opens the Director view. Edit a character’s Inner life to shape their voice and reactions. Life story holds personal memories you can correct.</p>'+
    '<h3>World engine</h3><p>Automatic uses Blood for larger town updates. Your current world works as it is. Choose Settings → World engine for Standard only or to see which engine handled the last update.</p>'+
    '<h3>Test this device</h3><p>Open Settings → Device test. Pick a world, population and cast size. Keep Emberfall open until you see Reload verified. The test uses a separate, temporary database. It never contacts a model or changes your saves.</p>'+
@@ -837,6 +850,7 @@ async function route(key){
     case 'cancelRoll':{
       const q=s.pendingCheck;if(!q)break;
       delete s.pendingCheck;mode=q.turn.mode;target=q.turn.target;
+      setMove(s,q.turn.customMove);
       if(q.turn.sms)attach(s,q.turn.sms.id,q.turn.sms.text);
       $('#input').value=q.turn.text;close();draw();await commit();break;
     }
@@ -1022,6 +1036,10 @@ async function route(key){
     case 'dice':panel('Roll dice','<p>Make a free roll without advancing time. Skill checks during adventures happen automatically.</p><div class="pairs">'+[4,6,8,10,12,20,100].map(n=>btn('roll:'+n,'d'+n,'dice','secondary')).join('')+'</div>','','actions');break;
     case 'roll':return doIt('Roll d'+k);
     case 'threads':return threadsAction(s,key,storyChoice,send,()=>s);
+    case 'spot':return controlIncident(s,key,()=>draw(),(text,id)=>{
+      target=id;mode='say';const box=$('#input');box.value=text;
+      close();draw();box.dispatchEvent(new Event('input'));box.focus();box.setSelectionRange(text.length,text.length);
+    },send);
     case 'incident':return incidentAction(s,key,storyChoice,send,()=>s);
     case 'socialLog':case 'outing':case 'inviteReply':case 'pendingIdea':case 'ideaReply':
     case 'living':case 'lifeApply':case 'gift':return livingAction(s,key,storyChoice);
@@ -1124,7 +1142,7 @@ document.addEventListener('click',e=>{
 });
 $('#panel').addEventListener('cancel',e=>{e.preventDefault();close();});
 $('#panel').addEventListener('click',e=>{if(e.target===$('#panel')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientY<b.top||e.clientY>b.bottom||e.clientX>b.right)close();}});
-$('#composer').onsubmit=e=>{e.preventDefault();send({text:$('#input').value,mode,target,sms:attached(s)});};
+$('#composer').onsubmit=e=>{e.preventDefault();send({text:$('#input').value,mode,target,sms:attached(s),customMove:mode!=='think'?moveFor(s):undefined});};
 $('#input').addEventListener('input',e=>{const el=e.target;el.style.height='auto';el.style.height=el.scrollHeight+'px';});
 $('#input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#composer').requestSubmit();}};
 $('#panel').addEventListener('close',()=>{if(!s)welcome();});
@@ -1170,6 +1188,7 @@ const cursor={};
 let ticking=false;
 function tickWorld(){
   const paused=!s||busy||ticking||navigating||document.hidden||$('#panel').open||!!$('.diceStage')||
+     !!s.pendingCheck||!!$('.scenePlan,.sceneConfirm')||!!moveFor(s)||
      !!$('#input').value||document.activeElement===$('#input')||!!attached(s);
   const minutes=clockPulse(cursor,s,performance.now(),paused);
   if(!minutes)return;

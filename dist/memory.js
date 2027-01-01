@@ -1,3 +1,4 @@
+import {labelFor,knownToPlayer,displayFor} from './connections.js';
 import {asRemembered,playerLine} from './memory-names.js';
 // A player can keep a handful of a particular character’s actual recollections
 // past the rolling history limit. No search or pin reads the player's transcript.
@@ -9,6 +10,22 @@ export const privateMemory=m=>m.kind==='private'||!!m.oneToOne;
 export function speakerMemory(name,row){
  const how=row.channel==='text'?' texted':row.channel==='call'?' said over the phone':'';
  return name+how+': '+row.text.slice(0,row.channel==='text'?1800:620);
+}
+// A scene byline is knowledge too. A witness remembers a stranger by
+// their visible role until the stranger actually gives their name.
+export function publicMotion(s,row,text){
+ const masked=displayFor(s,text),c=s.config.cast[row.who];
+ if(!c||knownToPlayer(s.people[row.who]))return masked;
+ const role=(c.role||'stranger').toLowerCase(),name=labelFor(s,row.who);
+ return masked.replaceAll(name,(_,where)=>where===0?'The '+role:'the '+role);
+}
+export function publicPerformance(s,row){
+ return row.beats?row.beats.map(p=>p.kind==='speech'?'“'+p.text+'”':publicMotion(s,row,p.text)).join(' '):displayFor(s,row.text);
+}
+export function heardPerformance(s,listener,r,row){
+ const c=s.config.cast[r.id];
+ if(!r.incidentTag||listener===r.id)return speakerMemory(c.name,row);
+ return speakerMemory(labelFor(s,r.id),{...row,text:publicPerformance(s,row)});
 }
 export function keepExperience(p,m,card){
  const limits=memoryLimits(card);

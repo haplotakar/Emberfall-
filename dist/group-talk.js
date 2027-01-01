@@ -1,3 +1,4 @@
+import {publicPerformance} from './memory.js';
 import {areaKey,farewell} from './rooms.js';
 import {labelFor} from './connections.js';
 import {present} from './world.js';
@@ -5,7 +6,12 @@ import {seedOf} from './names.js';
 
 // Default to an explicit tap. Automatic model calls are a session grant,
 // never a property restored from a scene or a downloaded character card.
-let policy='ask';
+let policy='ask',incidentMode='ask';
+export const incidentPolicy=()=>incidentMode;
+export function setIncidentPolicy(mode){
+ if(!Object.hasOwn(policies,mode))throw Error('Choose how many people can respond to an incident.');
+ incidentMode=mode;
+}
 export const groupPolicy=()=>policy;
 export const policies={ask:'Ask me before another reply',two:'Up to 2 speakers',three:'Up to 3 replies',solo:'One speaker only'};
 export function setGroupPolicy(mode){
@@ -66,7 +72,7 @@ export function startGroup(s,r){
 // speaker. Re-check a bystander's location on each tap and on auto play.
 export function availableGroup(s,here=present(s)){
  const r=s.lastReply,g=r?.circle,row=r&&s.log[r.index];
- if(!g||policy==='solo'||s.pending||s.pendingCheck||s.invite||s.trip||s.phone?.active||r.channel||r.quiet||
+ if(!g||(g.incidentTag?incidentMode==='solo'||g.incidentTag!==s.incident?.live?.tag:policy==='solo')||s.pending||s.pendingCheck||s.invite||s.trip||s.phone?.active||r.channel||r.quiet||
     r.retryNext||r.follow||!row?.text||row.channel||row.delivery||row.who!==r.id||g.turn!==s.turn||
     s.time-g.at>15||s.place!==g.place||areaKey(s)!==g.room||!here.includes(r.id)||g.lines.length>=2)return [];
  const choices=g.waiting.filter(id=>g.audience.includes(id)&&r.witnesses.includes(id)&&here.includes(id)&&id!==r.id);
@@ -75,15 +81,17 @@ export function availableGroup(s,here=present(s)){
  return choices;
 }
 export function automaticSpeaker(s){
- if(policy!=='two'&&policy!=='three')return;
  const r=s.lastReply,g=r?.circle;
- if(!g||!g.direct||g.lines.length>=(policy==='three'?2:1)||globalThis.document?.hidden)return;
+ const mode=g?.incidentTag?incidentMode:policy;
+ if(mode!=='two'&&mode!=='three')return;
+ if(!g||!g.direct||g.lines.length>=(mode==='three'?2:1)||globalThis.document?.hidden)return;
  return availableGroup(s)[0];
 }
 export function takeFloor(s,id){
  if(!availableGroup(s).includes(id))throw Error('That conversation has moved on.');
  const r=s.lastReply,g=r.circle;
- const lines=[...g.lines,{who:r.id,words:s.log[r.index].text.slice(-520)}];
+ const row=s.log[r.index];
+ const lines=[...g.lines,{who:r.id,words:(g.incidentTag?publicPerformance(s,row):row.text).slice(-520)}];
  const exchange={heard:lines.map(x=>({speaker:labelFor(s,x.who),line:x.words})),addressedTogether:g.direct,original:g.original,
     role:id===g.first?'Respond to the person who just spoke. No new player line.':
       g.direct?'Give your own answer to the group. You may disagree or build on the last reply.':

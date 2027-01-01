@@ -1,5 +1,5 @@
 import {$,btn,sel,panel,field,esc,toast} from './ui.js';
-import {groupPolicy,setGroupPolicy,policies} from './group-talk.js';
+import {groupPolicy,setGroupPolicy,policies,incidentPolicy,setIncidentPolicy} from './group-talk.js';
 import {chooseReview,reviewStatus} from './reply-review.js';
 
 const note=s=>'<small>'+esc(s)+'</small>';
@@ -8,6 +8,8 @@ export function directionPanel(){
  const options={off:'Only local rules',...(globalThis.EmberNative?.hasModel?.()?{device:'Installed phone model'}:{}),free:'OpenRouter free model'};
  panel('Conversation settings','<h3>Talking together</h3>'+
   sel('groupPolicy','When you address several people',policies,groupPolicy())+
+  sel('incidentPolicy','When you speak or act during an incident',policies,incidentPolicy())+
+  note('Anyone present can react to public actions. Brief built-in reactions are free. AI turns are separate for each person.')+
   note('Every extra speaker uses one reply and may cost credits with OpenRouter. Automatic replies last for this session. A whisper or private call stays private.')+
   '<h3>Continuity</h3>'+
   '<p>Emberfall checks for echoed replies, repeated gestures and conflicts with plans on your device. Check a reply’s source to see any concerns.</p>'+
@@ -33,7 +35,7 @@ export function saveDirection(){
   const current=reviewStatus();
   if(mode==='off'||amount!=='keep')chooseReview(mode,Number(amount),model);
   else if(current.mode!==mode||mode==='free'&&current.model!==model)throw Error('Choose a new check limit for the other model.');
-  setGroupPolicy(read('groupPolicy'));return true;
+  setGroupPolicy(read('groupPolicy'));setIncidentPolicy(read('incidentPolicy'));return true;
  }
  catch(e){toast(e.message);return false;}
 }

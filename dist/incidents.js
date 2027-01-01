@@ -1,9 +1,15 @@
+import {incidentBonus} from './incident-resolve.js';
+import {validPlan} from './incident-intents.js';
+import {openCast,validLive,hasMove,seenMove,stagePart,witnessesHere,cashNeed} from './incident-cast.js';
+import {customPremise,storyFor,scenePerspective} from './incident-stories.js';
 import {stagedArrival,validIdeas} from './incident-ideas.js';
 import {incidentKinds,allowedIncident,plans,threatLevels,encounterPace,surprisesAllowed} from './incident-catalog.js';
 import {extraPerson} from './settings.js';
 import {present,add,memory,note,advance} from './world.js';
 import {areaKey} from './rooms.js';
 import {labelFor,knownToPlayer} from './connections.js';
+import {residentLook} from './resident-look.js';
+import {applyLook} from './appearance.js';
 import {seedOf,diceFor,nameIdeas,setGender} from './names.js';
 import {introduce} from './encounters.js';
 import {meetingAt} from './agenda.js';
@@ -12,7 +18,8 @@ import {currentTown,townOf,local} from './locality.js';
 import {keepMilestone} from './life-story.js';
 import {mayCast,spellCost,speciesOf} from './magic.js';
 import {selfAware} from './identity.js';
-import {formatMoney} from './regions.js';
+import {formatMoney,moneyInfo,localAmount} from './regions.js';
+import {transfer,setBalance} from './finance.js';
 import {reconcilePhysical} from './physical.js';
 
 const difficulty={gentle:8,normal:12,hard:16};
@@ -25,7 +32,6 @@ const actorCanReturn=(s,id)=>{
 };
 export const incidentActors=s=>Object.keys(s.people).filter(id=>present(s).includes(id)||actorCanReturn(s,id));
 export const inDanger=s=>!!s.incident&&!s.trip&&s.incident.place===s.place&&s.incident.room===areaKey(s)&&s.incident.until>s.time;
-const opening=t=>t.hook||t.title;
 function opponent(s,kind,role,goal,opts){
  const rng=diceFor([s.config.populationSeed,s.turn,s.time,s.place,kind].join(':'));
  const town=currentTown(s);
@@ -33,14 +39,21 @@ function opponent(s,kind,role,goal,opts){
     age:22+Math.floor(rng()*29),goal:'income',routine:rng()>.5?'late':'day',
     base:s.config.atlas?roleKey(s.config,'work',town)||'':s.place,role,style:incidentKinds[kind].style||'Direct',
     relation:'stranger',dere:'Natural',history:'',sharedNumber:false,resides:false,
-    personality:[goal,'Has a life outside this encounter. Remember how the player reacted.'].join(' '),
+    personality:['Lets a silence run long when nervous. Prefers a clean way out.',
+       'Sounds confident at first, then starts bargaining when challenged.',
+       'Quick to read a room. Distrustful of easy promises, softens at a practical offer.',
+       'Proud, impulsive and defensive. Has trouble asking directly for help.'][Math.floor(rng()*4)],
+    temperament:{coping:['Work through it alone','Talk it out','Ask for help','Focus on a familiar task'][Math.floor(rng()*4)]},
     interest:['finding steady work','collecting favors','finding a missing friend','earning a fresh start'][Math.floor(rng()*4)],
-    appearance:['A weathered coat and sharp gray eyes.','A dark jacket and tousled brown hair.','A close-cropped haircut and a faded scar at the brow.'][Math.floor(rng()*3)],
+    appearance:'',
     portrait:'',sample:''};
  setGender(c,opts.gender|| (rng()<.5?'Male':'Female'));
  const custom=clean(opts.name,48);
  if(custom&&[s.config.player,...Object.values(s.config.cast)].some(x=>x.name.toLowerCase()===custom.toLowerCase()))throw Error('That name is taken. Pick the person in the list or choose another name.');
  c.name=custom||nameIdeas(s.config,c,'world','full',rng,1)[0]||'Unknown '+(1+Object.keys(s.people).length);
+ // The free face and later artwork use the same physical traits.
+ applyLook(c,{...residentLook(s.config,c,seedOf(c.name+':'+s.time+':'+kind)),expression:'Serious',
+    vessel:'My usual appearance',publicTrait:'None',knows:'Everyone'});
  const id=introduce(s,c,{announce:false,source:'contact'});
  if(!id)throw Error('This scene already has 64 characters. Use someone present or choose narration only.');
  const p=s.people[id];p.antagonist=true;p.noRomance=true;p.met=true;
@@ -65,6 +78,7 @@ export function beginIncident(s,kind,opts={}){
  const x={kind,title:clean(opts.title,52)||template.title,pressure,place:s.place,room:areaKey(s),
     at:s.time,until:s.time+(pressure==='hard'?18:pressure==='normal'?30:60),hook:prompt,
     attempts:0,advantage:0,automatic:!!opts.automatic};
+ if(customPremise(kind,prompt))x.adapted=true;
  if(custom){
     x.solution=clean(opts.outcome,240)||template.outcome||template.exit;
     if(opts.setback)x.setback=clean(opts.setback,240);
@@ -78,6 +92,8 @@ export function beginIncident(s,kind,opts={}){
       if(choice!=='new'&&!incidentActors(s).includes(choice))throw Error('Choose someone here or a returning antagonist in this town.');
       const id=choice==='new'?opponent(s,kind,x.role,x.agenda,opts):choice;
       const p=s.people[id];x.actor=id;
+      if(opts.firstLine)x.firstLine=clean(opts.firstLine,320);
+      if(opts.firstMotion)x.firstMotion=clean(opts.firstMotion,240);
       if(choice!=='new'&&knownToPlayer(p)&&prompt===template.hook){
         prompt=prompt.replace(/^(?:A stranger|Someone)\b/,()=>labelFor(s,id));x.hook=prompt;
       }
@@ -94,6 +110,7 @@ export function beginIncident(s,kind,opts={}){
  add(s,'event',x.title+(who?' · '+who:''),{literal:true});
  add(s,'narrator',prompt,{literal:true});
  logFor(s,present(s),x.title+'. '+prompt);
+ openCast(s,!!opts.modelFirst);
  return x;
 }
 export function endIncident(s,result='stopped',outcome='',here=present(s),silent=false){
@@ -152,11 +169,36 @@ export function onNewArrival(s){
 }
 export function incidentContext(s,r){
  const x=s.incident;if(!inDanger(s)||r.channel||r.departed||!present(s).includes(r.id))return;
- const you=x.actor===r.id;
- return {event:x.title,visible:opening(x),yourRole:you?x.role:'witness',
-    ...(you?{presentGoal:x.agenda}:x.actor?{other:labelFor(s,x.actor),behavior:x.role}:{}),
-    current:x.latest||'Just started',attitude:you?'Respond as yourself. The encounter is still in progress. Never decide player actions or the outcome.':
-      'React to what you perceive. You may be startled, cautious, supportive or unwilling. Do not speak for the antagonist.'};
+ const you=x.actor===r.id,here=present(s);
+ const scene=x.live,details=s.people[r.id].memories
+   .filter(m=>scene&&m.incidentTag===scene.tag&&m.kind!=='private'&&m.speaker&&m.speaker!==r.id)
+   .slice(-4).map(m=>({person:labelFor(s,m.speaker),observed:m.text.slice(m.text.indexOf(': ')+2,292)}));
+ const helper=scene?.helper&&here.includes(scene.helper)?scene.helper:null;
+ const disarmed=hasMove(x,'disarmed'),yielded=!!seenMove(s,'yield');
+ const guard=seenMove(s,'guard');
+ const perspective=scenePerspective(x,you,disarmed,yielded);
+ const message=r.input||'';
+ const words=r.action&&!message.includes('*')?'':message.replace(/\*[^*]*\*/g,' ').replace(/\s+/g,' ').trim();
+ const question=you&&!x.adapted&&!yielded&&x.kind==='knife'&&/\bhow (?:much|many)\b/i.test(words);
+ const personalNeed=question&&!/(?:\b\d+\b|[$¥€£]\d)/.test(x.agenda)&&!/\d/.test(words)?cashNeed(s,x):null;
+ return {event:x.title,perspective,visible:you&&!x.adapted&&!x.kind.startsWith('own')?perspective:x.hook||x.title,yourRole:you?x.role:'witness',
+    ...(words&&r.action?{playerSaid:words.slice(0,750)}:{}),
+    ...(question?{question:'The player asked how much you need. A question is not an offer. Name an amount or say exactly what you need. Honor anything you already agreed to.'}:{}),
+    ...(personalNeed?{suggestedAmount:personalNeed}:{}),
+    othersHere:here.filter(id=>id!==r.id).slice(0,10).map(id=>labelFor(s,id)),
+    observed:details.length?details:undefined,
+    ...(r.sceneCue?{thisMoment:r.sceneCue}:{}),
+    ...(disarmed?{disarmed:'The weapon is on the ground out of reach. You cannot use or threaten anyone with it.'}:{}),
+    ...(yielded?{concession:you?'You have yielded. Keep your concession.':'They have yielded. Do not restart the confrontation.'}:{}),
+    ...(seenMove(s,'aid',r.id)||hasMove(x,'aid')?{aid:'Someone has already called for help. Do not repeat the call.'}:{}),
+    ...(helper?{helping:labelFor(s,helper)}:{}),
+    ...(guard?{protectingPlayer:guard===r.id?'You':labelFor(s,guard)}:{}),
+    ...(scene?.cover&&here.includes(scene.cover)?{shielded:labelFor(s,scene.cover)}:{}),
+    ...(you&&yielded?{originalMotive:x.agenda}:{}),
+    ...(you?{presentGoal:yielded?'You have backed down. Decide what to say or do about the consequences.':x.agenda}:x.actor?{other:labelFor(s,x.actor),behavior:x.role}:{}),
+    current:x.latest||(scene?.round?'The encounter is ongoing.':'Just started'),attitude:you?
+      'Pursue your immediate goal in character. Be affected by what the player actually does. Answer questions, bargain, hesitate, change your mind or stand down when it fits. Never decide the player’s actions or the outcome.':
+      'Choose an action or words of your own according to your ties, training and fears. You can interrupt, intervene, seek help, question the opponent, freeze or refuse. React to what you perceive only.'};
 }
 
 function spell(s){
@@ -168,7 +210,7 @@ function spell(s){
  if(l.cost==='coin'&&s.coins>=1)return {stat:'coins',amount:1,label:formatMoney(s.config,1)};
  if(l.cost==='free')return {amount:0,label:'No cost'};
 }
-const price=s=>Math.min(3,Math.floor(s.coins));
+const defaultPayment=s=>Math.min(3,localAmount(s.config,s.coins)/moneyInfo(s.config).factor);
 export function incidentActions(s){
  const x=s.incident;
  if(!inDanger(s))return [];
@@ -176,13 +218,13 @@ export function incidentActions(s){
  const options=risk?['talk','flee','help','defend','distract']:['try','help'];
  if(!x.advantage)options.splice(1,0,'reason');
  if(magic)options.push('spell');
- if(['knife','bandits','extortion'].includes(x.kind)&&price(s)>0)options.push('pay');
+ if(['knife','bandits','extortion'].includes(x.kind)&&defaultPayment(s)>0&&!seenMove(s,'yield'))options.push('pay');
  if(!risk)options.push('leave');
  options.push('stop');
  return options.map(code=>{
     const [title,skill]=plans[code];
-    const label=code==='try'?x.task||t.task:title;
-    const stat=code==='spell'?magic.label+' · ':code==='pay'?formatMoney(s.config,price(s))+' from your wallet · ':'';
+    const label=code==='try'?x.task||t.task:code==='pay'?'Hand over money':title;
+    const stat=code==='spell'?magic.label+' · ':code==='pay'?'Choose how much · '+formatMoney(s.config,s.coins)+' available · ':'';
     const description=code==='stop'?'Close the encounter without a check.':code==='reason'?'Look for an opening. No roll.':
        !skill||s.config.dice==='story'?'No roll':skill+' · DC '+difficulty[x.pressure]+(x.advantage?' · +'+x.advantage+' edge':'');
     return {code,label,skill,description:stat+description};
@@ -205,7 +247,7 @@ export function incidentMove(s,raw,explicit){
  if(!chosen&&explicit)throw Error('That choice is no longer available.');
  return chosen;
 }
-export function tryIncident(s,option,check,random){
+export function tryIncident(s,option,check,random,payment,responding=false){
  const x=s.incident,t=incidentKinds[x.kind],code=option.code,here=present(s);
  if(code==='stop'){endIncident(s);return;}
  if(code==='leave'){endIncident(s,'left','You leave the problem for someone else.',here);advance(s,1);return;}
@@ -216,12 +258,17 @@ export function tryIncident(s,option,check,random){
  };
  if(code==='reason'){
    x.advantage=3;
-   return progress(t.role?'A pause in the confrontation gives you a moment to choose your next move.':'Taking a closer look reveals another way to approach the problem.');
+   return progress(storyFor(x).detail+(t.role?' You have a moment to choose your next move.':''));
  }
  if(code==='pay'){
-   const amount=price(s);s.coins-=amount;
-   const p=s.people[x.actor];
-   if(p)p.life.money+=amount;
+   const amount=payment===undefined?defaultPayment(s):payment;
+   const scale=moneyInfo(s.config).factor,local=localAmount(s.config,amount),balance=localAmount(s.config,s.coins);
+   if(!Number.isSafeInteger(local)||local<1||local>balance||amount!==local/scale)
+     throw Error('Choose a whole amount within your wallet.');
+   if(x.actor){
+     if(!transfer(s,'player',x.actor,amount))throw Error('Cannot complete this transfer. Check both balances.');
+   }else setBalance(s,'player',(balance-local)/scale);
+   if(x.actor)stagePart(s,x.actor,'paid',here);
    endIncident(s,'paid','The demand ends after you hand over '+formatMoney(s.config,amount)+'.',here);
    advance(s,1);return;
  }
@@ -230,13 +277,16 @@ export function tryIncident(s,option,check,random){
    if(cost.amount){s[cost.stat]-=cost.amount;add(s,'event','Protection · −'+cost.label,{literal:true});}
  }
  const backup=code==='help'&&here.some(id=>id!==x.actor&&s.people[id].trust>42&&s.people[id].anger<15);
- const bonus=1+x.advantage+(backup?2:0)+Math.min(4,(x.failed||0)*2);
+ const bonus=1+x.advantage+Math.max(backup?2:0,incidentBonus(s,code,here))+Math.min(4,(x.failed||0)*2);
  const ok=check(s,option.skill,bonus,difficulty[x.pressure],random);
  if(ok){
     const part={talk:'The tension eases.',flee:'A way out opens. You reach a safe distance.',
        defend:'There’s room to get clear.',help:backup?'Someone beside you answers your call.':'Help arrives.',
        spell:'A protective shimmer settles over the area.',distract:'Attention shifts for a moment.'}[code];
-    const outcome=code==='flee'?part:[part,x.solution||t.exit||t.outcome].filter(Boolean).join(' ');
+    if(x.actor&&code==='talk')stagePart(s,x.actor,'end',here);
+    const friend=witnessesHere(s,here)[0];
+    if(friend&&code!=='flee')stagePart(s,friend,'ease',here);
+    const outcome=code==='flee'?part:[part,x.solution||(x.adapted?'The immediate trouble passes.':t.exit||t.outcome)].filter(Boolean).join(' ');
     endIncident(s,code==='flee'?'escaped':'resolved',outcome,here);advance(s,minute);return;
  }
  x.failed=(x.failed||0)+1;x.advantage=0;
@@ -244,6 +294,7 @@ export function tryIncident(s,option,check,random){
    endIncident(s,'interrupted',x.setback||(t.role?'Voices draw closer. The confrontation breaks off.':'Other people step in and take over. The problem remains unresolved.'),here);
    advance(s,minute);return;
  }
+ if(x.actor&&!responding)stagePart(s,x.actor,'miss',here);
  progress(({talk:'They hesitate, but the tension holds.',flee:'The nearest exit is crowded. Another route may still be clear.',
     defend:'The standoff continues.',distract:'The distraction goes unnoticed.',help:'No one answers yet.',
     spell:'The light wavers and fades.'})[code]||'That approach falls short. A different one may work.');
@@ -256,9 +307,10 @@ export function validIncidents(s,actor,place){
  if(opt&&(!Object.hasOwn(encounterPace,opt.pace)||!Object.hasOwn(surprisesAllowed,opt.scope)))return false;
  if(s.incidentLog!=null&&(!Array.isArray(s.incidentLog)||s.incidentLog.length>48||!s.incidentLog.every(e=>e&&at(e.time)&&at(e.began)&&
     Object.hasOwn(incidentKinds,e.kind)&&(!e.who||actor(e.who))&&short(e.title,72)&&short(e.where,95)&&short(e.result,32)&&short(e.outcome,430))))return false;
+ if(s.pendingCheck?.turn?.customMove&&(!s.incident||!validPlan(s.pendingCheck.turn.customMove)||s.pendingCheck.turn.incident))return false;
  if(s.pendingCheck?.turn?.incident&&!Object.hasOwn(plans,s.pendingCheck.turn.incident))return false;
  const x=s.incident;
- return x==null||!!x&&Object.hasOwn(incidentKinds,x.kind)&&Object.hasOwn(threatLevels,x.pressure)&&
+ return x==null||!!x&&validLive(x,actor)&&Object.hasOwn(incidentKinds,x.kind)&&Object.hasOwn(threatLevels,x.pressure)&&
     at(x.at)&&Number.isSafeInteger(x.until)&&x.until>=x.at&&x.until-x.at<=60&&(!x.actor||actor(x.actor))&&
     Number.isInteger(x.attempts)&&x.attempts>=0&&Number.isInteger(x.advantage)&&x.advantage>=0&&x.advantage<=3&&
     (x.failed==null||Number.isInteger(x.failed)&&x.failed>=0&&x.failed<=3)&&place(x.place)&&short(x.room,70)&&

@@ -88,6 +88,12 @@ export function perform(raw,s,id,remote=false){
    text=tidy(text);if(!text||!/[^\s*–—,.;:"“”]/.test(text)&&!/[.…?!]/.test(text))return;
    if(kind==='action'){
      text=text.replace(/^[*_]+|[*_]+$/g,'').trim();
+     if(!remote&&s.incident){
+        // A model may tuck a private wish onto a perfectly visible action.
+        // Keep the gesture without giving that thought to every witness.
+        text=text.replace(/,\s*(?:secretly |silently )?(?:hoping|wondering|thinking|wishing|mentally|remembering)\b[^.!?]*(?:[.?!]|$)/gi,'.');
+        if(/^(?:she|he|they) (?:says?|asks?|demands?|replies)\.?$/i.test(text))return;
+     }
      // An action attributed to the player followed by a quote is a
      // second role, even without a "Player:" label. Keep the valid prefix.
      if(who.another(text)||/^(?:you|the player|the user)\b/i.test(text)){

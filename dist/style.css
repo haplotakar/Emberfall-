@@ -882,3 +882,49 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .netSummary{padding:16px;border-radius:16px;background:#202836;overflow-wrap:anywhere}
 .netSummary h3{margin:0;font-size:1.24rem}
 @media(max-width:380px){.netPerson b{font-size:.77rem}.netPerson small{font-size:.68rem}.netPerson .face{height:38px;width:38px}#panel:has(.netTop) .pfoot button{font-size:.86rem;padding:8px 12px}#panel:has(.netTop) .pbody{padding:14px}}
+
+/* Incident controls stay in the conversation. The typing view gives the
+   space back to the transcript as soon as the keyboard opens. */
+#suggestions.sceneDeck{margin:0;padding:0 0 8px;min-width:0;overflow:visible;max-width:100%}
+.liveIncident{width:100%;min-width:0}
+.sceneBar,.sceneConfirm,.sceneIdeas,.sceneCast>div>div,.scenePlan>div{display:flex;align-items:center;gap:7px}
+.sceneBar{font-size:.88rem;margin-bottom:6px}
+.sceneBar button{padding:0 9px;min-height:40px;gap:5px;white-space:nowrap;background:#1c222f;border-radius:12px;border:1px solid var(--line)}
+.sceneBar button[aria-pressed=true]{color:var(--gold);border-color:var(--gold2)}
+.sceneBar svg,.sceneIdeas svg,.sceneCast svg{height:16px;width:16px;color:var(--gold)}
+.sceneBar .dangerChoice{min-width:0;flex:1;justify-content:start;font-weight:600}
+.sceneBar .dangerChoice span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sceneBar .dangerChoice svg{color:currentColor;order:1;margin-left:auto}
+.sceneBar .closeScene{padding:0;width:40px;min-width:38px;border:0;background:none}
+.sceneBar .closeScene svg{width:20px;height:20px;color:var(--dim)}
+.sceneIdeas{overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.sceneIdeas .pill{scroll-snap-align:start;min-height:41px;max-width:90%;font-size:.88rem;gap:6px}
+.sceneIdeas .pill span{overflow:hidden;text-overflow:ellipsis}
+.sceneIdeas .pill svg{display:block}
+.sceneIdeas .pill.actHere,.sceneCast .actHere{color:var(--gold);border-color:#635039;background:#2e2924}
+.sceneCast,.scenePlan{overflow-y:auto;max-height:min(33vh,282px);border:1px solid var(--line);border-radius:13px;background:#171d28;padding:9px 12px;overscroll-behavior:contain}
+.sceneCast>div{margin-bottom:8px}
+.sceneCast>div:last-child{margin-bottom:0}
+.sceneCast>div>.actorCost{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:2px 0 6px}
+.sceneCast .actorCost small{font-size:.77rem;white-space:nowrap;color:var(--dim)}
+.sceneCast strong{display:block;font-size:.92rem;min-width:0;overflow-wrap:anywhere}
+.sceneCast button{background:var(--soft);font-size:.84rem;padding:5px 9px;border-radius:10px;flex:none;gap:4px}
+.sceneCast button.actHere{flex:auto;min-width:0;overflow-wrap:anywhere}
+.sceneConfirm{font-size:.9rem;justify-content:space-between;flex-wrap:wrap}
+.sceneConfirm button{font-size:.9rem}
+.scenePlan .field{min-width:0;width:100%;margin:5px 0}
+.scenePlan select,.scenePlan input{font-size:.9rem;min-width:0;width:100%;padding:8px}
+.scenePlan>div>button{min-width:0;flex:auto;font-size:.9rem;padding:7px}
+.scenePlan summary,.sceneWrite summary{color:var(--gold);font-size:.92rem;padding:10px 0;cursor:pointer}
+.sceneWrite{margin:8px 0}
+.chosenMove{display:inline-flex;max-width:100%;vertical-align:middle}
+.chosenMove button{overflow-wrap:anywhere;text-align:left}
+@media(max-width:390px){
+ .sceneBar{gap:5px;font-size:.82rem}
+ .sceneBar button{padding:0 7px}
+ .sceneBar .chooseMove svg,.sceneBar .toggleCast svg,.sceneCast button:not(.actHere) svg{display:none}
+ .sceneCast button{padding-inline:7px}
+}
+@media(max-width:345px){.sceneBar .dangerChoice svg{display:none}.sceneBar .closeScene{min-width:32px;width:32px}}
+@media(max-height:550px){#suggestions.sceneDeck{display:block}#suggestions.sceneDeck .sceneIdeas{display:none}}
+.typingView #suggestions.sceneDeck{display:none}

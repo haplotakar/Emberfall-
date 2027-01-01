@@ -1,0 +1,71 @@
+// Play through two different incidents without a model, a key or any network.
+const {webview,shot,selectLatest,errors}=require('./mobile.cjs');
+const {controls}=require('./held-replies.cjs');
+const assert=require('node:assert/strict');
+(async()=>{
+ const {page:p,browser}=await webview(null,false,true);
+ p.setDefaultTimeout(50000);
+ const {hit,state,submit}=controls(p);
+ const field=k=>p.locator('[data-field="'+k+'"]');
+ const input=p.locator('#input');
+ const idea=label=>p.locator('.sceneIdeas button').filter({hasText:label});
+ const saved=async(condition,expected)=>p.waitForFunction(async([key,value])=>{
+   const s=await (await import('./store.js')).loadStory('offline');
+   const actual=key==='end'?s.incidentLog?.length:key==='last'?s.lastReply?.id:key==='turn'?s.turn:s.incident?.kind;
+   return actual===value;
+ },[condition,expected]);
+ try{
+    const {city,a,b}=await import('./decision-scene.mjs');
+    const s=city({guests:[a,b],target:1000,seed:315});
+    s.config.cast[b].portrait='anownia';
+    await p.evaluate(async scene=>{scene.id='offline';scene.savedAt=Date.now();await (await import('./store.js')).save(scene);},s);
+    await p.reload();await selectLatest(p);
+    await hit('actions');await hit('incident');await hit('incident:prepare:extortion');
+    assert.equal(await field('firstAI').count(),0);
+    await p.locator('.sceneWrite summary').click();
+    await field('firstMotion').fill('A fresh invoice lands beside the sugar bowl.');
+    await field('firstLine').fill('This was due yesterday. You have until noon.');
+    await hit('incident:begin:extortion');await saved('kind','extortion');
+    const start=await state(),id=start.incident.actor;
+    assert.ok(start.log.some(r=>r.who===id&&r.text.includes('until noon')));
+    assert.equal(await idea('Compare the dates').count(),0);
+    await idea('Demand proof').waitFor();await shot(p,'Collector');
+    await idea('Inspect the note').click();assert.match(await input.inputValue(),/signature/);
+    await p.setViewportSize({width:393,height:538});
+    await p.waitForFunction(()=>document.querySelector('#input').getBoundingClientRect().bottom<=innerHeight&&document.querySelector('#story').clientHeight>=85);
+    await shot(p,'Typing');await p.locator('#send').click();
+    await p.setViewportSize({width:393,height:850});
+    await saved('turn',start.turn+1);
+    const check=await state();assert.equal(check.incident.advantage,3);assert.match(check.incident.latest,/different ink/);
+    await idea('Compare the dates').waitFor();assert.equal(await p.locator('.sceneIdeas button').first().innerText(),'Compare the dates');
+    assert.match(check.log.at(-1).text,/office makes corrections/);await shot(p,'Clue');
+    await hit('spot:cast');
+    const another=p.locator('[data-act="groupReply:'+b+'"],[data-act="lead:'+b+'"]').last();
+    await another.click();await saved('last',b);
+    const reaction=await state();assert.equal(reaction.log[reaction.lastReply.index].who,b);
+    assert.ok(reaction.log[reaction.lastReply.index].beats?.length);
+    await submit('*I whisper to Kaede* Are you okay? (Keep this private.)');await saved('turn',reaction.turn+1);
+    const original=await state();assert.equal(original.lastReply.id,a);assert.ok(original.lastReply.quiet);
+    await hit('regenerate');await p.waitForFunction(async()=>(await (await import('./store.js')).loadStory('offline')).lastReply?.variant===1);
+    const retake=await state();assert.equal(retake.time,original.time);assert.equal(retake.turn,original.turn);
+    assert.equal(retake.log.length,original.log.length);assert.ok(retake.log.at(-1).privatePart);
+    assert.notEqual(retake.log.at(-1).text,original.log.at(-1).text);
+    assert.deepEqual(retake.people[id].memories,original.people[id].memories);
+    await idea('Compare the dates').click();assert.match(await input.inputValue(),/dates/);
+    await p.locator('#send').click();await saved('end',1);await shot(p,'Settled');
+    const end=await state();assert.equal(end.incident,undefined);assert.equal(end.coins,s.coins);
+    assert.equal(end.incidentLog[0].result,'resolved');
+    await hit('actions');await hit('incident');await field('incidentGroup').selectOption('city');
+    await hit('incident:prepare:elevator');await hit('incident:begin:elevator');await saved('kind','elevator');
+    await idea('Check the panel').click();assert.match(await input.inputValue(),/speaker/);
+    await p.locator('#send').click();await p.locator('#story').getByText(/amber/).last().waitFor();
+    await p.locator('#story').getByText(/can hear us, say that again/).waitFor();
+    assert.equal(await p.locator('#story').getByText(/got a connection/).count(),1);
+    await shot(p,'Lift');await submit('*I press the emergency call button and tell them the lift number.*');
+    await saved('end',2);const result=await state();
+    assert.match(result.incidentLog[0].outcome,/technician/);assert.equal(result.incident,undefined);
+    assert.ok(!result.pending);assert.deepEqual(errors,[]);
+    console.log('No model, authored character, changing clues, bystander, small keyboard view, debt resolution and stalled elevator passed.');
+ }catch(e){await shot(p,'Failed');console.error(errors,await p.locator('body').innerText().then(t=>t.slice(-412)));throw e;}
+ finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1);});

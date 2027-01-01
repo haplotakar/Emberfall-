@@ -17,7 +17,7 @@ import {presets,avatarFile,portraitKeys} from './settings.js';
 import {cast,exchangeMemory,present} from './world.js';
 import {receipt,checkReply,chatMessages} from './conversation.js';
 import {askMemory,finishMemory,recallRequest,isLookupOutput,noRecall,localIndex,memoryContext,searchBank} from './recall.js';
-import {keepImportant,speakerMemory} from './memory.js';
+import {keepImportant,heardPerformance} from './memory.js';
 import {eligible} from './romance.js';
 import {splitPhoneReply,applyPhoneReaction} from './phone-reactions.js';
 
@@ -178,7 +178,7 @@ export async function respond(session,s,r,signal,key,resuming=false){
 export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,delivery=null){
   const row=r.row||s.log[r.index];
   if(!row||row.who!==r.id)return;
-  const before=speakerMemory(cast[r.id].name,row);
+  const previous={...row};
   const mode=r.beside?.channel||row.channel;
   if(r.beside){
      if(!delivery){delivery=splitPhoneReply(s,r,text,source.backend==='builtin');text=delivery.body;}
@@ -202,17 +202,18 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,deliv
   if(row.channel)refreshText(s,row);
   if(!r.side)notePlace(s,row,!r.departed&&!r.enRoute&&!row.channel&&!row.shownKey,r.travelRequest);
   for(const id of r.witnesses){
-    const p=s.people[id];
+    const p=s.people[id],updated=heardPerformance(s,id,r,row);
     if(first){
-      const m=exchangeMemory(s,id,speakerMemory(cast[r.id].name,row),r);
+      const m=exchangeMemory(s,id,updated,r);
       m.literal=true;m.time=row.time;
       continue;
     }
+    const before=heardPerformance(s,id,r,previous);
     const rec=p.memories.slice().reverse().find(item=>item.text===before&&item.time===row.time);
     for(const pin of p.pins||[])if(pin.time===row.time&&pin.text===before){
-      pin.text=speakerMemory(cast[r.id].name,row);pin.literal=true;
+      pin.text=updated;pin.literal=true;
     }
-    if(rec){p.important=p.important.filter(m=>!(m.text===before&&m.time===rec.time));rec.text=speakerMemory(cast[r.id].name,row);rec.literal=true;}
+    if(rec){p.important=p.important.filter(m=>!(m.text===before&&m.time===rec.time));rec.text=updated;rec.literal=true;}
     if(rec&&(row.relationshipChange&&id===r.id||rec.kind==='private'||/promise|swear|secret|confess|forgiv|love you/i.test(text))){
       keepImportant(p,rec,s.config.cast[id]);
     }

@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Chat during incidents in 0.3.23
+
+Start a scene with **+ → Start an incident** or continue an incident in an older save. Write `*I step between Kaede and the robber.* How much do you need? (I watch the exit.)` Tap **Cast** to speak privately or give someone present a turn. **My move** sets the skill, goal and optional outcomes for your next message. A character’s actions can change your options. If a witness actually calls for help, you can wait for it. If an opponent stands down, you can hear them out or let them go.
+
+The [incident walkthrough](Emberfall-guide.md#stage-an-incident) covers optional AI openings, private information, multiple speakers, local currency, dice and Rewind. Built-in reactions run locally. Each model speaker gets a separate request and may incur a charge. Additional automatic speakers require a choice under **Conversation settings** for the current session.
+
 ## Incidents and character life in 0.3.22
 
 Install this build over an existing copy signed with the same key. Open a saved scene and tap **+ → Start an incident → Armed robbery · knife**. Pick **Start now** or **Save for later** to set a one-time trigger for a specific room. A saved setup can bring back the same character with their own memories. Choose **Your own idea** to create a custom adversary or obstacle. Surprise incidents start disabled.
@@ -223,10 +229,12 @@ node test/decisions-stress.mjs
 node test/population-stress.mjs
 node test/device-benchmark.cjs
 node test/turn-benchmark.cjs
-for suite in incidents staged-incident story-threads group-talk room-details life-story temperament community handset relationship-map hybrid hybrid-classic home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
+for suite in incident-chat incident-offline incidents staged-incident story-threads group-talk room-details life-story temperament community handset relationship-map hybrid hybrid-classic home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```
+
+Run `node test/incident-upgrade.cjs PATH` with 0.3.22 assets to resume a pending encounter in the same database, complete an automatic three-person response and verify payment, Rewind and a separate unaffected save. The Android UI tests use scripted model deliveries. To exercise real local dialogue, use `node test/local-incidents.mjs HOST_RUNNER MODEL.gguf OUTPUT_DIRECTORY` with a host build of the Android runner. This writes fictional prompts and replies to the output directory for review.
 
 To exercise an upgrade, run `node test/staged-incident.cjs PATH` with assets from a regular 0.3.20 or 0.3.21 build. It writes two fictional saves at the Android origin before loading 0.3.22. The test exercises a saved arrival trigger, one requested dialogue reply, a private thought, an encounter outcome, Undo, and a second appearance by the same person. The other scene must stay identical. The dialogue bridge is simulated.
 

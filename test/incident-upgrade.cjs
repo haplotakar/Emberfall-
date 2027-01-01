@@ -1,0 +1,86 @@
+// Supply assets extracted from 0.3.22. Keep the same app origin and actual
+// IndexedDB between loads, including a pending check made by the old engine.
+const {webview,shot,selectLatest,errors,untilSaved}=require('./mobile.cjs');
+const {bridge,controls}=require('./held-replies.cjs');
+const assert=require('node:assert/strict'),path=require('node:path');
+(async()=>{
+ if(!process.argv[2])throw Error('Provide 0.3.22 assets as the first argument.');
+ const {page:p,browser}=await webview(bridge,false,true);
+ p.setDefaultTimeout(50000);
+ const origin='https://appassets.androidplatform.net/';
+ const old=route=>route.fulfill({path:path.join(path.resolve(process.argv[2]),decodeURIComponent(route.request().url().slice(origin.length))||'index.html')});
+ const {hit,state,jobs,wait,finish,settled,submit}=controls(p);
+ const field=k=>p.locator('[data-field="'+k+'"]');
+ const read=()=>p.evaluate(async()=>JSON.stringify(await (await import('./store.js')).loadStory('untouched')));
+ try{
+    await p.route(origin+'**',old);await p.reload();
+    const initial=await p.evaluate(async()=>{
+       const {save,loadStory}=await import('./store.js'),{blankConfig,extraPerson}=await import('./settings.js');
+       const {generateWorld,fillWorld}=await import('./geography.js');
+       const {buildScene,sceneDefaults}=await import('./scenes.js'),{stageTurn}=await import('./engine.js');
+       const {beginIncident}=await import('./incidents.js');
+       const cfg=generateWorld(blankConfig('modern'),fillWorld('modern',{country:'Japan',city:'Tokyo',district:'Shinjuku',people:'Nobody yet',household:'I live alone'}));
+       cfg.player.name='Ren';cfg.populationTarget=1000;cfg.populationSeed=173;cfg.encounters='off';cfg.dice='ask';cfg.animateDice=false;
+       for(const [i,name] of ['Kaede','Faye'].entries())cfg.cast['guest'+i]={...extraPerson(i),name,role:i?'Student':'Nurse',age:24,relation:'friend',sharedNumber:true,base:'work',routine:'day',goal:'social',route:'nia'};
+       const guests=Object.keys(cfg.cast);
+       const base=buildScene(cfg,{...sceneDefaults(cfg),kind:'daily',title:'Last train',place:'home',time:'11:18',guests,focus:guests},null,true);
+       base.id='untouched';base.world='tokyo';base.savedAt=Date.now();
+       base.notes='Keep this note';base.coins=100;await save(base);
+       const sibling=JSON.stringify(await loadStory(base.id));
+       base.id='prior';base.savedAt+=1100;
+       const x=beginIncident(base,'knife',{name:'Yuta Kito',gender:'Male',level:'hard',goal:'Needs money to pay rent. Hide detail755.'});
+       const {s}=stageTurn(base,{mode:'do',incident:'defend',text:'Protect myself'},()=>.01,true);
+       if(!s.pendingCheck||s.incident.live)throw Error('Expected a legacy pending incident.');
+       await save(s);
+       return {sibling,id:x.actor,funds:s.people[x.actor].life.money,time:s.time};
+    });
+    await p.unroute(origin+'**',old);await p.reload();await selectLatest(p);
+    await p.locator('.rollRequest').waitFor();
+    assert.equal((await state()).id,'prior');assert.equal((await state()).incident.live,undefined);
+    await hit('manualRoll');await field('face').fill('1');await hit('enterRoll');
+    await p.locator('.dangerChoice').waitFor();await untilSaved(p,async()=>!!(await (await import('./store.js')).loadStory('prior')).incident?.live);
+    const loaded=await state();
+    assert.equal(loaded.incident.actor,initial.id);assert.equal(loaded.incident.failed,1);
+    assert.equal(loaded.log.filter(r=>r.die).length,1);assert.equal(loaded.notes,'Keep this note');
+    assert.equal((await jobs()).length,0);
+    await hit('settings');await hit('direction');await field('incidentPolicy').selectOption('three');await hit('saveDirection');await hit('close');
+    await submit('*I quietly raise my hands.* How much do you need? (thought654)');await wait(1);
+    const first=(await jobs())[0];assert.equal(first.context.characterCard.name,'Yuta Kito');
+    assert.match(first.context.incident.presentGoal,/detail755/);assert.doesNotMatch(JSON.stringify(first),/thought654/);
+    await finish(0,{text:'*Yuta Kito glances toward the door.* “Two hundred yen. That’s it.”'});await wait(2);
+    const second=(await jobs())[1];assert.equal(second.context.incident.yourRole,'witness');
+    assert.match(JSON.stringify(second.context.roomExchange),/Two hundred/);
+    assert.doesNotMatch(JSON.stringify(second),/detail755|thought654|Yuta Kito/);
+    await finish(1,{text:'“You’re shaking. Do you need to sit down?”'});await wait(3);
+    const third=(await jobs())[2];assert.equal(third.context.incident.yourRole,'witness');
+    assert.notEqual(third.context.characterCard.name,second.context.characterCard.name);
+    assert.match(JSON.stringify(third.context.roomExchange),/sit down/);
+    assert.doesNotMatch(JSON.stringify(third),/detail755|thought654|Yuta Kito/);
+    await finish(2,{text:'*She reaches for the back of a chair.*'});await settled(3);
+    const next=await state();
+    assert.equal(next.time,loaded.time+1);assert.equal(next.coins,100);
+    assert.equal(next.log.filter(r=>r.die).length,1);
+    await shot(p,'Three');
+    await hit('spot:cash');await field('incidentAmount').fill('9999999');await hit('spot:pay');
+    assert.equal((await state()).coins,100);assert.match(await p.locator('#cashStatus').innerText(),/Choose an amount/);
+    await field('incidentAmount').fill('200');await shot(p,'Amount');
+    await hit('spot:pay');
+    await untilSaved(p,async()=>!!(await (await import('./store.js')).loadStory('prior')).incidentLog?.length);
+    const end=await state();assert.equal(end.incidentLog[0].result,'paid');
+    const local=n=>p.evaluate(async n=>(await import('./regions.js')).localAmount((await (await import('./store.js')).loadStory('prior')).config,n),n);
+    assert.equal(await local(end.coins),await local(next.coins)-200);
+    assert.equal(await local(end.people[initial.id].life.money),await local(initial.funds)+200);
+    assert.equal(end.incident,undefined);assert.equal((await jobs()).length,3);
+    assert.equal(await read(),initial.sibling);
+    await p.reload();await selectLatest(p);
+    assert.deepEqual((await state()).incidentLog,end.incidentLog);
+    assert.equal(await p.evaluate(async()=>(await import('./group-talk.js')).incidentPolicy()),'ask');
+    await hit('actions');await hit('checkpoint');await hit('recover:0');await p.locator('.dangerChoice').waitFor();
+    await untilSaved(p,async()=>{const db=await import('./store.js'),id=await db.getPref('active');return id!=='prior'&&!!(await db.loadStory(id))?.incident;});
+    assert.deepEqual(await p.evaluate(async()=>(await (await import('./store.js')).loadStory('prior')).incidentLog),end.incidentLog);
+    assert.equal((await state()).coins,100);assert.equal((await state()).people[initial.id].life.money,initial.funds);
+    assert.equal(await read(),initial.sibling);assert.deepEqual(errors,[]);
+    console.log('Old pending incident, auto cast, balanced payment, reload, Rewind and sibling isolation passed.');
+ }catch(e){await shot(p,'Failed');console.error(errors,await p.locator('body').innerText().then(t=>t.slice(-390)));throw e;}
+ finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1);});

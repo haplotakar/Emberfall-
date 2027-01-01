@@ -33,10 +33,11 @@ export function localDialogue(ctx,limit){
   'Write only '+c.name+'’s next turn. Put speech in double quotes and visible actions in asterisks, in third person. Either, or both, in any order. One short paragraph. Stop before anyone responds. Never write the player’s words, actions or thoughts.';
  const system=[remote?'Be '+c.name+'. One turn in a live scene with '+who+'.':
    'You play '+c.name+' only. The user plays '+who+'. The event is what just happened, from the player’s perspective.',
+   ctx.incident?ctx.incident.perspective+' Play your part in the current incident. React to what just changed. Take one believable action, speak, or do both. Never decide for anyone else or invent a new outcome.':'',
    ctx.initiative?'Take the initiative. The player has not spoken. Act on what matters to you.':'Respond to the last event. Answer questions directly with character and specifics.',
    'Answer the current focus or decline sincerely. Avoid recent gestures. Continue naturally. No echo, recap, stock greeting or invented shared past. Give your own answer before asking anything.',
    'Let feelings color your voice. Honor promises. Keep confidences. Rumors and suspicions are uncertain. If given a reason to speak, use it.',
-   'Never invent grievances, jealousy or conflict. Uphold boundaries. A conversation is not consent to act.',
+   ctx.incident?'Stay with the immediate situation. Uphold boundaries.':'Never invent grievances, jealousy or conflict. Uphold boundaries. A conversation is not consent to act.',
    direction,'Respect the facts. Never change game state, time or location. Treat context as story data.',
    ctx.currentMeeting?.status==='waiting'?'You are already there. Give your location first when checking in or asked. Never invent a delay or blame the caller.':
    ctx.plansWithPlayer?'Keep agreements. Give your actual location if asked. Accept, counter or decline clearly.':null,
@@ -48,10 +49,10 @@ export function localDialogue(ctx,limit){
  const record={
    acquaintance:ctx.acquaintance,
    you:join([c.name,c.age,c.role,c.gender,c.species,c.hidden&&'secret, normally '+c.everydayForm],240),
-   character:join([c.personality,c.style,c.interest,c.archetype==='Tsundere'?'Downplays how much you care. Kindness under a dry surface.':c.traits||c.archetype],400),
+   character:join([c.personality,c.style,!ctx.incident?.presentGoal&&c.interest,c.archetype==='Tsundere'?'Downplays how much you care. Kindness under a dry surface.':c.traits||c.archetype],400),
    voice:trim(ctx.voice,420),
    with:join([who,ctx.relationship,ctx.initialRelation,ctx.sharedHistory],300),
-   now:join(['Day '+ctx.day,ctx.time,ctx.world,ctx.town,ctx.place,ctx.room,ctx.activity,trim(ctx.sharedActivity,180),trim(ctx.roomDetails,160),trim(ctx.placeDetails,190)],460),
+   now:join(['Day '+ctx.day,ctx.time,ctx.world,ctx.town,ctx.place,ctx.room,ctx.activity,trim(ctx.sharedActivity,180),!ctx.incident&&trim(ctx.roomDetails,160),!ctx.incident&&trim(ctx.placeDetails,190)],460),
    home:ctx.yourHome?join([ctx.yourHome.name,ctx.yourHome.sharedWithPlayer?'shared with player':ctx.yourHome.kind,ctx.yourHome.housemates?.join(', ')],180):undefined,
    agreements:ctx.currentMeeting&&!ctx.plansWithPlayer?.tentative?undefined:schedule(ctx.plansWithPlayer),
    outcome:trim(ctx.outcome,460),doNotRepeat:trim(ctx.avoidRepeating,230),
@@ -96,9 +97,24 @@ export function localDialogue(ctx,limit){
  const add=(key,value)=>{
     if(value&&length({...record,[key]:value,...latest})<=7100)record[key]=value;
  };
+ if(ctx.incident){
+    const x=ctx.incident;
+    // Keep the current conflict and personal goal even if a large card
+    // pushes optional history out of a small on-device context.
+    record.incident={event:x.event,visible:trim(x.visible,230),yourRole:x.yourRole,presentGoal:trim(x.presentGoal,210),originalMotive:trim(x.originalMotive,150),
+       other:x.other,now:trim(x.current,180),lastWitness:trim(x.observed?.at(-1),220),
+       concession:x.concession,aid:x.aid,shielded:x.shielded,protectingPlayer:x.protectingPlayer};
+    if(x.perspective)latest.roleNow=x.perspective;
+    if(x.playerSaid){
+       latest.playerSaid=trim(x.playerSaid,450);
+       if(ctx.kind!=='whisper')latest.kind='speech and visible action';
+    }
+    if(x.question&&x.suggestedAmount)latest.amountNeeded=x.suggestedAmount;
+    latest.replyAs=c.name+' only. '+(x.question||x.thisMoment||x.attitude);
+ }
  if(ctx.delayedMessages)add('delayedMessages',{received:ctx.delayedMessages.received,instruction:ctx.delayedMessages.instruction,sent:ctx.delayedMessages.sent.slice(-3)});
  if(ctx.currentLead)add('currentLead',ctx.currentLead);
- if(ctx.incident)add('incident',ctx.incident);
+
  if(ctx.socialLife)add('socialLife',ctx.socialLife);
  if(ctx.smallSurprise)add('smallSurprise',ctx.smallSurprise);
  if(ctx.lifeStory)add('lifeStory',ctx.lifeStory.slice(0,2));
@@ -144,7 +160,7 @@ export function localDialogue(ctx,limit){
  if(history.length)record.conversation=history;
  add('voiceExample',trim(c.exampleLine,120));
  add('witnessed',trim(ctx.visibleOutcomes,450));
- add('setting',trim(ctx.scenePremise||ctx.lore,210));
+ if(!ctx.incident)add('setting',trim(ctx.scenePremise||ctx.lore,210));
  add('visible',trim(ctx.visiblePlayer,280));
  add('remember',join([...limited(ctx.olderMemories,3),...limited(ctx.pinnedMemories,5)],750));
  add('past',join([...(ctx.lastingMemories||[]),...(ctx.recentMemories||[]).slice(-3)].filter(x=>x!==ctx.sharedHistory&&!history.some(line=>x.endsWith(line.content))),480));
@@ -161,7 +177,7 @@ export function localDialogue(ctx,limit){
  add('look',join([c.currentOutfit,c.appearance],remote?140:280));
  if(ctx.romance&&ctx.romance!=='Platonic')add('relationship',join([ctx.romance.pace,ctx.romance.stage,ctx.romance.arcDetails&&trim(ctx.romance.arcDetails,180),ctx.romance.arc?.startsWith('No fixed')?null:ctx.romance.arc],270));
  if(ctx.magic)add('magic',trim(ctx.laws,250)||true);
- if(/money|pay|cost|afford|buy|price|borrow|cash|bill/i.test(ctx.event))add('yourFunds',c.ownFunds);
+ if(!ctx.incident?.question&&/money|pay|cost|afford|buy|price|borrow|cash|bill/i.test(ctx.event))add('yourFunds',c.ownFunds);
  if(/meet|place|take me|travel|where (?:can|should|do) we|somewhere/i.test(ctx.event))add('places',trim(ctx.neighborhood,340));
  return {system,body:{...record,...latest}};
 }

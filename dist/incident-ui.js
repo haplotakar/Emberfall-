@@ -1,6 +1,7 @@
+import {present} from './world.js';
 import {ideaBy,ideaTitle,saveIdea,forgetIdea,runIdea,planIncident} from './incident-ideas.js';
 import {placeKeys} from './map.js';
-import {$,area,btn,choice,esc,field,panel,sel,toast} from './ui.js';
+import {$,area,btn,choice,esc,field,panel,sel,toast,toggle} from './ui.js';
 import {incidentFamilies,incidentKinds,allowedIncident,threatLevels,encounterPace,surprisesAllowed} from './incident-catalog.js';
 import {beginIncident,incidentActions,incidentActors,inDanger,endIncident} from './incidents.js';
 import {locationLabel,areas,areaKey} from './rooms.js';
@@ -51,19 +52,25 @@ function prepare(s,k,idea){
    (t.role?sel('adversary','Who plays this role?',roster,defaults.actor||(full?'narrator':'new'))+
       '<div id="actorSetup">'+field('adversaryRole','Role in this scene',defaults.role||t.role,'maxlength=48')+
       area('adversaryGoal','What do they want?',defaults.goal||t.agenda,'Their private motive…',280)+
+      '<details class="sceneWrite"><summary>Write the opening performance</summary>'+
+      area('firstMotion','Visible action',defaults.firstMotion||'','She taps the envelope against the table.',240)+
+      area('firstLine','What they say',defaults.firstLine||'','Open it. We both know what’s inside.',320)+
+      small('Optional. Leave both blank for a built-in opening. A saved setup keeps these lines.')+'</details>'+
       '<div id="newCharacter">'+sel('adversaryGender','New character',{'':'Generate for me',Female:'Female',Male:'Male'},defaults.gender||'')+
       field('adversaryName','Name · optional',defaults.name||'','maxlength=48 placeholder="Generate a local name"')+
       small('A new adult character keeps their own memories. You can edit their card or bring them back later.')+'</div>'+
       '<div id="hereCharacter">'+small('This gives them a temporary role in this encounter. Their card and relationships stay intact.')+'</div></div>':'')+
    (custom&&!t.role?field('customTask','Action to try',defaults.task||'','maxlength="48" placeholder="Try to resolve it"'):'')+
    (custom?area('solution','What success looks like',defaults.outcome||'','Optional…',240)+area('setback','What happens after three misses',defaults.setback||'','Optional…',240):'')+
-   '<p>You can end the encounter at any time. Starting it makes no AI request.</p>',
+   (s.usingModel&&(t.role||present(s).length)?'<div id="modelOpening">'+toggle('firstAI','Let AI open the scene',false,'1 character reply. Replaces the built-in opening for the first speaker. OpenRouter may charge credits.')+'</div>':'')+
+   small('The scene plays in chat. Built-in openings and room triggers use no AI credits.'),
    btn('incident:save:'+k+suffix,idea?'Save changes':'Save for later','bookmark','secondary')+
    btn('incident:begin:'+k+suffix,'Start now','spark','primary'),idea?'incident:idea:'+idea.key:'incident:catalog:'+t.group);
  if(t.role){
    const sync=()=>{
      $('#actorSetup').hidden=read('adversary')==='narrator';$('#newCharacter').hidden=read('adversary')!=='new';
      $('#hereCharacter').hidden=read('adversary')==='new';
+     if($('#modelOpening'))$('#modelOpening').hidden=read('adversary')==='narrator'&&!present(s).length;
    };
    input('adversary').onchange=sync;sync();
  }
@@ -73,7 +80,8 @@ function active(s){
  panel(x.title,small(locationLabel(s)+' · '+(x.until-s.time)+' min remaining')+'<p>'+esc(x.hook)+'</p>'+
     (x.latest?'<div class="hint">'+esc(x.latest)+'</div>':'')+
     (x.actor?choice('to:'+x.actor,'Speak to '+(s.people[x.actor].antagonist?'the '+x.role.toLowerCase():labelFor(s,x.actor)),'Write your own dialogue or *action* in chat.','chat'):'')+
-    '<h3>What will you do?</h3>'+incidentActions(s).filter(o=>o.code!=='stop').map(o=>choice('incident:try:'+o.code,o.label,o.description,
+    '<p>Say or do anything in chat. Tap an idea to edit it, Cast to give someone a turn, or My move to pick a skill and outcome.</p>'+
+    '<h3>Quick checks</h3>'+incidentActions(s).filter(o=>o.code!=='stop').map(o=>choice(o.code==='pay'?'spot:cash':'incident:try:'+o.code,o.label,o.description,
     o.code==='pay'?'coins':o.code==='spell'?'spark':o.code!=='reason'&&o.skill&&s.config.dice!=='story'?'dice':'compass')).join('')+
     small('A miss gives you a better chance next time. After three misses the encounter ends. Other actions and dialogue can still use time.'),
     btn('incident:stop','End incident','','secondary')+btn('close','Back to chat','chat','primary'));
@@ -138,15 +146,17 @@ export async function incidentAction(s,key,change,send,latest){
  }
  if(a==='prepare'&&allowedIncident(s.config,k))return prepare(s,k);
  if(a==='begin'||a==='save'){
-   const actor=read('adversary'),opts={actor,role:read('adversaryRole'),goal:read('adversaryGoal'),level:read('pressure'),
+   const actor=read('adversary'),opts={actor,firstLine:read('firstLine'),firstMotion:read('firstMotion'),role:read('adversaryRole'),goal:read('adversaryGoal'),level:read('pressure'),
       name:read('adversaryName'),gender:read('adversaryGender'),hook:read('hook'),title:read('incidentName'),outcome:read('solution'),setback:read('setback'),task:read('customTask')};
    if(a==='save'){
       let e;await change(next=>{e=saveIdea(next,k,opts,index);});
       if(e)return savedDetails(latest(),e);
       return;
    }
-   if(index)return change(next=>runIdea(next,saveIdea(next,k,opts,index).key,beginIncident),'Start incident');
-   return change(next=>beginIncident(next,k,opts),'Start incident');
+   const modelFirst=!!(s.usingModel&&input('firstAI')?.checked&&!$('#modelOpening').hidden);
+   const begin=(next,kind,o)=>beginIncident(next,kind,{...o,modelFirst});
+   if(index)return change(next=>runIdea(next,saveIdea(next,k,opts,index).key,begin),'Start incident',false,modelFirst);
+   return change(next=>begin(next,k,opts),'Start incident',false,modelFirst);
  }
  return catalog(s,k);
 }

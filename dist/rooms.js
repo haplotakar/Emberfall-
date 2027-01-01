@@ -180,6 +180,9 @@ export function roomMove(s,line){
  if(!part||Object.entries(s.config.locations).some(([k,v])=>k!==s.place&&fold(v)===part))return;
  const existing=areas(s).find(([,title,,alias])=>[title,...(alias||'').split('|')].some(a=>a&&fold(a)===part));
  if(existing)return {room:existing[0]};
+ // "Slip past while there's room" and "step back to give her room"
+ // are physical actions. Never add a room from a subordinate clause.
+ if(/^(?:past|between|beside|aside|away|behind|around|back|in front of|toward|across|give|make|leave)\b|\b(?:while|unless|until|there['’]s|to give|to make|to leave|out of|through the|across the|in the)\b/iu.test(dest))return;
  if(dest.length<=48&&/^(?:(?:room|classroom|lecture hall|lab|studio|office|floor)\s*#?\s*[A-Z]?\d{1,4}[A-Z]?|[\p{L}0-9 &'’.-]{1,34}\s+(?:club ?room|classroom|hallway|locker room|room|lab|lecture hall|office|workshop|studio))$/iu.test(dest))return {title:dest.replace(/^\p{L}/u,l=>l.toUpperCase())};
 }
 // An actor has a position of their own. No code here consults the player's room.

@@ -4,6 +4,7 @@ import {playerLine} from './memory-names.js';
 export function recentDialogue(p,name,channel,quiet,context={}){
  const rows=[];
  for(const m of p.memories.slice(-64)){
+   if(m.incidentTag&&m.playerLabel&&context.turn===m.turn)continue;
    if(m.partner&&m.partner!==name.id||m.speaker&&m.speaker!==name.id||m.oneToOne&&!context.oneToOne)continue;
    const text=m.text||'';
    const you=playerLine(m);

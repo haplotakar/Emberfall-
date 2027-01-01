@@ -127,6 +127,7 @@ export function observeBody(s,here,id,actions,target){
  reconcilePhysical(s,here);
 }
 export function physicalReply(s,r,here,beats,first=true){
+ if(r.incidentTag&&r.quiet)return;
  if(r.channel||r.departed||r.enRoute||s.trip||s.place!==r.place||areaKey(s)!==r.room||!here.includes(r.id))return;
  // A re-take replaces the actor's previous movements, even after reopening.
  if(!first&&r.stageBefore!==undefined){

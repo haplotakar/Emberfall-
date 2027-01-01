@@ -7,10 +7,12 @@ import {add} from './world.js';
 export const ideaLimit=24;
 export const ideaBy=(s,key)=>s.incidentIdeas?.find(e=>e.key===+key);
 const limits={title:52,hook:450,role:48,goal:280,name:48,outcome:240,setback:240,task:48};
+const optional={firstLine:320,firstMotion:240};
 const clean=(t,n)=>String(t||'').trim().replace(/\s+/g,' ').slice(0,n);
 export const ideaTitle=e=>e.opts.title||incidentKinds[e.kind].title;
 const validOptions=(o,actor)=>o&&typeof o==='object'&&!Array.isArray(o)&&
    ['','Female','Male'].includes(o.gender)&&Object.hasOwn(threatLevels,o.level)&&
+   Object.entries(optional).every(([key,n])=>o[key]==null||typeof o[key]==='string'&&o[key].length<=n)&&
    (['new','narrator'].includes(o.actor)||actor(o.actor))&&Object.entries(limits).every(([key,n])=>typeof o[key]==='string'&&o[key].length<=n)&&!!o.hook.trim();
 export function validIdeas(s,actor,place){
  const list=s.incidentIdeas;
@@ -27,6 +29,7 @@ export function saveIdea(s,kind,opts,key){
  if(!existing&&list.length>=ideaLimit)throw Error('Remove a saved incident to make room for this one.');
  const o={actor:template.role?opts.actor||'new':'narrator',gender:opts.gender||'',level:opts.level||'normal'};
  for(const [k,n] of Object.entries(limits))o[k]=clean(opts[k],n);
+ if(template.role)for(const [k,n] of Object.entries(optional))if(opts[k])o[k]=clean(opts[k],n);
  if(!o.hook)o.hook=template.hook;
  if(!o.hook)throw Error('Describe what happens at the beginning.');
  if(!validOptions(o,id=>Object.hasOwn(s.people,id)))throw Error('Check the character and pressure settings.');

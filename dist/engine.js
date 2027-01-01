@@ -1,7 +1,8 @@
-import {confidential} from './knowledge.js';
+import {incidentTurn,characterBeat} from './incident-chat.js';
+import {aside} from './incident-intents.js';
 import {askGroup} from './group-messages.js';
 import {playThread} from './story-threads.js';
-import {incidentMove,tryIncident} from './incidents.js';
+import {inDanger} from './incidents.js';
 import {observeBody} from './physical.js';
 import {startGroup,takeFloor,groupLine} from './group-talk.js';
 import {snapshot} from './snapshot.js';
@@ -14,7 +15,7 @@ import {playerHome,placeKind,roleKey,storyKey,startKey} from './map.js';
 import {laterPlan} from './plan-language.js';
 import {roomMove,farewell,areaKey} from './rooms.js';
 import {homeReference,homeOf} from './residences.js';
-import {moveRoom,partWays,useModel,atDoor,knock,playerMemory} from './world.js';
+import {moveRoom,partWays,useModel,atDoor,knock} from './world.js';
 import {clothingTurn,prepareForTrip} from './clothing.js';
 import {onRoad,inviteTurn,notePlace} from './journey.js';
 import {investigate} from './heritage.js';
@@ -239,13 +240,13 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
 
 // Apply a complete turn to a copy. A failed or interrupted AI request never has
 // to run the clock, inventory changes, or random checks a second time.
-export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null,routeKey=null,residentId=null,incident=null,thread=null},random=Math.random,viaModel=false){
+export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null,routeKey=null,residentId=null,incident=null,payment,thread=null,customMove=null},random=Math.random,viaModel=false){
   activate(prev.config);
   if(sms){
     if(!canUsePhone(prev)||!validText(prev.config,sms)||!hasNumber(prev,sms.id))throw Error('That text can’t be sent right now.');
     // Resolve the room first, including any roll. Only the actual recipient
     // gets the text. A roll preview never delivers or charges a second time.
-    const result=play(prev,{text,mode,target},random,viaModel),next=result.s;
+    const result=play(prev,{text,mode,target,incident,payment,customMove},random,viaModel),next=result.s;
     const originalTurn=next.turn;
     next.turn=Math.max(prev.turn+1,originalTurn);
     const physical=prev.place===next.place&&areaKey(prev)===areaKey(next)&&!next.trip&&
@@ -272,6 +273,10 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     s.turn++;
     continuePhone(s,lead,requests,answer,dialoguePrompt);
     advance(s,exchangeMinutes(s));observe(s);return {s,requests};
+  }
+  if(lead&&!lead.channel&&!lead.outreach&&!s.phone?.active&&inDanger(s)){
+    characterBeat(s,lead,requests);observe(s);
+    return {s,requests,group:!!lead.group};
   }
   if(lead?.group){
     const {id}=lead;
@@ -324,7 +329,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   const {visible,thoughts}=parsed;
   const action=parsed.mode==='do';
   const finish=()=>{observe(s);return {s,requests};};
-  if(action&&!s.trip)observeBody(s,present(s),'player',parsed.actions,target||s.last);
+  if(action&&!s.trip&&!(inDanger(s)&&aside(visible)))observeBody(s,present(s),'player',parsed.actions,target||s.last);
   if(connected(s)){
     finishContactTurn(s,parsed,requests,answer,dialoguePrompt);
     for(const r of requests)notePlace(s,r.row,false);
@@ -341,25 +346,17 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   const userRow=add(s,'you',visible,{action,segments:parsed.segments,target:target&&present(s).includes(target)?target:null});
   if(s.trip){onRoad(s,userRow,requests);return finish();}
   if(action&&thread){playThread(s,thread,check,random);return finish();}
-  if(action&&!routeKey&&s.incident){
-    const decision=incidentMove(s,a,incident);
-    if(decision){
-      const listeners=present(s),to=mixed&&targetOf(s,parsed.spoken.join(' '),target);
-      const whispered=confidential(visible)||/\b(?:whisper|whispering|murmur|quietly|privately|aside|under my breath)\b/i.test(visible);
-      const heard=whispered?listeners.filter(id=>id===to):listeners;
-      const x=s.incident;
-      tryIncident(s,decision,check,random);
-      // Keep any accompanying speech and the visible action, even when a
-      // successful check ends the encounter. The roll preview is disposable.
-      if(mixed&&to&&heard.includes(to)&&present(s).includes(to)&&requests.viaModel){
-         answer(s,to,visible,'',requests,{action:true,quiet:whispered,side:true,audience:heard});
-         const r=requests[0];
-         r.outcome=x===s.incident?x.latest:s.incidentLog?.[0]?.outcome;
-         r.prompt=dialoguePrompt(s,r);
-      }else{
-         for(const id of heard)playerMemory(s,id,mixed?'said':'acted',visible.slice(0,520),whispered?'private':'witnessed',x.place);
-      }
-      return finish();
+  if(customMove&&!inDanger(s))throw Error('That incident has ended.');
+  if(!routeKey&&inDanger(s)){
+    // Keep actual travel and world commands, but let the room take
+    // priority over ordinary quests, shop purchases and idle chatter.
+    const acts=parsed.actions.join(' ');
+    const destination=action&&/^(?:i )?(?:walk|head|return|visit|go|travel|move|run|enter|step|ride|fly|drive|sail|leave|teleport)\b/.test(a)&&
+      (namedDestination(s,acts)?.key||nearbyDestination(s,spots,a)||homeReference(s.config,acts,target)?.key);
+    const command=action&&(destination||roomMove(s,acts)||/^(?:i )?(?:roll\b|sleep\b|rest\b|(?:wait|pass time|skip|stay)\b.*\b(?:hours?|minutes?|mins?|dawn|morning|midnight|noon|dusk|sunset|[0-9]+:\d+)\b|cast\b|conjure\b|summon\b|use my powers|transform\b|shift (?:into|back)|reveal my (?:true|dragon|real) form|spread my wings|breathe fire|shapeshift|change form|revert to|heal myself|eat (?:a |my )?(?:bread|tonic)|(?:drink|use) (?:a |my )?(?:potion|tonic))/.test(a));
+    if(!command||customMove||incident){
+       incidentTurn(s,{parsed,target,incident,payment,customMove,raw:a},requests,check,random);
+       return finish();
     }
   }
   // A tap on a map card already names an exact place. Don't reinterpret
@@ -571,7 +568,7 @@ export function stageTurn(s,turn,random=Math.random,viaModel=false){
     return play(s,turn,spec=>{if(spec)throw new CheckRequired(spec);return random();},viaModel);
   }catch(signal){
     if(!(signal instanceof CheckRequired))throw signal;
-    const pendingCheck={...signal.spec,turn:{text:turn.text,mode:turn.mode||'say',target:turn.target||null,...(turn.incident?{incident:turn.incident}:{}),...(turn.thread?{thread:turn.thread}:{}),...(turn.sms?{sms:{...turn.sms}}:{})}};
+    const pendingCheck={...signal.spec,turn:{text:turn.text,mode:turn.mode||'say',target:turn.target||null,...(turn.incident?{incident:turn.incident}:{}),...(turn.customMove?{customMove:{...turn.customMove}}:{}),...(turn.thread?{thread:turn.thread}:{}),...(turn.sms?{sms:{...turn.sms}}:{})}};
     return {s:{...s,pendingCheck},requests:[],waiting:true};
   }
 }

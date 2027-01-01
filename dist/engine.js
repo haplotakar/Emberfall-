@@ -1,3 +1,4 @@
+import {speakAtHome,operateDoor} from './hearing.js';
 import {actionCall} from './visit-calls.js';
 import {nextVisitor} from './visits.js';
 import {incidentTurn,characterBeat} from './incident-chat.js';
@@ -401,6 +402,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   const addressBefore=mixed&&firstVisible?.kind==='say';
   const speakBeforeLeaving=()=>{
     if(!addressBefore)return;
+    speakAtHome(s,parsed,false);
     const speaker=targetOf(s,canonical(words),target);
     if(speaker&&present(s).includes(speaker)){
       talk(s,speaker,words,requests);
@@ -412,6 +414,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     speakBeforeLeaving();
     if(!moveRoom(s,moving))add(s,'event','You’re already here.');
     if(mixed&&!addressBefore){
+      speakAtHome(s,parsed,false);
       const speaker=targetOf(s,canonical(words),null);
       if(speaker&&present(s).includes(speaker)){
         talk(s,speaker,words,requests);
@@ -419,6 +422,10 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
       }else add(s,'narrator','No one close by answers.');
     }
     return finish();
+  }
+  const door=action&&/^(?:i )?(open|close|shut) (?:the |my |this )?(?:room |bedroom )?door$/i.exec(a);
+  if(door&&!mixed&&operateDoor(s,door[1]==='open'?'open':'closed')){
+    advance(s,1);return finish();
   }
   const activeCommand=action&&s.config.atlas&&pastimeCommand(s,parsed.actions.join(' '));
   if(activeCommand){
@@ -434,6 +441,18 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
        }
        return {...finish(),activityHandled:true};
     }
+  }
+  if(door&&mixed&&!addressBefore)operateDoor(s,door[1]==='open'?'open':'closed');
+  const hearing=speakAtHome(s,parsed,!target&&!moving&&!door);
+  if(door&&mixed&&addressBefore)operateDoor(s,door[1]==='open'?'open':'closed');
+  if(hearing?.joined){
+    answer(s,hearing.joined,words,'“'+hearing.line+'”',requests,{fixed:!requests.viaModel});
+    for(const r of requests){r.prompt=dialoguePrompt(s,r);notePlace(s,r.row);}
+    return finish();
+  }
+  if(hearing?.called){
+    add(s,'narrator','You wait a moment. No one comes in.',{literal:true});
+    advance(s,1);return finish();
   }
   if(inviteTurn(s,userRow,target,requests))return finish();
   if(action&&clothingTurn(s,userRow)){

@@ -24,10 +24,11 @@ import {decisionQueue,discretionaryStep} from './decisions.js';
 import {observedWork} from './observations.js';
 import {learnNature} from './knowledge.js';
 import {considerContact,forgetExpired,contactTimes} from './initiative.js';
-import {roleKey,storyKey} from './map.js';
+import {homeTimes,homeRoutine} from './house.js';
+import {roleKey,storyKey,isAddress} from './map.js';
 import {residence,household} from './residences.js';
 import {meetingAt,planTimes,dayTime,clockAt,dayOf,hostingAt,leaveHosting} from './agenda.js';
-import {actorRoom,areaKey,areas,createRoom,locationLabel,roomTitle,roomNotes} from './rooms.js';
+import {actorRoom,areaKey,areas,createRoom,locationLabel,roomTitle,roomNotes,spokenRoom} from './rooms.js';
 import {dressForDay,wornKey} from './wardrobe.js';
 import {keepExperience,keepImportant} from './memory.js';
 import {seedOf} from './names.js';
@@ -89,6 +90,8 @@ export function activity(id,t,s){
   const outing=s&&gatheringAt(s,id,t);
   if(outing)return [outing.at,outing.place,outing.title,'Meeting a group of friends.'];
   if(plan)return [0,plan.loc,plan.task,plan.reason];
+  const atHome=usual[1]&&s?.config&&homeRoutine(s.config,id,t,usual[1],false);
+  if(atHome)return [usual[0],usual[1],atHome.task,atHome.reason];
   if(s?.config?.atlas&&usual[2]==='Having lunch between classes'&&(day(t)+seedOf(id))%2===0)
     return [usual[0],roleKey(s.config,'tavern',townOf(s.config,cast[id])),'Having lunch near campus','Getting out between classes.'];
   return [...usual,freeDay(cast[id],t)&&!/shift/.test(usual[2])?'A day off from the usual schedule.':
@@ -250,6 +253,7 @@ export function advance(s,minutes,witness=true){
   for(let d=day(start)-1;d<day(end);d++){
     const ticks=new Set([0,390,465,480,510,785,1120,1280,1380,750,900,950,1020,1125,meetEnd,1190,1192,1200,1215,1220,1230,1260,1275,1320,1340,s.scene?.until%1440||0,...ids.flatMap(id=>[...weeklyAt(cast[id],d*1440).map(a=>a[0]),s.people[id].visit?.until%1440||0,s.people[id].dismissed?.until%1440||0,...planTimes(s.people[id]),...contactTimes(s.people[id],d)])]);
     if(s.config?.atlas)for(const minute of [720,...dailyBoundaries])ticks.add(minute);
+    if(witness&&isAddress(s.config,s.place))for(const minute of homeTimes)ticks.add(minute);
     if(s.lifeOptions?.society)ticks.add(1250);
     if(s.threads)storyClock(s,ticks,d);
     if(s.phone?.groups)chatClock(s,ticks,d);
@@ -326,7 +330,14 @@ export function advance(s,minutes,witness=true){
         const visit=list.length===1&&meetingAt(s.people[list[0]],verb==='leave'?t-1:t);
         const role=visit?.invitedBy&&relativeTerm(s,visit.invitedBy,list[0],false);
         const subject=role?cast[visit.invitedBy].name.split(' ')[0]+'’s '+role:names(list);
-        const text=subject+' '+verb+(list.length===1?'s':'')+'.';
+        let text=subject+' '+verb+(list.length===1?'s':'')+'.';
+        if(minutes<=120&&list.length===1&&isAddress(s.config,s.place)){
+          const at=verb==='leave'?t:t-1,id=list[0];
+          if(activity(id,at,s)[1]===s.place){
+            const room=actorRoom(s,id,at,s.place);
+            if(room&&room!==areaKey(s))text=subject+(verb==='leave'?' heads toward ':' comes in from ')+spokenRoom(s,s.place,room)+'.';
+          }
+        }
         if(minutes<=120)add(s,'event',text);
         else changes.push(text);
       };

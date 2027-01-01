@@ -191,6 +191,7 @@ export function generateWorld(cfg,answers={}){
    atlas.household=previous.household;
  }
  if(previous?.roomEdits)atlas.roomEdits=Object.fromEntries(Object.entries(previous.roomEdits).filter(([key])=>key!=='veil'||cfg.magic||atlas.kinds?.veil));
+ if(previous?.bedrooms)atlas.bedrooms=Object.fromEntries(Object.entries(previous.bedrooms).filter(([key])=>key!=='veil'||cfg.magic||atlas.kinds?.veil));
  if(previous?.towns)atlas.towns=previous.towns;
  if(previous?.extra){
    atlas.extra={...previous.extra};

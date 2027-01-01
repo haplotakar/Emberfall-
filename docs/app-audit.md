@@ -30,7 +30,7 @@ The following feature checks follow the same build, test and release process. Ea
 | Male and female designs | Appearance, character files, wardrobe and wizard | Offer two sets of proportions, grooming and clothes for every race. Preserve disguises and authored physical details when changing outfits or updating old cards. |
 | Regional names and a wider social map | Names, local residents, background decisions and map | Expand regional naming and let new relationships form off screen without leaking unknown people into the player’s view. |
 | Off-screen introductions | Town clock, public room samples, social map, dialogue and cast promotion | Residents gain connections before meeting the player. Preserve the two perspectives, distinguish an introduction from a shared phone number, and avoid loading a whole registry on a normal turn. |
-| Homes with movement and sound | Rooms, schedules, dialogue audience and memories | Let people move inside a home, hear nearby speech or calls for attention, and respect privacy and line of sight. |
+| Homes with movement and sound | Rooms, schedules, dialogue audience and memories | Automatically assign bedrooms, keep shared room choices and let people move inside a home. Hear nearby speech or calls for attention while respecting privacy and line of sight. |
 
 The renderer and Rewind findings were measured on synthetic high-history saves in Chromium, under a shared CPU load. Counts and saved-state invariants are more reliable than elapsed time on this host. Performance on a physical phone can differ.
 
@@ -62,3 +62,4 @@ Each row also passed the signed package, asset, static and eight Blood checks. T
 | 0.3.35 | Separate male and female design choices and wardrobe ideas across all races. The upgrade check now waits for the scene picker before counting old saves. | 55 | 84 | 14 |
 | 0.3.36 | Regional names and country selection for new modern towns. In a fixed 45,000-person Tokyo register, distinct full names rose from 966 to 44,464. Verified all previously issued names after a 0.3.35 upgrade. | 56 | 85 | 14 |
 | 0.3.37 | Add a private, explorable town network and off-screen introductions in shared public rooms. Tested both orders of promotion, asymmetric memories, pausing and a 64-person cast at a 50,000-resident target. | 57 | 86 | 14 |
+| 0.3.38 | Add household schedules, doors, audible speech and automatic bedrooms in old and new homes. Testing uncovered a blocked room deletion. Replacement bedrooms now preserve the removal of the original incident trigger. | 58 | 87 | 14 |

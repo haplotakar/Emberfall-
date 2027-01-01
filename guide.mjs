@@ -389,6 +389,14 @@ Under **Wardrobe → Outfit ideas**, pick a starting point for a date, work, sle
 
 A character can text “Come over to my place” and you can open their address from the message. A call works the same way after you hang up. Asking “Can we go to your apartment?” in person gives them a chance to reply. The travel card waits for your decision. Use the full character name when two people share a first name. English invitation recognition is approximate. You can always use the map or **Journal → Plans**.
 
+### Living together
+
+- **Travel → Explore here** shows the purpose of each room and whether a normal voice or a call can reach it. Tap **Close the door** or **Open the door**, or write \`*I close the door*\`. The change lasts in this scene.
+- **Edit rooms → Bedrooms** gives everyone a bedroom, including you. To share one, select the same bedroom for both people and save. To add another, create an area and pick **Sleeping** under **How residents use it**. Removing an occupied room assigns a replacement automatically.
+- Choose a room to set its **Sound between rooms** or change its purpose. Housemates use the kitchen for meals and tea. A study or studio set to **Hobbies & study** gives them a place to spend a quiet break. Visitors, plans and ongoing conversations take priority.
+- Try \`*I call out* Kaede, can you come here?\` with an awake friend in another room. An available friend can walk over. Using a name in a spoken request does not require having their number. Calling out carries through one closed door. Soundproof rooms and front doors block speech.
+- Someone nearby can remember words they heard. They can’t see a gesture through the wall. Whispers, thoughts, texts and phone conversations stay private. Hearing someone in another room does not start another model request.
+
 ## Places and journeys
 
 Open **Places & scenery** under World rules, the world menu or Travel. Choose **Generate place** for a suggestion based on the world, or **Add your own**. Edit the name, category and description. Up to 64 extra places can be added to each generated map.

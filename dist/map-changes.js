@@ -8,6 +8,7 @@ import {townOf,townAt,sameTown} from './locality.js';
 // confirmation must leave the scene, residents and images exactly as they were.
 import {placeKeys,placeKind,placeTitles,playerHome,isAddress,roleKey,storyKey,startKey} from './map.js';
 import {placeName,registerSite,makeSite,describeSite,siteTypes} from './discovery.js';
+import {keepBedrooms} from './bedrooms.js';
 import {homeOf,household,moveIn} from './residences.js';
 import {reconcileRooms,roomTitle,carryRooms} from './rooms.js';
 import {fold} from './regions.js';
@@ -62,7 +63,7 @@ function occupants(before,next,key,members,livesHere){
  if(!next.locations[at]||isAddress(next,at)&&at!==mine){
    next.atlas.lead={...next.atlas.lead,at:storyKey(next,'landmark')};
  }
- return next;
+ return keepBedrooms(before,next);
 }
 export function savePlace(cfg,key,{name,kind,town,description=cfg.atlas?.descriptions[key]||'',members=household(cfg,key),livesHere=key&&key===playerHome(cfg)}){
  if(!cfg.atlas)throw Error('Choose a world with a map.');
@@ -187,7 +188,7 @@ export function applyMapChange(before,cfg,{key,removed=false,continueAt}={}){
    if(homeOf(prev,id)!==homeOf(cfg,id)||prev.cast[id].base!==cfg.cast[id].base||
       (removed||changedRole)&&p.life.plans.some(a=>a.loc===key))planDay(s,cast,id);
  }
- reconcileRooms(s);
+ reconcileRooms(s,prev);
  if(s.incident)reconcileIncident(s);
  if(s.threads)refreshThreads(s);
  if(s.pastime&&(s.pastime.place!==s.place||s.pastime.room!==(s.room||'main')))delete s.pastime;

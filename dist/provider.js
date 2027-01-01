@@ -16,6 +16,7 @@ import {openingNarration} from './scenes.js';
 import {cardPortrait,kreaPayload,directionText,defaultStyle} from './portrait-card.js';
 import {pictureLook} from './appearance.js';
 import {presets,avatarFile,portraitKeys} from './settings.js';
+import {hearReply} from './hearing.js';
 import {cast,exchangeMemory,present} from './world.js';
 import {receipt,checkReply,chatMessages} from './conversation.js';
 import {askMemory,finishMemory,recallRequest,isLookupOutput,noRecall,localIndex,memoryContext,searchBank} from './recall.js';
@@ -209,6 +210,7 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,deliv
   if(first&&r.initiative&&!r.side)deliveredContact(s,r.id,r.outreachReason);
   if(!r.side)heardReply(s,r,row);
   if(row.channel)refreshText(s,row);
+  hearReply(s,r,row,previous);
   if(!r.side)notePlace(s,row,!relayed&&!r.relay&&!r.departed&&!r.enRoute&&!row.channel&&!row.shownKey,r.travelRequest);
   for(const id of r.witnesses){
     const p=s.people[id],updated=heardPerformance(s,id,r,row);

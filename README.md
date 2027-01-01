@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Homes in 0.3.38
+
+In a house or apartment, open **Travel → Explore here** to see which rooms are within earshot. Try `*I call out* Kaede, can you come here?` An awake, available resident can walk over. A closed door muffles normal speech. The front door, soundproof rooms, whispers, thoughts and phone conversations stay separate.
+
+Use **Edit rooms → Bedrooms** to review or share automatic bedroom assignments. Tap any interior room to change its purpose and sound. Old homes receive the same routines without needing to restart.
+
 ## Town connections in 0.3.37
 
 Open **Journal → Relationship map → Reveal private ties → Town connections** to explore residents outside the cast. You can also open a resident’s **Recent activity → Town connections**. Tap a face to compare memories and **Explore their circle** to follow a connection. **My view** returns to your character’s map. Looking does not advance time, reserve a cast slot, share any numbers or introduce the player.

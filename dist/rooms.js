@@ -2,7 +2,9 @@ import {participating} from './pastimes.js';
 import {townAt,local} from './locality.js';
 import {placeKind,isAddress,playerHome} from './map.js';
 import {fold,modernWorld} from './regions.js';
-import {residence,homeOf} from './residences.js';
+import {bedSlot,bedroomRows,keepBedrooms} from './bedrooms.js';
+import {residence} from './residences.js';
+import {defaultSound,validRoomOptions,homeRoutine} from './house.js';
 import {meetingAt,hostingAt} from './agenda.js';
 
 // The same keys always resolve to the same rooms, even after a reload.
@@ -71,8 +73,18 @@ export function roomDefaults(cfg,key){
  if(!cfg?.atlas||!key)return [main];
  const name=cfg.locations[key]||'';
  let type=placeKind(cfg,key);
- if(residence(cfg,key))return frontDoor.concat([type==='apartment'?balcony:yard]);
- if(key===playerHome(cfg))return type==='apartment'?[...indoors.home,balcony]:indoors.home;
+ if(isAddress(cfg,key)){
+   const own=key===playerHome(cfg);
+   const base=own?(type==='apartment'?[...indoors.home,balcony]:indoors.home):frontDoor.concat([type==='apartment'?balcony:yard]);
+   const {rows,assigned}=bedroomRows(cfg,key);
+   return base.concat(rows).map(row=>{
+     const people=Object.keys(assigned).filter(id=>assigned[id]===row[0]);
+     if(!people.length)return row;
+     const aliases=people.flatMap(id=>id==='player'?['my bedroom','my room']:[cfg.cast[id].name,cfg.cast[id].name.split(' ')[0]]
+       .flatMap(n=>[n+'’s bedroom',n+'’s room']));
+     return [...row.slice(0,3),[row[3],...aliases].filter(Boolean).join('|')];
+   });
+ }
  if(campusAt(cfg,key))return campus;
  if(/\b(library|archives)\b/i.test(name))type='library';
  else if(type==='work'&&(!modernWorld(cfg.preset)||/\bguild\b/i.test(name)))type='guild';
@@ -83,7 +95,7 @@ export function roomDefaults(cfg,key){
 export const roomLimit=24;
 export const extraArea=id=>/^area[1-9]\d?$/.test(id)&&Number(id.slice(4))<=roomLimit;
 const templates=new Set([main,...campus,...Object.values(indoors).flat(),...frontDoor,balcony,yard].map(([id])=>id));
-export const templateId=id=>templates.has(id);
+export const templateId=id=>templates.has(id)||bedSlot(id);
 // Old scenes hold their extra areas on the scene itself. On the first edit,
 // fold them into the map so an independent new scene also gets the rooms.
 function changesFor(s,key){
@@ -110,13 +122,17 @@ export function areas(s,key=s.place){
    }
    list.push(change?[id,change[0],change[1],[title,alias].filter(Boolean).join('|')]:row);
  }
- for(const [id,value] of Object.entries(edits))if(value&&!base.some(([key])=>key===id))list.push([id,...value]);
+ for(const [id,value] of Object.entries(edits))if(value&&!base.some(([key])=>key===id))list.push([id,value[0],value[1]]);
  return list;
 }
 export function roomNotes(s,key=s.place,room=areaKey(s)){
  return areas(s,key).find(([id])=>id===room)?.[2]||'';
 }
 export const roomTitle=(s,key=s.place,room=areaKey(s))=>areas(s,key).find(([id])=>id===room)?.[1]||'Entrance';
+export function spokenRoom(s,key,room){
+ const name=roomTitle(s,key,room);
+ return /^(Kitchen|Bedroom|Bathroom|Living room|Balcony|Front door|Back garden)$/.test(name)?'the '+name.toLowerCase():name;
+}
 export const locationLabel=(s,key=s.place,room=areaKey(s))=>[s.config.locations?.[key]||key,s.config.atlas?roomTitle(s,key,room):''].filter(Boolean).join(' · ');
 // Return a new map for every edit. Other scenes, rewinds and abandoned
 // setup drafts must not pick up this edit through a shared object.
@@ -144,11 +160,15 @@ export function editRoom(s,key,room,change){
    else{
      const desc=String(change.description||'').trim()||standard?.[2]||'You step into '+title+'. The sounds from the previous area recede.';
      if(desc.length>460||/sk-or-/i.test(desc))throw Error('Use a description of up to 460 characters.');
+     const options=change.options??edits[room]?.[2];
+     if(options&&!validRoomOptions(options))throw Error('Choose a room use and sound setting.');
      edits[room]=[title,desc];
+     if(options&&(options.use!=='auto'||options.sound!=='auto'))edits[room].push({...options});
    }
  }
  const atlas={...cfg.atlas,roomEdits:{...cfg.atlas.roomEdits,[key]:edits}};
- return {cfg:{...cfg,atlas},room};
+ const next={...cfg,atlas};
+ return {cfg:isAddress(cfg,key)?keepBedrooms(cfg,next):next,room};
 }
 export function createRoom(s,name,description=''){
  const next=editRoom(s,s.place,null,{title:name,description});
@@ -198,12 +218,8 @@ function preferredRoom(s,id,t,place){
  const sc=s.scene;
  if(sc&&t>=sc.since&&t<sc.until&&sc.guests.includes(id)&&sc.place===place)return 'main';
  if(p.life?.meeting&&p.life.meeting.time<=t&&t<p.life.meeting.time+30)return 'main';
- if(residence(s.config,place)&&homeOf(s.config,id)===place){
-   const m=t%1440,c=s.config.cast[id],late=c.routine==='late';
-   if(late?m>=150&&m<645:m<390||m>=1380)return 'bedroom';
-   if(m>=390&&m<480||m>=720&&m<780||m>=1110&&m<1180)return 'kitchen';
-   return 'living';
- }
+ const routine=homeRoutine(s.config,id,t,place);
+ if(routine)return routine.room;
  if(campusAt(s.config,place)&&/student|classmate|lecturer|teacher|professor|scholar|pupil/i.test(s.config.cast[id]?.role)){
    const m=t%1440;
    if(m>=720&&m<785)return 'cafe';
@@ -231,7 +247,18 @@ export function farewell(input){
 
 // Editing a place can retire built-in rooms. Preserve user-created areas and
 // existing commitments. Move only invalid room references to the entrance.
-export function reconcileRooms(s){
+export function reconcileRooms(s,previous=s.config){
+ if(s.houseDoors){
+   for(const [key,doors] of Object.entries(s.houseDoors)){
+     const rooms=areas(s,key);
+     for(const id of Object.keys(doors)){
+       const sound=defaultSound(s.config,key,id);
+       if(!rooms.some(([k])=>k===id)||sound==='silent'||sound!==defaultSound(previous,key,id))delete doors[id];
+     }
+     if(!Object.keys(doors).length)delete s.houseDoors[key];
+   }
+   if(!Object.keys(s.houseDoors).length)delete s.houseDoors;
+ }
  if(s.rooms){
    for(const key of Object.keys(s.rooms))if(!s.config.locations[key]||s.config.atlas?.roomEdits?.[key])delete s.rooms[key];
    if(!Object.keys(s.rooms).length)delete s.rooms;

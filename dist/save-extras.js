@@ -26,6 +26,8 @@ import {evidence,factLimit} from './knowledge.js';
 import {promiseKinds,promiseStates,promiseLimit} from './commitments.js';
 import {planLimit} from './agenda.js';
 import {residence} from './residences.js';
+import {validBedrooms} from './bedrooms.js';
+import {defaultSound,validRoomOptions} from './house.js';
 import {areas,extraArea,templateId} from './rooms.js';
 import {siteTypes,siteLimit} from './discovery.js';
 import {occasions,outfitLimit,maxChanges} from './wardrobe.js';
@@ -68,6 +70,7 @@ export function validateExtras(s,valid,defaults=[]){
      for(const card of Object.values(c.cast))valid((!card.resides||!!playerHome(c))&&(!card.base||!isAddress(c,card.base)));
    }
  }
+ valid(validBedrooms(c));
  if(c.atlas?.roomEdits!=null){
    const layouts=c.atlas.roomEdits;
    valid(map(layouts)&&Object.keys(layouts).length<=places.length);
@@ -76,8 +79,17 @@ export function validateExtras(s,valid,defaults=[]){
      for(const [id,value] of Object.entries(edits)){
        valid(extraArea(id)||templateId(id));
        if(value===null)valid(id!=='main'&&templateId(id));
-       else valid(Array.isArray(value)&&value.length===2&&short(value[0],48)&&short(value[1],460));
+       else valid(Array.isArray(value)&&(value.length===2||value.length===3&&validRoomOptions(value[2]))&&short(value[0],48)&&short(value[1],460));
      }
+   }
+ }
+ if(s.houseDoors!=null){
+   valid(map(s.houseDoors)&&Object.keys(s.houseDoors).length<=places.length);
+   for(const [key,doors] of Object.entries(s.houseDoors)){
+     valid(stage(key)&&isAddress(c,key)&&map(doors));
+     const rooms=areas(s,key);
+     for(const [id,state] of Object.entries(doors))
+       valid(['open','closed'].includes(state)&&rooms.some(([k])=>k===id)&&defaultSound(c,key,id)!=='silent');
    }
  }
  if(s.rooms!=null){

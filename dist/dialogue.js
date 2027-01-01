@@ -8,7 +8,9 @@ import {castKnowledge,castGuidance,connectionAnswer,playerKnowledge} from './cas
 import {townAt,currentTown,townInfo,townOf,localLocations} from './locality.js';
 import {contactRequest,contactAnswer,knownToPlayer,labelFor} from './connections.js';
 import {placeKind,roleKey,isAddress} from './map.js';
-import {homeContext} from './residences.js';
+import {homeContext,homeOf} from './residences.js';
+import {bedroomOf} from './bedrooms.js';
+import {audienceForReply,hearReply} from './hearing.js';
 import {cast,ids,adjust,clue,grant,add,note,memory,playerMemory,exchangeMemory,present,revealDebt,bond,day,clock,activity,spots} from './world.js';
 
 import {transfer} from './finance.js';
@@ -221,6 +223,8 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
     datingRequest:decision?.datingRequest,playerPlan:playerTag(intent?.decision),outcome:decision?decision.outcome:fixed?themeText(reply,id,s.config):undefined};
   if(relay)request.relay=relay;
   if(incidentTag)request.incidentTag=incidentTag;
+  const across=audienceForReply(s,request);
+  if(across)request.across=across;
   if(channel)request.beside=togetherOnPhone(s,id,channel,visibleAction);
   if(channel==='call'&&request.beside?.action)playerMemory(s,id,'acted',request.beside.action);
   if(delayed)request.delayed={sent:delayed.sent,received:delayed.received,instruction:delayed.instruction};
@@ -240,6 +244,7 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
   }
   if(!requests.viaModel&&!channel)physicalReply(s,request,here,row.beats||[{kind:'action',text:row.text}]);
   requests.push(request);
+  if(!requests.viaModel)hearReply(s,request,row);
   if(!requests.viaModel)for(const other of witnesses)exchangeMemory(s,other,heardPerformance(s,other,request,row),request);
 }
 export function talk(s,id,raw,requests,action=false){
@@ -446,6 +451,7 @@ export function dialoguePrompt(s,r){
     {role:'user',content:JSON.stringify({
       characterCard:shieldBackground(s,r.id,identity),castConnections:connections,localAcquaintances:neighbors,pastWithPlayer:withPlayer,formsOfAddress,voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
       yourHome:homeContext(s.config,r.id),
+      yourBedroom:homeOf(s.config,r.id)?roomTitle(s,homeOf(s.config,r.id),bedroomOf(s.config,r.id)):undefined,
       town:onReturn?'In transit':townInfo(s.config,ownTown)?.city,
       country:onReturn?undefined:townInfo(s.config,ownTown)?.country||undefined,
       neighborhood:!onReturn&&s.config.atlas?Object.fromEntries(localLocations(s.config,ownTown).filter(([k])=>placeKind(s.config,k)!=='veil'&&!isAddress(s.config,k))):undefined,
@@ -471,7 +477,7 @@ export function dialoguePrompt(s,r){
       pinnedMemories:dialoguePins(p,!r.quiet&&r.witnesses.length>1),commitments:s.config.atlas?socialNotes(s,r.id):undefined,
       relationship:hiddenCouple?'Friendly':roleNote(s,r.id)||(romantic&&p.loveDeclaredAt!=null&&(r.quiet||r.witnesses.length===1)?'You told them you are in love with them.':bond(p)),
       nameToldToYou:p.knownName||null,lastingMemories:r.important,
-      recentMemories:r.history.filter(m=>!personal.incident||m.text!==s.incident.title+'. '+s.incident.hook).filter(m=>r.quiet||r.witnesses.length===1||!privateMemory(m)||!m.partner&&!playerLine(m)&&!/traveler|shown privately|texted:|over the phone|true (?:form|nature)/i.test(m.text)).filter(m=>!m.partner||m.partner!==r.id).slice(-10).map(m=>asRemembered(p,m)),visibleOutcomes:outcomes,
+      recentMemories:r.history.filter(m=>!personal.incident||m.text!==s.incident.title+'. '+s.incident.hook).filter(m=>r.quiet||r.witnesses.length===1||!privateMemory(m)||!m.overheard&&!m.partner&&!playerLine(m)&&!/traveler|shown privately|texted:|over the phone|true (?:form|nature)/i.test(m.text)).filter(m=>!m.partner||m.partner!==r.id).slice(-10).map(m=>asRemembered(p,m)),visibleOutcomes:outcomes,
       delayedMessages:r.delayed,visibleRoom,roomExchange:r.exchange,focus:actorFocus(r),conversation:r.conversation,initiative:r.initiative||undefined,outcome:r.outcome,departure:!remote&&farewell(r.input)||undefined,
       kind:r.shown?'shown text':remote||(r.quiet?'whisper':r.action&&!personal.incident?.playerSaid?'visible action':'speech'),event:r.input,currentMeeting:meeting
     })}];

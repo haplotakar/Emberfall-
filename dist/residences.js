@@ -1,3 +1,4 @@
+import {keepBedrooms} from './bedrooms.js';
 import {fold} from './regions.js';
 
 import {playerHome,placeKind,isAddress,residenceType,roleKey} from './map.js';
@@ -36,7 +37,7 @@ export function setHousehold(cfg,key,members){
    else if(c.homeKey===key||key===mine&&c.resides)cast[id]=moveIn(c,null,mine);
    if(c.base===key&&isAddress(cfg,key))cast[id]={...cast[id],base:roleKey(cfg,'work')||''};
  }
- return {...cfg,cast};
+ return keepBedrooms(cfg,{...cfg,cast});
 }
 export function suggestedAddress(cfg,kind,members){
  const names=members.map(id=>(id==='player'?cfg.player:cfg.cast[id])?.name?.trim()).filter(Boolean);

@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Character designs in 0.3.35
+
+Choose **Male** or **Female** on a player or character card. Open **Proportions & clothes** to set the build, torso and leg proportions, waist, hips, muscle definition, grooming, everyday outfit, fit, layers, footwear and accessories. Use **Write my own** or **Fill blanks** on either tab. Select **Use details**, then save the card. Existing text and secret identities remain on the card. A new outfit never starts an image order.
+
+Open **Wardrobe → Outfit ideas** to start from one of twelve editable looks for different occasions. Suggestions reflect the setting and selected gender. In the portrait preview, review any manually written details that mention previous outfits. You can override the features to keep in Wardrobe.
+
 ## Families and social circles in 0.3.34
 
 Open **Build their circle** on a character card or **Build my circle** on your own. Review the generated group before saving. Choose parents, up to three siblings and up to six social contacts, decide where the new family lives, and set who knows you. Their portraits are local illustrations based on appearance. Tap a face on the resulting map to explore. Returning to your view hides unknown people and private links.
@@ -297,6 +303,8 @@ Run `node test/dialogue-routing.cjs` to test a shared key, separate Android cred
 Run `node test/campaign.cjs PATH` with extracted 0.3.29 assets. It takes an existing timeline through a manual roll, a pause, all three play modes, a chapter decision and Rewind. `test/campaign.test.mjs` covers both endings of each story, legal moves and costs, companion presence, dice, travel, save validation and magic rules.
 
 Run `node test/reply-storage.cjs` to interrupt the save before and after a scripted model reply, retry the storage operation and reload a mixed turn without a second submission.
+
+Use `node test/fit.cjs PATH` with extracted 0.3.34 assets to exercise male and female appearance choices, earlier cards, prompt generation and outfit selection at both phone sizes.
 
 Use `node test/circles.cjs PATH` with extracted 0.3.33 assets for an upgrade test of circle previews, optional acquaintances, older defaults, batch joins, privacy and Rewind. Omit PATH to seed a current save. The creation flow is also covered by `test/wizard.cjs`.
 

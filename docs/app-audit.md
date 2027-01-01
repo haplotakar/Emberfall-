@@ -27,6 +27,7 @@ The following feature checks follow the same build, test and release process. Ea
 | --- | --- | --- |
 | Spouses and family history | Family, connection editor, shared past and relationship map | Link existing parents as spouses in both directions. Personal memories reflect how a parent knows a child’s friend. |
 | A connected circle for a default character | World cast, family, links, new character wizard and network | Generate parents, siblings, friends and acquaintances with relationships between them. Reuse existing people and preserve their history. |
+| Male and female designs | Appearance, character files, wardrobe and wizard | Offer two sets of proportions, grooming and clothes for every race. Preserve disguises and authored physical details when changing outfits or updating old cards. |
 | Regional names and a wider social map | Names, local residents, background decisions and map | Expand regional naming and let new relationships form off screen without leaking unknown people into the player’s view. |
 | Homes with movement and sound | Rooms, schedules, dialogue audience and memories | Let people move inside a home, hear nearby speech or calls for attention, and respect privacy and line of sight. |
 
@@ -57,3 +58,4 @@ Each row also passed the signed package, asset, static and eight Blood checks. T
 | 0.3.32 | Opt-in public surprises, independent risk settings and evidence-based hunter encounters with expiring leads. | 52 | 81 | 14 |
 | 0.3.33 | Connect spouses, preserve individual memories and generate a friend’s parent history. An immediate reload in the 50,000-resident test exposed a location display that can precede the save. The persistence check now awaits the write. Track immediate reload separately in priority 6. | 53 | 82 | 14 |
 | 0.3.34 | Build connected circles for players and characters with a single preview and Rewind point. Tested 96 groups, a full cast, backups and upgrades. Synchronized the draft test with the stored answer and the resumed wizard. | 54 | 83 | 14 |
+| 0.3.35 | Separate male and female design choices and wardrobe ideas across all races. The upgrade check now waits for the scene picker before counting old saves. | 55 | 84 | 14 |

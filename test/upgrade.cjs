@@ -155,6 +155,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
  assert.equal(await p.locator('#welcome .enterWorld').filter({hasText:'Archived city'}).count(),1);
  assert.equal(await p.locator('#welcome .enterWorld').filter({hasText:'New arrival'}).count(),1);
  await p.locator('#welcome .enterWorld').filter({hasText:'Archived city'}).click();
+ await p.locator('#panel .worldBanner').filter({hasText:'Archived city'}).waitFor();
  assert.equal(await p.locator('#panel .sceneChoice').count(),2);
  await p.locator('#panel .sceneChoice').filter({hasText:'Across the river'}).click();
  await p.locator('#story .message').first().waitFor();

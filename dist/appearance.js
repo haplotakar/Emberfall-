@@ -1,6 +1,6 @@
 import {q,resolveChoices} from './questions.js';
 import {speciesOf} from './magic.js';
-import {modernWorld} from './regions.js';
+import {designOptions,fillFit,sampleStyle} from './design-options.js';
 import {sexOf} from './names.js';
 
 // Six individual heritage questions for every selectable ancestry. These are fiction
@@ -146,7 +146,7 @@ export const eyeColors={
 };
 const entries=(section,rows)=>rows.map(([key,title,...options])=>({...q(key,title,...options),section}));
 export function appearanceQuestions(cfg,c){
- const human=c.species==='Human',custom=c.species==='Custom',female=sexOf(c)==='Female',modern=modernWorld(cfg.preset);
+ const human=c.species==='Human',custom=c.species==='Custom',female=sexOf(c)==='Female',options=designOptions(cfg,c);
  const kind=speciesOf(c);
  const forms=human?['My usual appearance','A disguised identity','An illusion','A second form']:['Human','My true form','Human with a few visible traits','An illusion','An animal form'];
  const start=entries('Everyday form',[
@@ -156,7 +156,7 @@ export function appearanceQuestions(cfg,c){
  ]);
  const shape=entries('Height & figure',[
    ['height','How tall are they in everyday life?','150 cm · 4′11″','155 cm · 5′1″','160 cm · 5′3″','165 cm · 5′5″','170 cm · 5′7″','175 cm · 5′9″','180 cm · 5′11″','185 cm · 6′1″','190 cm · 6′3″','200 cm · 6′7″'],
-   ['build','What is their figure like?','Slender','Lean and toned','Athletic','Soft and rounded','Curvy','Broad and muscular','Stocky','Full-figured','Long-limbed','Average build'],
+   ['build','What is their build like?',...options.build],
    female?['bust','How would you describe their bust?','Flat','Small','Medium','Full','Large','Very large']:['shoulders','How are their shoulders and chest built?','Narrow shoulders','Slender chest','Average proportions','Broad shoulders','Defined chest','Heavily muscled'],
    ['posture','How do they carry themselves?','Upright and composed','Relaxed','Poised and graceful','Light on their feet','Broad, confident stance','A slight slouch','Deliberate movements'],
    ['skin','What is their complexion?','Porcelain','Fair','Warm beige','Olive','Sun-kissed','Caramel','Brown','Deep brown','Ebony','Cool gray','Pale blue','Lavender','Otherworldly glow']
@@ -172,16 +172,16 @@ export function appearanceQuestions(cfg,c){
    ['hair','What color is their hair?','Black','Dark brown','Chestnut','Blonde','Platinum blonde','Auburn','Copper red','Silver','White','Pink','Midnight blue','Purple','Mint green','Two-tone'],
    ['length','How long is their hair?','Cropped','Ear-length','Chin-length','Shoulder-length','Mid-back','Waist-length','Hip-length','Floor-length','Shaved head'],
    ['texture','What is its texture?','Silky straight','Gently wavy','Curly','Coily','Fluffy','Tousled','Thick and layered','Fine and wispy'],
-   ['style','How do they usually style it?','Loose','High ponytail','Low ponytail','Twin tails','Half-up','Side braid','Braided crown','Bob','Messy bun','Swept back','Locs','Undercut','Short spikes'],
-   ['hairDetail','What finishes the hairstyle?','None','A red ribbon','Side-swept bangs','Straight bangs','A white streak','A gold hairpin','A flower clip','A thin headband','Fringe over one eye']
+   ['style','How do they usually style it?',...options.style],
+   ['hairDetail','What finishes the hairstyle?',...options.hairDetail]
  ]);
  const details=entries('Clothes & presence',[
-   ['outfit','What do they usually wear?',...(modern?['Casual streetwear','Business attire','A knit sweater and jeans','A summer dress','A tailored coat','A pleated skirt and blouse','A hoodie and joggers','A leather jacket','Modern traditional dress','Work clothes']:['Traveler’s cloak and tunic','A fitted bodice and pleated skirt','Layered robes','Light leather armor','A formal gown','An embroidered coat','Shrine robes','A linen shirt and fitted trousers','Full plate armor','A practical work apron'])],
+   ['outfit','What do they usually wear?',...options.outfit],
    ['palette','Which colors define their outfit?','Black and red','White and gold','Navy and silver','Forest green and brown','Soft pastels','Midnight black','Cream and lavender','Teal and copper','Earth tones'],
-   ['shoes','What do they wear on their feet?','Traveling boots','Lace-up ankle boots','Sneakers','Leather shoes','Sandals','Heels','Loafers','Bare feet','Knee-high boots'],
-   ['accessory','What accessory is always with them?','None','A silver necklace','A red scarf','A signet ring','Glasses','Hoop earrings','A satchel','A choker','An old watch','A charm bracelet'],
-   ['voice','What does their voice sound like?','Soft and clear','Bright and quick','Low and warm','Deep and resonant','Light and airy','A faint rasp','Quiet and measured','Musical'],
-   ['extra','What else completes the look?','Nothing else','A wide belt','A light fragrance','Fingerless gloves','A long scarf','Sheer thigh-high stockings','A weathered map case','A wrist tattoo','Paint on their sleeves']
+   ['shoes','What do they wear on their feet?',...options.shoes],
+   ['accessory','What accessory is always with them?',...options.accessory],
+   ['voice','What does their voice sound like?',...options.voice],
+   ['extra','What else completes the look?',...options.extra]
  ]);
  const traits=(heritage[c.species]||heritage.Custom).map((line,i)=>{
    const [title,...choices]=line.split('|');
@@ -202,13 +202,23 @@ export function completeLook(cfg,c,answers={},random=Math.random){
    else if(k==='hair'&&c.species==='Human'&&!cfg.magic)a[k]=pick(items.slice(0,8));
    else if(k==='skin'&&(!cfg.magic||ordinary))a[k]=pick(items.slice(0,9));
    else if(k==='mark'&&(!cfg.magic||ordinary))a[k]=pick(items.slice(0,7));
-   else if(k==='style'&&['Cropped','Ear-length','Chin-length'].includes(a.length))a[k]=pick(['Swept back','Bob','Loose','Short spikes']);
    else if(['texture','style','hairDetail'].includes(k)&&a.length==='Shaved head')continue;
-   else if(k==='length')a[k]=pick(items.slice(0,7));
+   else if(k==='height')a[k]=pick(sexOf(c)==='Male'?items.slice(2,9):items.slice(0,7));
+   else if(k==='length')a[k]=pick(items.slice(0,sexOf(c)==='Male'?4:7));
+   else if(k==='style')a[k]=sampleStyle(c,a,items,random);
    else if(k==='extra')a[k]=pick(items.slice(0,5));
    else a[k]=pick(items);
  }
- return a;
+ return fillFit(c,a,designOptions(cfg,c),random);
+}
+// Retain authored details and options shared by both sets. Changing the
+// selection deliberately drops any old preset unique to the previous set.
+export function switchLook(cfg,c,previous){
+ if(!c.look||!previous||previous===sexOf(c))return;
+ const before=designOptions(cfg,{gender:previous}),after=designOptions(cfg,c);
+ const next={...c.look};
+ for(const key of Object.keys(before))if(before[key].includes(next[key])&&!after[key].includes(next[key]))delete next[key];
+ applyFit(c,next);
 }
 const descriptive=v=>v&&!['None','Nothing else'].includes(v)?v:'';
 const list=(values,sep=', ')=>values.filter(Boolean).join(sep);
@@ -218,16 +228,19 @@ export function describeLook(c,a=c.look||{}){
  const traits=Array.from({length:6},(_,i)=>a['trait'+i]).filter(Boolean);
  const heritageLine=list(traits);
  const hair=a.length==='Shaved head'?a.length:list([withNoun(list([a.length,a.texture,a.hair],' '),'hair'),a.style,descriptive(a.hairDetail)]);
- const physique=list([a.height,a.build,sexOf(c)==='Female'?withNoun(a.bust,'bust'):a.shoulders,a.posture]);
- const face=list([withNoun(a.skin,'skin'),withNoun(a.face,'face'),withNoun(a.eyes,'eyes'),a.eyeShape,a.expression,descriptive(a.mark)]);
- const costume=list([a.palette,a.outfit,a.shoes,descriptive(a.accessory),descriptive(a.extra)]);
- const natural=human||a.vessel==='My true form'||a.publicTrait==='All natural traits';
- let observable=natural?heritageLine:descriptive(a.publicTrait);
+ const physique=list([a.height,a.build,sexOf(c)==='Female'?withNoun(a.bust,'bust'):a.shoulders,
+     a.proportions,a.waist,a.hips,a.legs,a.muscle,a.posture]);
+ const face=list([withNoun(a.skin,'skin'),withNoun(a.face,'face'),withNoun(a.eyes,'eyes'),a.eyeShape,a.expression,descriptive(a.mark),descriptive(a.grooming)]);
+ const costume=list([a.palette,a.outfit,a.cut,descriptive(a.layer),descriptive(a.legwear),a.shoes,descriptive(a.accessory),descriptive(a.extra)]);
+ // A card can have been put in disguise after the full appearance quiz.
+ const stale=!human&&c.hidden&&a.vessel==='My true form';
+ const natural=human||!stale&&(a.vessel==='My true form'||a.publicTrait==='All natural traits');
+ let observable=natural?heritageLine:stale?'':descriptive(a.publicTrait);
  if(!natural&&a.publicTrait==='Just the ears')observable=traits.find(x=>/ear[s]?\b/i.test(x))||'Unusual ears';
  if(!natural&&a.publicTrait==='A tail')observable=traits.find(x=>/tails?\b/i.test(x))||'A visible tail';
  const sentence=parts=>{const s=list(parts,'. ');return s?s.replace(/[. ]+$/,'')+'.':'';};
  return {visible:sentence([face,hair,physique,costume,observable,withNoun(a.voice,'voice')]),traits:heritageLine,
-   portrait:sentence([withNoun(a.eyes,'eyes'),hair,physique,costume,observable,face&&!a.eyes?face:list([a.skin,a.face,a.eyeShape,a.expression,descriptive(a.mark)])])};
+   portrait:sentence([withNoun(a.eyes,'eyes'),hair,physique,costume,observable,face&&!a.eyes?face:list([a.skin,a.face,a.eyeShape,a.expression,descriptive(a.mark),descriptive(a.grooming)])])};
 }
 export function applyLook(c,answers,replace=false){
  const old=c.generatedAppearance||'',oldTrue=c.generatedTrue||'';
@@ -247,6 +260,20 @@ export function applyLook(c,answers,replace=false){
  c.generatedTrue=person?'':info.traits;
  if(person&&c.background?.trueLook===other)c.trueLook='';
  else c.trueLook=list([c.generatedTrue,c.generatedTrue&&other===c.background?.trueLook?'':other],'. ').slice(0,3000);
+}
+// Edit a narrow part of a design without changing a disguise, knowledge,
+// real appearance or handwritten description elsewhere on an older card.
+export function applyFit(c,answers){
+ const next={...c};
+ if(c.hidden&&c.species!=='Human'&&answers.vessel==='My true form')
+    answers={...answers,vessel:c.form||'Human',publicTrait:'None'};
+ applyLook(next,answers);
+ const residue=(c.appearance||'').replace(c.generatedAppearance||'','').trim();
+ if(list([next.generatedAppearance,residue],' ').length>5000)
+    throw Error('Shorten the appearance or your custom details to fit 5,000 characters.');
+ c.look=next.look;
+ c.appearance=next.appearance;
+ c.generatedAppearance=next.generatedAppearance;
 }
 export function clearHeritage(c){
  if(!c.look)return;

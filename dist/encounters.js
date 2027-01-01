@@ -106,7 +106,7 @@ function createEncounter(s,request,rng,visitor=null){
     if(c.species==='Human')for(let i=0;i<6;i++)delete look['trait'+i];
  }else{
     // The gallery illustration is the model sheet for a preset encounter.
-    for(const k of ['hair','length','texture','style','hairDetail','eyes','outfit','palette','mark','skin','accessory','shoes','extra'])delete look[k];
+    for(const k of ['hair','length','texture','style','hairDetail','eyes','outfit','palette','mark','skin','accessory','shoes','extra','legwear','cut','layer'])delete look[k];
     c.appearance=basis[3];
  }
  applyLook(c,look);

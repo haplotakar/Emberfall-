@@ -4,6 +4,8 @@ import {playerHome,placeKind,isAddress} from './map.js';
 import {homeOf} from './residences.js';
 import {personCard} from './identity.js';
 import {describeLook} from './appearance.js';
+import {clothesLabels} from './design-options.js';
+import {sexOf} from './names.js';
 import {modernWorld,fold} from './regions.js';
 export const occasions={
  daily:'Everyday',work:'Work or study',home:'Relaxing at home',sleep:'Bedtime',swim:'Swimming',sport:'Training or sports',
@@ -14,7 +16,7 @@ export const outfitLimit=48;
 export const everyday={key:'base',name:'Everyday clothes',kind:'daily',detail:'The clothes in the original portrait.'};
 export function everydayLook(c){
  const a=c.look||{};
- return [a.outfit,a.palette,a.shoes,a.accessory].filter(v=>v&&v!=='None').join(', ')||everyday.detail;
+ return Object.keys(clothesLabels).map(k=>a[k]).filter(v=>v&&v!=='None'&&v!=='Nothing else').join(', ')||everyday.detail;
 }
 export function outfits(c,includeArchived=false){
  return [{...everyday,detail:everydayLook(c)},...Object.values(c.outfits||{}).filter(item=>includeArchived||!item.archived)];
@@ -38,13 +40,18 @@ export function remainingChanges(s,id){
 export function outfitFeatureText(c){
  if(c.features)return c.features;
  const a=c.look;
- if(a&&c.generatedAppearance&&c.appearance?.includes(c.generatedAppearance)){
-   return describeLook(c,{...a,outfit:'',shoes:'',palette:'',accessory:'',extra:''}).portrait;
+ let portrait='',authored=c.appearance||'';
+ if(a&&c.generatedAppearance&&authored.includes(c.generatedAppearance)){
+   const features={...a};
+   for(const key of Object.keys(clothesLabels))delete features[key];
+   portrait=describeLook(c,features).portrait;
+   authored=authored.replace(c.generatedAppearance,'').trim();
  }
  // For freeform cards keep physical features, discarding clothing clauses.
  // The user can edit this result before drawing if the prose was ambiguous.
- const clothes=/\b(?:wear(?:ing|s)?|dressed|outfit|clothes|dress|tunic|bodice|boots?|blouse|shirts?|uniform|shoes?|sandals?|sneakers?|trainers?|loafers?|heels?|socks?|footwear|slippers?|flats|pumps|clogs?|jackets?|armor|armour|skirts?|pants|trousers|robes?|leggings|stockings|hoodie|coat|cloak)\b/i;
- return (c.appearance||'').split(/(?<=[.!?])\s+|,\s+|\s+(?=(?:wear(?:ing|s)?|dressed)\b)/i).filter(x=>!clothes.test(x)).join(', ').replace(/([.!?]), /g,'$1 ').slice(0,1500);
+ const clothes=/\b(?:wear(?:ing|s)?|dressed|outfit|clothes|dress|tunic|bodice|boots?|blouse|shirts?|uniform|shoes?|sandals?|sneakers?|trainers?|loafers?|heels?|socks?|footwear|slippers?|flats|pumps|clogs?|jackets?|armor|armour|skirts?|pants|trousers|robes?|leggings|stockings|hoodie|coats?|overcoat|cloak|cardigan|jeans|sweater|vest|blazer|swimsuit|pajamas?|tights|yukata|jumpsuit|shorts|gown|suit|legwear)\b/i;
+ const traits=authored.split(/(?<=[.!?])\s+|,\s+|\s+(?=(?:wear(?:ing|s)?|dressed)\b)/i).filter(x=>!clothes.test(x)).join(', ').replace(/([.!?]), /g,'$1 ');
+ return [portrait,traits].filter(Boolean).join(' ').slice(0,1500);
 }
 export function inCostume(c,item){
  if(!item||item.key==='base')return c;
@@ -143,7 +150,7 @@ export function dressForDay(s,activity,report){
 // or automatic art requests are attached to the clock.
 export const atShop=s=>placeKind(s.config,s.place)==='market'||!isAddress(s.config,s.place)&&/\b(boutique|clothing store|mall|outfitter)\b/i.test(s.config.locations?.[s.place]||'');
 export const priceFor=kind=>({formal:5,adventure:4,work:3,festival:4,winter:3})[kind]||2;
-export function rack(cfg){
+export function rack(cfg,c){
  const modern=modernWorld(cfg.preset);
  return [
   {name:modern?'Weekend denim':'Market-day layers',kind:'daily',detail:modern?'Soft white tee, blue denim jacket, dark jeans and canvas shoes.':'An ivory linen shirt with a short green vest, russet trousers and ankle boots.'},
@@ -151,6 +158,57 @@ export function rack(cfg){
   {name:'Sleepy stars',kind:'sleep',detail:'Soft navy cotton pajama set with small embroidered stars and cozy slippers.'},
   {name:'Tide pool',kind:'swim',detail:'A teal long-sleeve rash guard, matching swim shorts and a white towel.'},
   {name:'On duty',kind:'work',detail:modern?'A tailored charcoal suit over a pale blue shirt with clean dress shoes.':'A white shirt, dark waistcoat, brass buttons, utility belt and sturdy boots.'},
-  {name:'Trail gear',kind:'adventure',detail:'A short weatherproof hooded cloak, sturdy walking trousers, canvas pack and laced boots.'}
+  {name:'Trail gear',kind:'adventure',detail:'A short weatherproof hooded cloak, sturdy walking trousers, canvas pack and laced boots.'},
+  ...outfitIdeas(cfg,c)
  ];
+}
+
+export function outfitIdeas(cfg,c){
+ const sex=c&&sexOf(c);
+ if(!sex)return [];
+ const modern=modernWorld(cfg.preset);
+ const female=sex==='Female';
+ const japan=modern&&/^(?:JP|Japan)$/i.test(cfg.atlas?.country||cfg.answers?.country||'');
+ const rows=[
+  ...modern?[
+  ['daily','City light','A cream ribbed knit top with a navy pleated midi skirt, cropped jacket, ankle socks and tan loafers.',
+    'An open indigo overshirt over a white tee, tapered charcoal trousers, steel watch and canvas sneakers.'],
+  ['work','First meeting','A fitted charcoal blazer, ivory blouse, high-waisted trousers and polished flats.',
+    'A single-breasted charcoal suit with a pale linen shirt, forest green tie and leather Oxfords.'],
+  ['date','Late reservation','A midnight wrap dress with a narrow sash, pearl earrings and low heels.',
+    'A fine-knit turtleneck, long camel coat, pressed black trousers and dark Chelsea boots.'],
+  ]:[
+  ['daily','Market morning','A laced saffron vest over a long cream dress, woven bag and soft leather shoes.',
+    'A rust-colored doublet, linen undershirt, brown breeches, braided belt and calf-high boots.'],
+  ['work','At the guild','A tucked linen blouse, reinforced leather apron, practical trousers and closed leather shoes.',
+    'A linen shirt with rolled sleeves, sturdy canvas apron, belted dark trousers and work boots.'],
+  ['date','Lantern walk','A forest green gown with a draped collar, narrow gold belt and embroidered slippers.',
+    'An embroidered midnight tunic, cream riding breeches, a brushed wool mantle and polished boots.'],
+  ],
+  ['home','Quiet morning','A soft cotton tunic, drawstring lounge pants, a long cardigan and wool socks.',
+    'A loose henley, comfortable cotton trousers and warm slippers.'],
+  ['sleep','Moon garden','A lavender pajama shirt with pearl buttons, matching loose trousers and a sleep ribbon.',
+    'A navy pajama shirt with fine white piping, matching trousers and soft slippers.'],
+  ['swim','Tidal blue','A sapphire one-piece swimsuit with a white border, sheer blue sarong and beach sandals.',
+    'Navy board shorts with a pale stripe, a short-sleeve rash guard and slip-on beach sandals.'],
+  modern?['sport','Morning practice','A teal training jacket, fitted athletic trousers, high ponytail tie and running shoes.',
+    'A breathable training shirt, mesh shorts over compression leggings, ankle socks and running shoes.']:
+    ['sport','At the training yard','A quilted vest, divided riding skirt over breeches, padded arm guards and leather boots.',
+       'A belted training tunic, rough-spun trousers, leather bracers and light sparring boots.'],
+  ['formal','Winter ball','An off-shoulder velvet ball gown, pearl comb, matching gloves and satin shoes.',
+    'A tailored evening coat with a satin lapel, crisp white shirt, formal trousers and polished dress shoes.'],
+  ['adventure','Wind on the ridge','A short hooded cape, fitted leather vest, long-sleeved tunic, riding trousers and tall boots.',
+    'A weathered hooded cloak over a quilted jacket, reinforced trousers, a utility belt and trail boots.'],
+  modern?['rain','Rain on glass','A belted ochre raincoat, straight-leg trousers, waterproof ankle boots and a clear umbrella.',
+    'An olive hooded rain jacket, dark chinos, crossbody pouch and waterproof lace-up shoes.']:
+    ['rain','Mist in the pass','A waxed traveling cape over a wool tunic, thick leggings and oiled leather boots.',
+       'A hooded oilskin cloak, heavy wool shirt, patched breeches and waterproof traveling boots.'],
+  ['winter','First snow','A long plum wool coat, cable-knit scarf, fleece-lined trousers and fur-lined boots.',
+    'A thick navy wool coat, gray scarf, lined dark trousers, leather gloves and sturdy winter boots.'],
+  japan?['festival','Summer lanterns','A floral indigo yukata, coral obi, small drawstring pouch and wooden sandals.',
+        'A striped charcoal yukata, indigo obi, folded fan tucked into the belt and wooden sandals.']:
+    ['festival','Harvest lights','A flowing embroidered dress, red sash, a crown of flowers and ribboned flats.',
+       'A festive linen shirt, brocade vest, dark trousers, a bright sash and soft leather shoes.']
+ ];
+ return rows.map(([kind,name,one,two])=>({kind,name,detail:female?one:two}));
 }

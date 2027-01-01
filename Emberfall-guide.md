@@ -358,6 +358,14 @@ When someone passes as another species, choose whether they know, have doubts or
 
 Tap your character or a companion’s portrait to investigate unusual signs. Follow the clue when you’re ready to learn the truth. A character who already knows may choose to confide in you privately if there is enough trust. Discovery is specific to the current timeline. Character editors and the memory director can reveal spoilers.
 
+## Build, proportions and clothing
+
+Choose **Male** or **Female** on your card or another character’s. Open **Proportions & clothes**. Every race gets both tabs. In **Proportions** you can set the shoulders and chest or bust, overall build, waist, hips, legs and grooming. In **Clothes**, choose an everyday outfit, how it fits, colors, layers, socks or legwear, shoes and accessories.
+
+Choose **Write my own** on any list or leave the field unspecified. **Fill blanks** only fills the open tab. Use **Use details** to review the description, then save the character. The choices work on older cards. Switching gender clears presets exclusive to the previous set. Check the description and portrait before saving.
+
+Under **Wardrobe → Outfit ideas**, pick a starting point for a date, work, sleep, swimming or another occasion. Edit the name and description and save the outfit. Pictures are optional. Use the portrait preview to see which personal features and clothes will be included.
+
 **Design appearance → Face & eyes** has 32 color options. Tap Teal or Deep teal, or type your own description such as “teal with gold flecks” or “left eye lavender, right eye teal.” The same details are available to every race and used in portrait prompts.
 
 ## Homes and apartments

@@ -1031,3 +1031,21 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .circleMember .circleMemory{font:1rem/1.5 var(--text);margin:0;color:#dfdfe5}
 .circleAddress{gap:6px;font-size:.9rem}
 @media(max-width:355px){.circleMember>summary,.circleAnchor{gap:8px}.circleAnchor{padding:10px}.circleMember>summary{font-size:.9rem}}
+
+.fitEditor,.fitFields,.fitField{display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.fitField{gap:6px}
+.fitCard,.fitIntro{display:flex;min-width:0;align-items:center;gap:12px}
+.fitCard{padding:13px 14px;border:1px solid #414054;border-radius:16px;background:linear-gradient(120deg,#312936,#222636 65%,#222837)}
+.fitCard .face{align-self:center}
+.fitCard b{font:600 1.15rem/1.45 var(--text);overflow-wrap:anywhere}
+.fitCard small{display:block;margin-top:3px}
+.fitTabs{position:sticky;top:-1px;z-index:2;padding:4px;background:#111620;border:1px solid var(--line);border-radius:15px;grid-template-columns:1.2fr 1fr}
+.fitTabs button{padding:8px 7px;min-height:45px;border-color:transparent;background:none;color:var(--dim);font-size:.95rem}
+.fitTabs [aria-pressed=true]{color:var(--gold);border:1px solid #6d5845;background:#3a302b}
+.fitIntro{justify-content:space-between;margin-top:-6px}
+.fitIntro button{flex:none;min-height:44px;padding:5px;font-size:.9rem}
+.fitFields select{min-width:0;text-overflow:ellipsis}
+.fitFields .field{margin:0;min-width:0;scroll-margin-top:66px}
+.fitCustom{border-left:2px solid var(--gold2);padding-left:12px}
+@media(min-width:640px){.fitFields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:351px){.fitCard b{font-size:1rem}.fitCard{padding:10px;gap:8px}.fitTabs button{padding:8px 3px;font-size:.9rem}.fitTabs svg{width:16px}.fitIntro button svg{display:none}}

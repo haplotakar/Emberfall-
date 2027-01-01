@@ -6,7 +6,7 @@ import {avatarFile,portraitKeys} from './settings.js';
 import {present} from './world.js';
 import {formatMoney} from './regions.js';
 import {manualChange,purchase} from './clothing.js';
-import {outfits,makeOutfit,addOutfit,occasions,priceFor,automatic,wearLimit,wornKey,remainingChanges,atShop,rack,outfitFeatureText,replacePerson} from './wardrobe.js';
+import {outfits,makeOutfit,addOutfit,occasions,priceFor,automatic,wearLimit,wornKey,remainingChanges,atShop,rack,outfitIdeas,outfitFeatureText,replacePerson} from './wardrobe.js';
 const b=(a,label,key='',style='secondary',attr='')=>btn('closet:'+a,label,key,style,attr);
 const minor=t=>'<small>'+esc(t)+'</small>';
 const outfitIcon=item=>{
@@ -53,6 +53,7 @@ function list(){
  const item=dress.find(x=>x.key===wear)||dress[0];
  const body='<div class="preview">'+preview(item.portrait?item:c)+'<div>'+minor(c.name+' · Wearing')+'<h3>'+esc(item.name)+'</h3>'+minor((s?amount+' changes today · ':'')+'Daily limit '+wearLimit(c))+'</div></div>'+
    '<div class="pairs">'+b('new','Add outfit','plus','primary')+b('prefs',auto?'Auto · on':'Auto · off','settings')+'</div>'+
+   (outfitIdeas(view.cfg,c).length?choice('closet:ideas','Outfit ideas','Pick a look for an occasion, then adjust it.','spark',icon('chev',16)):'')+
    (s&&atShop(s)&&!s.trip&&!s.invite&&(id==='player'||present(s).includes(id))?b('shop','Shop for clothes','bag'):'')+
    minor('Save up to 48 outfits. Chat uses the original portrait and outfit name until you add artwork.')+
    '<div class="closetGrid">'+dress.map(o=>'<button class="outfitTile '+(o.key===wear?'current':'')+'" data-act="closet:item:'+o.key+'">'+
@@ -73,7 +74,7 @@ function prefs(){
 function shop(){
  const {s,cfg}=view;
  if(!s||!atShop(s))return;
- const stock=rack(cfg);view.stock=stock;
+ const stock=rack(cfg,current());view.stock=stock;
  panel('Shop for clothes','<h3>'+esc(current().name)+'</h3>'+minor('Your balance · '+formatMoney(cfg,s.coins))+minor('Preview any outfit before paying with in-game money. A purchase adds clothes only.')+
    b('tailor','Design a custom purchase','edit')+
    stock.map((item,i)=>choice('closet:stock:'+i,item.name,item.detail,'','<strong>'+esc(formatMoney(cfg,priceFor(item.kind)))+'</strong>')).join(''),
@@ -132,6 +133,13 @@ export async function closetAction(a,k){
    if(a==='list')return list();
    if(a==='item')return itemPanel(k);
    if(a==='new')return edit(null);
+   if(a==='ideas'){
+      v.ideas=outfitIdeas(v.cfg,c);
+      return panel('Outfit ideas','<div class="tieStack">'+minor(c.name+' · Edit any suggestion before saving. Pictures are optional.')+
+         v.ideas.map((o,i)=>choice('closet:idea:'+i,o.name+' · '+occasions[o.kind],o.detail,'',outfitIcon(o))).join('')+'</div>',
+         b('list','Back to wardrobe','bag'),'closet:list');
+   }
+   if(a==='idea'&&v.ideas?.[+k])return edit(null,v.ideas[+k]);
    if(a==='edit')return edit(v.key,item);
    if(a==='shop')return shop();
    if(a==='tailor')return edit(null,{},true);
@@ -145,7 +153,8 @@ export async function closetAction(a,k){
    }
    const fields={};readFields($('.pbody'),fields);
    if(a==='savePrefs'){
-     await save({...c,changesPerDay:+fields.limit,autoDress:fields.automatic,features:fields.features});return list();
+     const features=fields.features===outfitFeatureText({...c,features:''})?'':fields.features;
+     await save({...c,changesPerDay:+fields.limit,autoDress:fields.automatic,features});return list();
    }
    if(a==='save'){
      const data={name:fields.outfitName,detail:fields.outfitInfo,kind:fields.occasion,payer:fields.payer};

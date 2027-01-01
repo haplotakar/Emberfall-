@@ -5,6 +5,7 @@ import {lineageQuestions} from './questions.js';
 import {awarenessModes} from './identity.js';
 import {origins,pools,speciesOf} from './magic.js';
 import {styles,portraitKeys} from './settings.js';
+import {fitKeys} from './design-options.js';
 import {appearanceQuestions} from './appearance.js';
 import {dere} from './romance.js';
 import {setGender,sexOf,genders} from './names.js';
@@ -52,7 +53,8 @@ function design(c){
  if(c.look){
    expect(typeof c.look==='object'&&!Array.isArray(c.look));
    d.look={};
-   for(const {key} of appearanceQuestions({preset:'fantasy'},d)){
+   const keys=appearanceQuestions({preset:'fantasy'},d).map(q=>q.key).concat(fitKeys);
+   for(const key of keys){
      if(key!=='knows'&&Object.hasOwn(c.look,key))d.look[key]=text(c.look[key],900);
    }
    if(c.generatedAppearance&&d.appearance.includes(c.generatedAppearance))d.generatedAppearance=text(c.generatedAppearance,5000);

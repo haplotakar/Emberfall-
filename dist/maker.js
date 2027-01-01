@@ -25,7 +25,8 @@ import {phoneOpening,openingIdea,hasPhone} from './phone.js';
 import {openingPicker} from './phone-ui.js';
 import {portrait,pic} from './screen.js';
 import {setPref,uid} from './store.js';
-import {eyeColors,appearanceQuestions,completeLook,applyLook,clearHeritage} from './appearance.js';
+import {openFit,fitAction} from './fit-ui.js';
+import {eyeColors,applyFit,switchLook,appearanceQuestions,completeLook,applyLook,clearHeritage} from './appearance.js';
 import {sexOf,genders,setGender,nameStyles,nameIdeas} from './names.js';
 import {lookupNames,formatMoney,countryInfo} from './regions.js';
 import {fundsPanel,fundsDraft,fundsLabel,readFunds} from './funds-ui.js';
@@ -157,6 +158,7 @@ function saveCharacter(){
   c.mana=Math.min(c.maxMana,c.mana);
   if(c.hidden&&(!c.form||speciesOf(c).toLowerCase()===String(c.form).toLowerCase()))c.form=c.species==='Human'?'Disguised traveler':'Human';
   if(!c.hidden)c.form=speciesOf(c);
+  if(c.hidden&&c.species!=='Human'&&c.look?.vessel==='My true form')applyFit(c,c.look);
   if(c.hidden&&c.roots?.belief&&lineageQuestions()[3].options.includes(c.roots.belief))c.roots.belief=c.awareness==='aware'?'They know exactly what they are':c.awareness==='suspects'?'They have doubts':c.form==='Human'?'They believe they are human':'They believe their everyday form is real';
   if(editing!=='player'){
     c.custom=true;
@@ -192,6 +194,7 @@ function character(){
   const profile='<button data-act="mk:portraits" class="portrait-edit">'+portrait(c,'large')+'<span><b>'+(c.portrait?'Change portrait':'Choose a portrait')+'</b><small>Gallery, upload or generate</small></span>'+icon('edit',17)+'</button>';
 
   const appearance=choice('mk:design','Design appearance',c.look?Object.keys(c.look).length+' details · review or change':'Form, face, hair, build, clothes and '+speciesOf(c)+' traits','eye',icon('chev',18))+
+      choice('mk:fit','Proportions & clothes',(sexOf(c)?sexOf(c)+' · ':'')+'Build, proportions, grooming and everyday outfit','bag',icon('chev',18))+
       area('appearance','Everyday appearance',c.appearance,'Answer the questions above or describe the visible details…',5000)+
       choice('mk:wardrobe','Wardrobe','Add outfits, pictures and a daily change limit.','bag',icon('chev',18));
   const formFields=toggle('hidden',player?'Keep my true nature secret':'Disguised in everyday life',c.hidden,player?'Only people who know or see you change will know.':'The everyday portrait uses the visible form.')+
@@ -564,8 +567,8 @@ async function executeAction(key,session,forgetKey){
       case 'askMagic':captureRules();askMagic();break;
       case 'gender':{
         if(pageId==='character')saveCharacter();
-        const c=who();setGender(c,v);
-        if(c.look)applyLook(c,c.look);
+        const c=who(),next={...c};setGender(next,v);
+        switchLook(cfg,next,sexOf(c));Object.assign(c,next);portraitDraft=null;
         if(pageId==='gender')afterGender();else keep(character);
         break;
       }
@@ -588,6 +591,20 @@ async function executeAction(key,session,forgetKey){
         closet(cfg,editing,{save:next=>{cfg=next;pc=cfg.player;character();saveSetup();pageId='wardrobe';},back:character});break;
       case 'places':captureRules();saveSetup();pageId='places';
         locationsPanel(cfg,{save:next=>{cfg=next;pc=cfg.player;if(!placeKeys(cfg).includes(sc.place))sc.place=startKey(cfg);rules();saveSetup();pageId='places';},back:rules});break;
+      case 'fit':{
+        saveCharacter();
+        withGender(()=>{
+          const c=who(),scroll=$('.pbody')?.scrollTop||0;
+          const back=()=>{character();$('.pbody').scrollTop=scroll;};
+          saveSetup();pageId='fit';
+          openFit(cfg,c,answers=>{
+             applyFit(c,answers);portraitDraft=null;
+             back();saveSetup();
+          },back);
+        });
+        break;
+      }
+      case 'fitSave':case 'fitTab':case 'fitFill':case 'fitClose':return fitAction(a,v);
       case 'design':saveCharacter();withGender(()=>askLook(false));break;
       case 'lineage':saveCharacter();askLineage(false);break;
       case 'askSpecies':saveCharacter();withGender(()=>askSpecies(pc));break;

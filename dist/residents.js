@@ -259,11 +259,11 @@ export function peopleHere(s){
 const getGender=bits=>(bits>>>23)%2?'Female':'Male';
 function identity(s,town){
  const cfg=s.config,info=townInfo(cfg,town),contemporary=modernWorld(cfg.preset);
- const profile=activePopulation(s).profile;
- const names=regionalNames(town===local?cfg:{...cfg,atlas:info});
+ const pop=activePopulation(s),profile=pop.profile;
+ const names=regionalNames(town===local?cfg:{...cfg,atlas:info},pop);
  const cityAreas=contemporary&&info.country?districtNames(info):[];
  const district=[...new Set([info.district,...cityAreas.slice(0,10),...(contemporary?['Town center','West district','North side']:['Market quarter','Old town','Outer ward','North road'])].filter(Boolean))];
- return bits=>{
+ return (bits,id)=>{
    const job=profession(bits,profile),gender=getGender(bits),age=ageOf(bits,job);
    const list=(contemporary?professions:trades)[job];
    let role=choose(list,bits>>>9);
@@ -275,7 +275,7 @@ function identity(s,town){
    if(profile.kind==='frontier'&&job===8)role=choose(['Ranger','Forager','Scout','Pathfinder'],bits>>>9);
    if(profile.kind==='crossing'&&job===5)role=choose(['Caravan scout','Wayfinder','Travel guide','Courier'],bits>>>9);
    if(!profile.modern&&profile.arcane&&!profile.secrecy&&job===faculty&&bits%5===0)role='Arcane instructor';
-   return {job,gender,age,role,name:names(gender==='Female',scatter(bits^0xd7bc701d)),
+   return {job,gender,age,role,name:names(gender==='Female',scatter(bits^0xd7bc701d),id),
       district:choose(district,scatter(bits^0x5cd914ea)),interest:choose(ambitions,scatter(bits^0xbe54700f))};
  };
 }
@@ -283,13 +283,13 @@ export function registry(s){
  const pop=activePopulation(s),town=currentTown(s);
  if(!pop)return;
  const details=identity(s,town);
- return id=>localId(pop,id)?{id,...details(residentSeed(pop,id))}:undefined;
+ return id=>localId(pop,id)?{id,...details(residentSeed(pop,id),id)}:undefined;
 }
 export function resident(s,id){
  const pop=activePopulation(s);
  if(!pop||!localId(pop,id))return;
  const town=currentTown(s),details=identity(s,town),state=stateAt(pop,id);
- const {bits}=state,who=details(bits),job=who.job;
+ const {bits}=state,who=details(bits,id),job=who.job;
  const index=venueList(s,town,pop.target),current=state.recent[0].code;
  const history=state.recent.map(({code,since})=>{
    const [,task,why]=activities[code];
@@ -303,7 +303,7 @@ export function resident(s,id){
  const zone=zoneOf(bits,current,pop.now,pop.profile,id),workZone=workZones[job];
  const workplace=venueKey(index,workZone,scatter(bits^0xd13206ba));
  const peer=peerOf(id),available=peer<pop.count&&state.peerStage>0&&arrivalTime(pop,peer)<pop.now;
- const companion=available?(pop.linked[peer]?s.config.cast[pop.linked[peer]]:details(residentSeed(pop,peer))):undefined;
+ const companion=available?(pop.linked[peer]?s.config.cast[pop.linked[peer]]:details(residentSeed(pop,peer),peer)):undefined;
  const contact=companion?.name,contactGender=companion?.gender;
  const at=actualPlace(pop,index,id,bits,current,zone,state.recent[1]?.code);
  history[0].task=observed(pop,current,job,at,bits);

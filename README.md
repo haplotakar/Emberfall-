@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Regional names in 0.3.36
+
+Modern worlds can include towns in different countries. Use **Travel → Towns & cities → New town or city**. The country affects city suggestions, resident names, family suggestions and the location passed to a speaker. The game keeps one clock and currency. Travel minutes are fictional and editable.
+
+The name picker offers 31 naming styles, with the local style shown on each card. About 95% of new background residents draw from the region’s pool where one is available. Some regions share a pool. The register draws a stable combination from a town seed and an ID. Duplicate names are possible. Existing towns preserve every earlier name and switch lists for future arrivals. Close relatives generally share a surname, including when a character goes by a single name. Extended family names can differ.
+
 ## Character designs in 0.3.35
 
 Choose **Male** or **Female** on a player or character card. Open **Proportions & clothes** to set the build, torso and leg proportions, waist, hips, muscle definition, grooming, everyday outfit, fit, layers, footwear and accessories. Use **Write my own** or **Fill blanks** on either tab. Select **Use details**, then save the card. Existing text and secret identities remain on the card. A new outfit never starts an image order.
@@ -303,6 +309,8 @@ Run `node test/dialogue-routing.cjs` to test a shared key, separate Android cred
 Run `node test/campaign.cjs PATH` with extracted 0.3.29 assets. It takes an existing timeline through a manual roll, a pause, all three play modes, a chapter decision and Rewind. `test/campaign.test.mjs` covers both endings of each story, legal moves and costs, companion presence, dice, travel, save validation and magic rules.
 
 Run `node test/reply-storage.cjs` to interrupt the save before and after a scripted model reply, retry the storage operation and reload a mixed turn without a second submission.
+
+Use `node test/regional.cjs PATH` with extracted 0.3.35 assets for the old register, new country selector, travel, promotion and name picker.
 
 Use `node test/fit.cjs PATH` with extracted 0.3.34 assets to exercise male and female appearance choices, earlier cards, prompt generation and outfit selection at both phone sizes.
 

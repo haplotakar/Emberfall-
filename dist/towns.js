@@ -1,7 +1,7 @@
 import {townInfo,townName,townKeys,townAt,currentTown,local} from './locality.js';
 import {siteLimit,siteKeys,registerSite,placeName,destination} from './discovery.js';
 import {placeKeys,placeKind,isAddress,playerHome} from './map.js';
-import {modernWorld,fold,cityNames} from './regions.js';
+import {modernWorld,fold,cityNames,countries} from './regions.js';
 import {seedOf} from './names.js';
 import {validTarget,scatter} from './population.js';
 import {districtTypes} from './city-profile.js';
@@ -14,8 +14,8 @@ export const focusNames=cfg=>{
  const {mixed,market,harbor,campus,countryside,arts,business,guild,frontier,crossing}=districtTypes;
  return {mixed,market,campus,harbor,countryside,arts,...(modernWorld(cfg.preset)?{business}:{guild,frontier,crossing})};
 };
-export function townChoices(cfg){
- const places=modernWorld(cfg.preset)?cityNames(cfg.atlas.country):
+export function townChoices(cfg,country=cfg.atlas.country){
+ const places=modernWorld(cfg.preset)?cityNames(country):
    ['Skyreach','Goldmere','Bellford','Aster Bay','Windglass','Dawnfield','Greythorn','Honeymere','Mistvale','Redhaven','Westmere'];
  return places.filter(x=>!townKeys(cfg).some(t=>fold(townName(cfg,t))===fold(x))&&x.length<=34);
 }
@@ -34,8 +34,10 @@ function stops(cfg,name,focus){
    ['landmark',focus==='arts'?'Gallery':focus==='campus'?'Archives':harbor?'Lighthouse':modern?'Clock Tower':'Old Keep']
  ].map(([kind,title,description])=>({name:name+' '+title,kind,description}));
 }
-export function addTown(cfg,{name,focus='mixed',target=4000,minutes=60}){
+const validCountry=(cfg,country)=>country===cfg.atlas.country||modernWorld(cfg.preset)&&countries.includes(country);
+export function addTown(cfg,{name,country=cfg.atlas?.country,focus='mixed',target=4000,minutes=60}){
  if(!roomForTown(cfg))throw Error('A new town needs six free places on the map.');
+ if(!validCountry(cfg,country))throw Error('Choose a country from the list.');
  const clean=placeName(cfg,name);
  if(clean.key||clean.name.length>34||!clean.name||!fold(clean.name))throw Error('Choose a distinct town name of up to 34 characters.');
  if(townKeys(cfg).some(t=>fold(townName(cfg,t))===fold(clean.name)))throw Error('This town already exists.');
@@ -46,7 +48,7 @@ export function addTown(cfg,{name,focus='mixed',target=4000,minutes=60}){
  const town='town'+i;
  const city=clean.name;
  const seed=scatter(seedOf([cfg.populationSeed??cfg.title,city,town].join('|')));
- const info={city,region:[city,atlas.country].filter(Boolean).join(', '),country:atlas.country,district:districtTypes[focus],land:districtTypes[focus],
+ const info={city,region:[city,country].filter(Boolean).join(', '),country,district:districtTypes[focus],land:districtTypes[focus],
     focus,target,seed,minutes,season:atlas.season,transport:atlas.transport,rural:focus==='countryside',water:focus==='harbor'};
  let next={...cfg,atlas:{...atlas,towns:{...atlas.towns,[town]:info}}},arrival;
  for(const candidate of stops(cfg,city,focus)){
@@ -83,7 +85,7 @@ export function validateTowns(s,valid){
  if(a.towns)valid(placeKeys(cfg).some(k=>townAt(cfg,k)===local));
  for(const [id,t] of Object.entries(towns)){
    valid(/^town[1-9]\d?$/.test(id)&&t&&typeof t==='object'&&['city','region','country','district','land','season','transport'].every(k=>string(t[k])));
-   valid(t.city.length>0&&t.city.length<=34&&t.country===a.country&&Object.hasOwn(focusNames(cfg),t.focus)&&validTarget(t.target));
+   valid(t.city.length>0&&t.city.length<=34&&validCountry(cfg,t.country)&&Object.hasOwn(focusNames(cfg),t.focus)&&validTarget(t.target));
    valid(typeof t.rural==='boolean'&&typeof t.water==='boolean'&&Number.isSafeInteger(t.minutes)&&t.minutes>=15&&t.minutes<=600);
    valid(Number.isSafeInteger(t.seed)&&t.seed>=0&&t.seed<=4294967295&&!!townCenter(cfg,id));
  }

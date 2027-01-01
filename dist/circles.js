@@ -1,4 +1,4 @@
-import {diceFor,sexOf,seedOf} from './names.js';
+import {diceFor,sexOf,seedOf,familyOrder} from './names.js';
 import {modernWorld} from './regions.js';
 import {generateRelative,generateAcquaintance,familyCards,roleTitle} from './family.js';
 import {yearLimit,generatePast} from './shared-past.js';
@@ -101,7 +101,7 @@ export function planCircle(cfg,key,options={},live=null){
  const house=parents.filter(c=>!quiet.has(c.worldKey)).map(c=>homeOf(cfg,ids.get(c.worldKey))).find(Boolean);
  const atHome=homeOf(cfg,ids.get(key));
  const destination=settings.home==='same'?atHome:settings.home==='family'?house:'';
- const root=anchor.name.trim().split(/\s+/).at(-1).slice(0,44)+' family home';
+ const root=(familyOrder(cfg,anchor)?.family||anchor.name.trim()).slice(0,44)+' family home';
  const existingNames=new Set(Object.values(cfg.locations).map(x=>x.toLowerCase()));
  let unique=root;
  for(let i=2;existingNames.has(unique.toLowerCase());i++)unique=root+' '+i;

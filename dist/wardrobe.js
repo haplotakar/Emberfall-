@@ -6,6 +6,7 @@ import {personCard} from './identity.js';
 import {describeLook} from './appearance.js';
 import {clothesLabels} from './design-options.js';
 import {sexOf} from './names.js';
+import {townInfo,townOf} from './locality.js';
 import {modernWorld,fold} from './regions.js';
 export const occasions={
  daily:'Everyday',work:'Work or study',home:'Relaxing at home',sleep:'Bedtime',swim:'Swimming',sport:'Training or sports',
@@ -168,7 +169,7 @@ export function outfitIdeas(cfg,c){
  if(!sex)return [];
  const modern=modernWorld(cfg.preset);
  const female=sex==='Female';
- const japan=modern&&/^(?:JP|Japan)$/i.test(cfg.atlas?.country||cfg.answers?.country||'');
+ const japan=modern&&/^(?:JP|Japan)$/i.test(townInfo(cfg,townOf(cfg,c))?.country||cfg.answers?.country||'');
  const rows=[
   ...modern?[
   ['daily','City light','A cream ribbed knit top with a navy pleated midi skirt, cropped jacket, ankle socks and tan loafers.',

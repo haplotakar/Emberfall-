@@ -19,3 +19,4 @@
 - After `resumeSetup`, wait for a visible wizard control before counting optional questions. Otherwise a still-pending preference read looks like a completed quiz. Check the saved answer as well as the resumed step.
 - Preserve the 30 appearance question positions for resumed drafts. Eye color is index 9 and heritage starts at 24. Add detail fields through the shared design keys and card import whitelist. Test the everyday prompt and a changed outfit for both genders, including an older disguised character.
 - Opening a world awaits the IndexedDB scene list. Wait for that world’s banner in the picker before counting scenes. Keep the exact scene count and original identities in upgrade checks.
+- Treat issued resident names as save data. Keep the order of published name banks fixed. Version any replacement at the current count and pass the numeric ID for registry, resident and peer lookups. Test the same earlier town before and after an arrival and a promotion.

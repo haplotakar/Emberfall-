@@ -80,6 +80,11 @@ const transport={
 };
 export const transportModes=Object.keys(transport);
 export const travelMode=(cfg,mode=cfg?.atlas?.transport)=>(own(transport,mode)||[1,mode||'on foot'])[1];
+// A local travel preference does not determine how a border is crossed.
+export function routeLabel(cfg,from,to){
+ const country=key=>townInfo(cfg,townAt(cfg,key))?.country;
+ return country(from)===country(to)?travelMode(cfg):'in transit';
+}
 export function travelTime(cfg,from,to,mode=cfg?.atlas?.transport){
  if(from===to)return 0;
  const rate=own(transport,mode)?.[0]||1;

@@ -33,7 +33,7 @@ import {seedOf} from './names.js';
 import {interaction,dailyBoundaries} from './life.js';
 import {appointment,meetEnd} from './social.js';
 import {offerSite,discoveryText} from './discovery.js';
-import {travelMode,travelTime,localNotes} from './geography.js';
+import {routeLabel,travelTime,localNotes} from './geography.js';
 // All times are game minutes since midnight on the first day.
 export const items = {
   bread:{name:'Bread',info:'Restores 3 health.',icon:'bread'},
@@ -400,10 +400,10 @@ export function roadside(s,to){
 }
 export function travel(s,to,onArrival){
   if(to===s.place){arrival(s);return;}
-  const cost=journey(s.place,to,s.config);
+  const cost=journey(s.place,to,s.config),label=routeLabel(s.config,s.place,to);
   leaveCompany(s);
   advance(s,cost,false);roadside(s,to);s.place=to;s.last=null;delete s.room;delete s.awaitAddress;
-  add(s,'event',spots[to].name+' · '+cost+' min '+travelMode(s.config),{literal:true});
+  add(s,'event',spots[to].name+' · '+cost+' min '+label,{literal:true});
   onArrival?.();
   arrival(s,true);
   if(!s.quest.resolved&&to===storyKey(s.config,'docks'))clue(s,2);

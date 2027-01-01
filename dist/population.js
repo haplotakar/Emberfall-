@@ -50,7 +50,7 @@ export function ensurePopulation(s,town=currentTown(s)){
  }
  // Keep a world seed across fresh scenes when upgrading an older save.
  if(town===local&&(c.populationSeed==null||c.populationTarget!==target))s.config={...c,populationTarget:target,populationSeed:seed};
- const pop={version:1,profile:worldProfile(s.config,town),seed,target,start:s.time,now:s.time,count:opening(target),linked,
+ const pop={version:1,namesFrom:0,profile:worldProfile(s.config,town),seed,target,start:s.time,now:s.time,count:opening(target),linked,
     turns:0,meetings:0,pages:Array(interval).fill('')};
  if(town===local)s.population=pop;
  else (s.townPopulations??={})[town]=pop;
@@ -256,6 +256,8 @@ export const townEngine=createTownEngine(advanceRegular);
 export function advancePopulation(s,end,town=currentTown(s)){
  const pop=ensurePopulation(s,town);
  if(!pop||end<=pop.now)return;
+ // Older towns keep their exact register. Only future arrivals use the new names.
+ if(pop.namesFrom==null&&pop.count<pop.target)pop.namesFrom=pop.count;
  townEngine.advance(pop,end,s.config.romance!=='off'&&s.scene?.newRomance!==false);
 }
 function advanceRegular(pop,end,romantic){
@@ -333,6 +335,7 @@ function validateTown(s,town,p,target,seed,valid,natural){
  const c=s.config;
  valid(c.atlas&&p&&validProfile(p.profile)&&p.version===1&&p.target===target&&validTarget(p.target)&&p.seed===seed&&natural(p.seed));
  valid(natural(p.start)&&natural(p.now)&&p.start<=p.now&&p.now<=s.time&&p.count===expectedCount(p,p.now));
+ if(p.namesFrom!==undefined)valid(natural(p.namesFrom)&&(p.namesFrom===0||p.namesFrom>=initialCount(p)&&p.namesFrom<=p.count));
  valid(natural(p.turns)&&natural(p.meetings)&&p.meetings*2<=p.turns);
  valid(p.linked&&typeof p.linked==='object'&&!Array.isArray(p.linked)&&Object.keys(p.linked).length<=64);
  for(const [id,key] of Object.entries(p.linked))valid(natural(+id)&&String(+id)===id&&+id<p.target&&typeof key==='string'&&Object.hasOwn(c.cast,key)&&townOf(c,c.cast[key])===town&&c.cast[key].residentId===+id);

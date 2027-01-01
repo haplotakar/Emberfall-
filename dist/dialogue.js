@@ -445,6 +445,7 @@ export function dialoguePrompt(s,r){
       characterCard:shieldBackground(s,r.id,identity),castConnections:connections,pastWithPlayer:withPlayer,formsOfAddress,voice:performanceNotes(s,r,c,p),world:s.config.title,lore:s.config.lore,
       yourHome:homeContext(s.config,r.id),
       town:onReturn?'In transit':townInfo(s.config,ownTown)?.city,
+      country:onReturn?undefined:townInfo(s.config,ownTown)?.country||undefined,
       neighborhood:!onReturn&&s.config.atlas?Object.fromEntries(localLocations(s.config,ownTown).filter(([k])=>placeKind(s.config,k)!=='veil'&&!isAddress(s.config,k))):undefined,
       magic:s.config.magic,laws:s.config.magic?s.config.laws:null,
       nearbyPhone,visiblePlayer:remote&&!nearbyPhone?undefined:{...seenForm(s,r.id,privateNature),pronouns:s.config.player.pronouns,age:s.config.player.age},

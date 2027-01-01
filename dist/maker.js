@@ -11,7 +11,7 @@ import {titleAndStage} from './relationship-titles.js';
 import {weeks} from './weekly.js';
 import {snapshot} from './snapshot.js';
 import {startingCommitments,knownToPlayer} from './connections.js';
-import {currentTown,local} from './locality.js';
+import {currentTown,local,townInfo,townOf} from './locality.js';
 import {populationTarget,populationLimit,validTarget} from './population.js';
 import {kindLabel,playerHome,roleKey,workKey,storyKey,startKey,isAddress} from './map.js';
 import {$,esc,ib,btn,icon,panel,close,toggle,area,field,sel,arr,choice,readFields,pickFile,toast} from './ui.js';
@@ -529,8 +529,8 @@ function trimFocus(){
 function namePicker(){
   pageId='names';const c=who();
   suggestedNames=nameIdeas(cfg,c,nameStyle,nameFormat);
-  panel('Generate names',desc([sexOf(c),speciesOf(c),cfg.atlas?.city||cfg.title].join(' · '))+
-    columns(sel('nameStyle','Name style',nameStyles(cfg),nameStyle),sel('nameFormat','Order',{given:'First name',full:'First, family',family:'Family, first'},nameFormat))+
+  panel('Generate names',desc([sexOf(c),speciesOf(c),townInfo(cfg,townOf(cfg,c))?.city||cfg.title].join(' · '))+
+    columns(sel('nameStyle','Name style',nameStyles(cfg,c),nameStyle),sel('nameFormat','Order',{given:'First name',full:'First, family',family:'Family, first'},nameFormat))+
     '<div class="cards namegrid">'+suggestedNames.map((n,i)=>go('pickName:'+i,n,'secondary')).join('')+'</div>'+
     field('ownName','Write my own',c.name,'maxlength=42 placeholder="Character name"'),
     go('otherNames','More names','secondary','dice')+go('myName','Use name'),'mk:editBack');

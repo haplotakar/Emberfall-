@@ -1,6 +1,6 @@
 import {extraPerson} from './settings.js';
 import {completeLook,applyLook} from './appearance.js';
-import {diceFor,nameIdeas,setGender,sexOf} from './names.js';
+import {diceFor,nameIdeas,setGender,sexOf,seedOf,familyOrder,styleFor,localStyle} from './names.js';
 import {pools} from './magic.js';
 import {modernWorld} from './regions.js';
 import {local,townAt,townOf,townInfo} from './locality.js';
@@ -92,11 +92,16 @@ function buildPerson(cfg,anchor,role,key,seed,relative){
     maxMana:pools[species],mana:pools[species],portrait:'',route:gender==='Female'?'nia':'marcus',
     interest:pick(hobbies),routine:'day',week:'auto',resides:false};
  setGender(c,gender);
- const parts=anchor.name.trim().split(/\s+/);
- const suffix=relative&&parts.length>1?' '+parts.at(-1):'';
+ const home=townOf(cfg,anchor);
+ if(home!==local)c.town=home;
+ const code=styleFor(cfg,c),variation=seedOf(seed+'|'+role+'|origin');
+ const nameStyle=relative?code:localStyle(code,variation);
+ const branch=/^(aunt|uncle|cousin|niece|nephew|step|grand)/.test(role);
+ const sameFamily=relative&&(!branch||variation%3!==0)&&familyOrder(cfg,anchor,gender);
  const taken=new Set([cfg.player,...Object.values(cfg.cast)].map(x=>x.name.toLowerCase()));
- const options=nameIdeas(cfg,c,'world',suffix?'given':'full',random,24);
- c.name=options.map(x=>x+suffix).find(x=>x.length<80&&!taken.has(x.toLowerCase()))||nameIdeas(cfg,c,'world','full',random,1)[0]||'';
+ const options=nameIdeas(cfg,c,nameStyle,sameFamily?'firstOnly':'full',random,24);
+ const match=given=>!sameFamily?given:sameFamily.first?sameFamily.family+' '+given:given+' '+sameFamily.family;
+ c.name=options.map(match).find(x=>x.length<80&&!taken.has(x.toLowerCase()))||nameIdeas(cfg,c,nameStyle,'full',random,1)[0]||'';
  const hint={};
  if(same&&anchor.look){
     const trait=pick(['eyes','hair','face']);

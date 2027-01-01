@@ -64,8 +64,12 @@ function drafts(s,ai,here){
  const edit=ideas.map((d,i)=>btn('spot:draft:'+i,d.label,'edit','pill','title="'+esc('Edit before sending · '+d.text)+'"'));
  // Keep natural next steps where the thumb can reach them. No suggestion
  // is sent, rolled or charged until the player actually hits Send.
- edit.splice(seenMove(s,'yield')||x.live?.round?1:2,0,another);
- return '<div class="sceneIdeas" aria-label="Edit an idea or let someone react">'+cash+edit.join('')+'</div>';
+ if(ideas[0]?.paired)edit.splice(2,0,another,cash);
+ else{
+   edit.splice(seenMove(s,'yield')||x.live?.round?1:2,0,another);
+   edit.unshift(cash);
+ }
+ return '<div class="sceneIdeas" aria-label="Edit an idea or let someone react">'+edit.join('')+'</div>';
 }
 function cashChoice(s){
  const available=localAmount(s.config,s.coins);

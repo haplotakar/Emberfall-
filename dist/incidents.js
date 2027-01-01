@@ -1,6 +1,7 @@
 import {incidentBonus} from './incident-resolve.js';
 import {validPlan} from './incident-intents.js';
-import {openCast,validLive,hasMove,seenMove,stagePart,witnessesHere,cashNeed,asksPrice,checksOnPerson,asksForAdvice} from './incident-cast.js';
+import {aidIntent,callGuidance,waitingForSignal} from './incident-aid.js';
+import {openCast,validLive,hasMove,seenMove,stagePart,witnessesHere,cashNeed,asksPrice,checksOnPerson,asksForAdvice,senseQuestion} from './incident-cast.js';
 import {customPremise,storyFor,scenePerspective} from './incident-stories.js';
 import {stagedArrival,validIdeas} from './incident-ideas.js';
 import {incidentKinds,allowedIncident,plans,threatLevels,encounterPace,surprisesAllowed} from './incident-catalog.js';
@@ -180,8 +181,17 @@ export function incidentContext(s,r){
  const message=r.input||'';
  const words=r.action&&!message.includes('*')?'':message.replace(/\*[^*]*\*/g,' ').replace(/\s+/g,' ').trim();
  const question=you&&!x.adapted&&!yielded&&x.kind==='knife'&&asksPrice(words);
+ const helpKnown=seenMove(s,'aid',r.id)||hasMove(x,'aid');
+ const wait=!you&&waitingForSignal(x,r.id)&&!helpKnown;
+ const request=!you&&!r.initiative&&(r.helpRequest||aidIntent(words,wait));
+ const sense=!you&&!r.initiative&&senseQuestion(words);
+ const observed=sense==='hear'&&x.kind==='elevator'&&!x.adapted?
+    'Listen to the speaker. It crackles as the call light flickers. Say whether you can actually make out a voice or just noise.':
+    'Answer with one thing you can personally '+(sense==='hear'?'hear':'perceive')+', or admit you cannot tell.';
  const asked=!you&&!r.initiative&&(
+    request?callGuidance(request,wait,helpKnown):
     checksOnPerson(words)?'The player is checking on you. Answer them about your own condition in character, with words or a visible sign.':
+    sense?observed+' Give a fresh observation in your own voice. Do not repeat your opening line or decide the outcome.':
     asksForAdvice(words)?'The player wants your advice. React to them with an idea grounded in what you see, or let them know if you are unsure. Do not carry out their choice.':null);
  const personalNeed=question&&!/(?:\b\d+\b|[$¥€£]\d)/.test(x.agenda)&&!/\d/.test(words)?cashNeed(s,x):null;
  return {event:x.title,perspective,visible:you&&!x.adapted&&!x.kind.startsWith('own')?perspective:x.hook||x.title,yourRole:you?x.role:'witness',
@@ -191,10 +201,10 @@ export function incidentContext(s,r){
     ...(personalNeed?{suggestedAmount:personalNeed}:{}),
     othersHere:here.filter(id=>id!==r.id).slice(0,10).map(id=>labelFor(s,id)),
     observed:details.length?details:undefined,
-    ...(r.sceneCue?{thisMoment:r.sceneCue}:{}),
+    ...(r.sceneCue?{thisMoment:request?asked:wait?callGuidance(null,true,false):r.sceneCue}:{}),
     ...(disarmed?{disarmed:'The weapon is on the ground out of reach. You cannot use or threaten anyone with it.'}:{}),
     ...(yielded?{concession:you?'You have yielded. Keep your concession.':'They have yielded. Do not restart the confrontation.'}:{}),
-    ...(seenMove(s,'aid',r.id)||hasMove(x,'aid')?{aid:'Someone has already called for help. Do not repeat the call.'}:{}),
+    ...(helpKnown?{aid:'Someone has already called for help. Do not repeat the call.'}:{}),
     ...(helper?{helping:labelFor(s,helper)}:{}),
     ...(guard?{protectingPlayer:guard===r.id?'You':labelFor(s,guard)}:{}),
     ...(scene?.cover&&here.includes(scene.cover)?{shielded:labelFor(s,scene.cover)}:{}),

@@ -3,6 +3,7 @@ import {witnessesHere,seenMove,hasMove,shortName,asksPrice} from './incident-cas
 import {present} from './world.js';
 import {knownToPlayer} from './connections.js';
 import {confidential} from './knowledge.js';
+import {aidIntent,waitingForSignal,lastCallOffer,shortAnswer} from './incident-aid.js';
 
 const norm=t=>t.toLowerCase().replaceAll('’',"'").trim();
 export const aside=visible=>confidential(visible)||/\b(?:whisper\w*|murmur\w*|privately|in private|under my breath|in (?:her|his|their) ear|pull \S+ aside|between us)\b/i.test(visible)||
@@ -44,6 +45,21 @@ export function listener(s,parsed,target){
  return x.actor&&here.includes(x.actor)?x.actor:here.includes(s.last)?s.last:witnessesHere(s,here)[0];
 }
 
+function callOffer(s,replying=false){
+ const offer=lastCallOffer(s,replying);
+ if(offer&&present(s).includes(offer.who)&&!hasMove(s.incident,'aid')&&!seenMove(s,'aid',offer.who))return offer;
+}
+export function answerCallOffer(s,parsed,target){
+ if(parsed.actions.length&&!aside(parsed.visible))return;
+ const answer=shortAnswer(parsed.spoken.join(' '));
+ if(!answer)return;
+ const offer=callOffer(s,true);
+ if(!offer||target&&target!==offer.who)return;
+ const named=mentioned(s,present(s),parsed.actions.join(' '),false);
+ if(named&&named!==offer.who)return;
+ return {id:offer.who,intent:answer,quiet:!!offer.privatePart};
+}
+
 export const approaches={resolve:'Settle the situation',edge:'Create an opening',escape:'Get clear'};
 export const skills={Insight:'Insight',Persuasion:'Persuasion',Dexterity:'Dexterity',Strength:'Strength','Sleight of hand':'Sleight of hand',Melee:'Melee'};
 export const validPlan=m=>m&&Object.hasOwn(approaches,m.goal)&&Object.hasOwn(skills,m.skill)&&
@@ -54,7 +70,6 @@ const hypothetical=/^(?:(?:i|we) )?(?:don['’]?t|do not|never|won't|won’t|can
 const calm=/\b(?:we can (?:talk|work|sort|figure|fix)|nobody (?:needs|has)|no one (?:needs|has)|i (?:don.t|won.t) (?:hurt|follow|chase)|it.s (?:okay|ok|alright|all right)|take (?:a )?breath|calm down|take it easy|let.s talk|easy there|put (?:that|it|the (?:knife|weapon)) down|lower (?:it|the|your)|drop (?:it|the|your)|i understand|i can help|let me help)\b/;
 const offer=/\b(?:what (?:do|would) you (?:need|want)|i (?:can|could|will) (?:give|offer|lend|help|pay|buy)|i.ll (?:give|pay|help)|i (?:have|don.t have|don.t carry)|no (?:cash|money)|nothing on me)\b/;
 const danger=/\b(?:kill you|hurt you|make you (?:pay|regret)|or else|you.re dead|bring it on)\b/;
-const askHelp=/\b(?:call|find|get|send for|go for) (?:us |some |the |a )?(?:help|police|guards?|watch|medic|security|ambulance|911)\b/;
 // Remember the spoken part independently of the main action. These flags
 // steer the conversation and suggestions only, never a second roll.
 export function spokenMoves(s,parsed,to){
@@ -95,7 +110,7 @@ function callForAid(line){
  return /^(?:dial|phone|call|radio|summon|send for) (?:for |the |some |a |an )*(?:alarm|112|110|119|999|911|police|security|guards?|help|ambulance|emergency services)\b/.test(dial)||
    /^(?:sound|raise|activate|press|pull|trigger|set off) (?:the |an? )?(?:emergency |fire |panic )?(?:alarm|help button|panic button)\b/.test(line);
 }
-export function readAction(s,parsed,to,custom){
+export function readAction(s,parsed,to,custom,answer){
  const x=s.incident,t=storyFor(x),quiet=aside(parsed.visible);
  const words=norm(parsed.spoken.join(' ')),threat=!!x.role;
  const others=quiet?[]:witnessesHere(s);
@@ -107,7 +122,8 @@ export function readAction(s,parsed,to,custom){
     return {code:'plan',skill:custom.skill,plan:custom};
  }
  if(quiet)return {code:'private'};
- if(others.includes(to)&&askHelp.test(words)&&!/\b(?:don.t|do not|won.t|never|did|if|wouldn.t|have you)\b/.test(words)&&
+ const help=answer||aidIntent(words,waitingForSignal(x,to));
+ if(others.includes(to)&&help==='ask'&&!hasMove(x,'aid')&&!seenMove(s,'aid',to)&&
     !parsed.actions.some(a=>/\b(?:run|flee|grab|hit|attack|step between|shield|disarm)\b/i.test(a)))return {code:'aid',ally:to};
  if(!threat){
     // Match what was actually sent. Edits never inherit the suggestion's
@@ -124,9 +140,9 @@ export function readAction(s,parsed,to,custom){
      return {code:'accept'};
    if((seenMove(s,'aid')||hasMove(x,'aid'))&&/^(?:wait|stay|hold|keep)\b.*\b(?:help|police|guards?|watch|ambulance|safe|rescue|arrive)/.test(line))return {code:'rescue'};
    if(/^((?:signal|motion|gesture|nod|wave|beckon|point|tip|make eye contact|catch|give)\b)/.test(line)&&ally&&
-       (/\b(signal|motion|gesture|beckon|eye contact|nod|sign|glance|look|wink|point|wave)\b/.test(line)||askHelp.test(words))){
+       (/\b(signal|motion|gesture|beckon|eye contact|nod|sign|glance|look|wink|point|wave)\b/.test(line)||help==='ask')){
       if(mentioned(s,others,line,false)||others.includes(to)||/\b(friend|companion|partner|others)\b/.test(line))
-        return {code:askHelp.test(line+' '+words)?'aid':'signal',ally};
+        return {code:(help||aidIntent(line))==='ask'&&!hasMove(x,'aid')&&!seenMove(s,'aid',ally)?'aid':'signal',ally};
    }
    const protecting=named||others.includes(to)||/\b(friend|partner|companion|him|her|them|everyone)\b/.test(line);
    if(ally&&protecting&&/^(?:(?:get|stand|step|move|put myself|place myself|position myself|slide|come) (?:in |myself )?(?:between|in front of)|shield |cover |protect |defend |guide .+ (?:behind|away)|(?:grab|pull|push|usher|tug) .+ (?:behind|away|to safety|back))/.test(line))
@@ -170,7 +186,8 @@ export function readAction(s,parsed,to,custom){
 // on send and never applies an invisible action left over from a chip.
 export function incidentDrafts(s){
  const x=s.incident,t=storyFor(x),list=[];
- const ally=witnessesHere(s)[0],name=ally&&shortName(s,ally);
+ const friends=witnessesHere(s),ally=friends[0],name=ally&&shortName(s,ally);
+ const waiting=friends.find(id=>waitingForSignal(x,id)),offer=callOffer(s);
  const option=(label,text,target=x.actor)=>list.push({label,text,target});
  const act=(label,text,target)=>option(label,'*'+text+'*',target);
  const guard=seenMove(s,'guard'),gap=seenMove(s,'gap');
@@ -178,6 +195,7 @@ export function incidentDrafts(s){
  else if(guard)act('Move with '+shortName(s,guard),'I move to safety while '+shortName(s,guard)+' covers me');
  else if(gap)act('Take the gap','I slip past while their attention is elsewhere');
  if(seenMove(s,'aid')||hasMove(x,'aid'))act('Wait for help','I keep my distance until help arrives');
+ else if(waiting&&!offer)option('Give '+shortName(s,waiting)+' the signal','*I whisper.* Please call for help now.',waiting);
  if(x.role&&seenMove(s,'yield')){
    option('Hear them out','What made you do this? I’m listening.');
    if(!hasMove(x,'aid')&&!seenMove(s,'aid'))act('Call for help','I call for help and keep my distance');
@@ -213,8 +231,15 @@ export function incidentDrafts(s){
    const team=[];
    if(!hasMove(x,'signal'))team.push({label:'Signal '+name,text:'*I catch '+n+'’s eye and give a small nod.*',target:ally});
    if(x.role&&!seenMove(s,'yield')&&!hasMove(x,'shield'))team.push({label:'Shield '+name,text:'*I step between '+n+' and the '+x.role.toLowerCase()+'.* Stay behind me.',target:x.actor});
-   if(!hasMove(x,'aid')&&x.role&&!seenMove(s,'aid'))team.push({label:'Ask for backup',text:(knownToPlayer(s.people[ally])?name+', ':'')+'can you get help?',target:ally});
+   if(!offer&&!waiting&&!hasMove(x,'aid')&&x.role&&!seenMove(s,'aid'))team.push({label:'Ask for backup',text:(knownToPlayer(s.people[ally])?name+', ':'')+'can you get help?',target:ally});
    list.splice(x.live?.round?1:2,0,...team);
+ }
+ // Keep the answers adjacent, ahead of unrelated actions in the scroll row.
+ if(offer){
+   const prefix=offer.privatePart?'*I whisper.* ':'';
+   list.unshift(
+      {label:'Ask '+shortName(s,offer.who)+' to call',text:prefix+'Please call for help now.',target:offer.who,paired:true},
+      {label:'Tell them to wait',text:prefix+'Don’t call for help yet.',target:offer.who,paired:true});
  }
  return list;
 }

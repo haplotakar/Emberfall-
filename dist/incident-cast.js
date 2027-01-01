@@ -8,6 +8,7 @@ import {formatMoney,moneyInfo} from './regions.js';
 import {physicalReply} from './physical.js';
 import {heardPerformance} from './memory.js';
 import {storyFor,inspectionBeat} from './incident-stories.js';
+import {aidIntent,performedAid,failedCall,waitingForSignal} from './incident-aid.js';
 
 export function liveScene(s){
  const x=s.incident;
@@ -92,7 +93,7 @@ function inspecting(s,id,he){
  const repeated=s.log.slice(-12).some(r=>r.incidentTag===s.incident.live?.tag&&!r.privatePart&&r.beats?.some(b=>b.text===line));
  if(!repeated)return make(he+' '+motion,line);
 }
-function witness(s,id,why,input='',variant=0){
+function witness(s,id,why,input='',variant=0,helpRequest){
  const x=s.incident,t=storyFor(x),style=responseStyle(s,id),[he,his,him]=delivery(s,id);
  const intense=urgent(x),close=familiar(s.people[id]);
  if(why==='start'){
@@ -113,7 +114,27 @@ function witness(s,id,why,input='',variant=0){
      make(he+' takes two short steps backward, looking from you to the way out.')]);
    return make(he+' takes a step back, looking for somewhere to go.',x.pressure==='hard'?'Easy.':null);
  }
- if(why==='cue'&&intense&&x.actor&&modern(s)&&!seenMove(s,'aid',id)&&!hasMove(x,'aid')&&
+ const spoken=input.replace(/\*[^*]*\*/g,' ');
+ const waiting=waitingForSignal(x,id);
+ const help=helpRequest||aidIntent(spoken,waiting);
+ const placed=seenMove(s,'aid',id)||hasMove(x,'aid');
+ if(help||why==='aid'||waiting&&why==='cue'){
+   if(placed)return choose(s,id,[
+       make(null,placed===id?'I already made the call. I don’t know how long they’ll take.':'Someone called for help. I don’t know when they’ll get here.'),
+       make(he+' checks the time.','We’re waiting for them. Stay close.')],variant);
+   if(help==='status')return make(null,'I haven’t called anyone yet.');
+   if(help==='advice')return choose(s,id,[
+       make(he+' looks to you for an answer.',intense?'Yes. Do you want me to do it?':'We have time. Want to try talking first?'),
+       make(he+' keeps '+his+' voice low.',style==='careful'?'Can we get clear first? I don’t want to draw attention.':'I think we should. Say the word.')],variant);
+   if(help==='hold'||waiting&&help!=='ask'&&why!=='aid')return choose(s,id,[
+       make(he+' gives you a small nod.',style==='blunt'?'Fine. I’ll wait for your signal.':'Okay. Tell me when.'),
+       make(he+' stays close, eyes on you.','I’ll wait. Just say when.'),
+       make(he+' lets '+his+' hand fall back to '+his+' side.','Your call. Give me a sign.')],variant);
+   if(help==='mention')return make(he+' looks up at you.','Do you want me to do anything?');
+   if(help==='ask')why='aid';
+ }
+ if(why==='signal'&&(checksOnPerson(spoken)||asksForAdvice(spoken)))why='reply';
+ if(why==='cue'&&intense&&x.actor&&modern(s)&&!placed&&
     !seenMove(s,'yield')&&['close','steady','blunt'].includes(style))return witness(s,id,'aid');
  if(why==='aid'||why==='signal'){
    if(style==='reserved'&&!close)return make(he+' hesitates and edges toward the nearest way out.','I can get someone, but I’m staying back.');
@@ -131,9 +152,16 @@ function witness(s,id,why,input='',variant=0){
  if(why==='ease')return make(he+' lets out a slow breath.',close?'Are you all right?':null);
  if(why==='pause')return make(he+' holds still, waiting for an answer.');
  if(['watch','reply','listen','read','improvise','hands','space','wait'].includes(why)){
-   const spoken=input.replace(/\*[^*]*\*/g,' ');
+   if(/\b(?:don['’]?t let go|stay with me|hold (?:on to |onto )?my hand|keep close|stick with me)\b/i.test(spoken)){
+     if(!close||style==='reserved')return make(he+' stays within earshot.','I can hear you from here.');
+     return choose(s,id,[
+        make(he+' moves a little closer.',style==='blunt'?'I’m still here. Keep your eyes up.':'I’m right here.'),
+        make(he+' nods, eyes on yours.','I’m not going anywhere.'),
+        make(he+' matches your pace.','Together, okay?')],variant);
+   }
    if(checksOnPerson(spoken)){
-     if(variant)return choose(s,id,[
+     const recently=s.log.slice(-14).some(r=>r.who===id&&r.incidentTag===x.live?.tag&&/I’m (?:all right|okay|fine)|Nothing hurts/.test(r.text));
+     if(variant||recently)return choose(s,id,[
         make(he+' nods once.',close?'I’m okay. Just stay where I can see you.':'I’m all right, thanks.'),
         make(he+' lets out a breath.',style==='blunt'?'I’m fine. Ask me again when this is over.':'Nothing hurts. I just need a second.'),
         make(he+' looks down, then back up.','I’m okay. Are you?')],variant);
@@ -144,8 +172,6 @@ function witness(s,id,why,input='',variant=0){
    if(/\b(?:scared|afraid|frightened)\b/i.test(spoken))return make(he+' nods without looking away.',style==='blunt'?'Of course I am. Aren’t you?':'Yes. A little. Can we stay together?');
    if(/\b(?:see (?:a |the |any )?(?:exit|way out)|which way|where (?:can|should|do) we (?:go|run|hide)|where.s (?:the |an )?exit)\b/i.test(spoken))
      return make(he+' looks back the way you came.',x.kind==='elevator'?'We’re stuck until someone opens these doors.':seenMove(s,'gap')?'Now. While they’re looking away.':'Back the way we came, if we can get through.');
-   if(/\b(?:are (?:they|you) (?:on the way|coming)|did you (?:call|get help)|have you called|how long (?:until|before) help)\b/i.test(spoken))
-     return make(null,seenMove(s,'aid',id)===id?'Yes. I made the call. I don’t know how long they’ll take.':hasMove(x,'aid')||seenMove(s,'aid',id)?'Someone called for help. I don’t know when they’ll get here.':'I haven’t called anyone yet.');
    if(asksForAdvice(spoken)){
       if(!x.role){
          const beat=inspecting(s,id,he);
@@ -156,12 +182,12 @@ function witness(s,id,why,input='',variant=0){
       if(x.kind==='knife'&&!x.adapted)return make(he+' keeps '+his+' voice low.',style==='blunt'?'Keep talking. I’ll watch for a way out.':'Can we get some space first? I’ll move with you.');
       return make(he+' looks back at you.',t.aid);
    }
+   if(senseQuestion(spoken)==='hear'&&x.kind==='elevator'&&!x.adapted)return choose(s,id,[
+      make(he+' tilts '+his+' head toward the speaker.','I can hear static. I can’t make out any words yet.'),
+      make(he+' listens through the next burst of noise.','Just a crackle when that light comes on.'),
+      make(null,'It sounds like someone’s trying to speak. I can’t catch the words.')],variant);
    if(/\b((?:did|can) you (?:see|hear)|notice|what happened|what do you think|your take|what should|what do we)\b/i.test(input))return make(null,t.detail);
    if(/\b(?:stay back|keep back|get (?:out|back|behind)|be careful|stay here|behind me)\b/i.test(input))return make(he+' takes a step back.',style==='blunt'?'Fine. Don’t do anything stupid.':close?'Only if you’re coming with me.':'Okay.');
-   if(/\b(?:call|find|get|send for|go for) (?:us |some |the |a )?(?:help|police|guards?|watch|medic|security|ambulance|911)\b/i.test(spoken)){
-     if(/\b(?:don't|don’t|do not|won't|wouldn't|never|if|unless|should we|might|should I)\b/i.test(spoken))return make(he+' waits for a moment.','Tell me when.');
-     return witness(s,id,'aid');
-   }
    if(why==='read'){
       const contribution=inspecting(s,id,he);
       if(contribution)return contribution;
@@ -173,12 +199,19 @@ function witness(s,id,why,input='',variant=0){
    make(he+' steps closer to you.',close?'You’re not doing this alone.':'What do you need me to do?'),
    make(he+' slows '+his+' breathing and keeps an eye on the way out.'),
    make(he+' points out a clear space beside '+him+'.',style==='blunt'?'Here. Move.':'There’s room here.'),
-   make(null,t.detail)
+   make(null,t.detail),
+   make(he+' starts to speak, then gestures for you to keep going.',close?'I’ve got this side.':null),
+   make(he+' takes a careful step around the others.',style==='careful'?'Can we move over a little?':'There’s more room over here.'),
+   make(he+' looks from one face to the next.',style==='steady'?'One at a time. I’m listening.':null)
  ]);
 }
 
 // A direct question belongs to the listener, even when accompanied by
 // movement. A price cue must not turn a headcount into a demand for cash.
+export function senseQuestion(words){
+ const q=/\b(?:(?:(?:can|could|did|do|are) you|you can) (?:still |also |actually |really )?(hear(?:ing)?|see(?:ing)?|notice|spot|make out|smell|feel)|what (?:was|is) that (sound|noise))\b/i.exec(words);
+ if(q)return (q[2]||/^hear/i.test(q[1]))?'hear':'notice';
+}
 export const checksOnPerson=words=>/\b(?:are you (?:all right|alright|okay|ok|hurt|injured|safe)|you (?:all right|okay|ok)|did (?:they|he|she) hurt you|are you in pain)\b/i.test(words);
 export const asksForAdvice=words=>/\b(?:what (?:do|should|can) (?:we|i) do|what now|what's (?:our|the) (?:plan|next move)|any ideas|what do you suggest)\b/i.test(words);
 export const asksPrice=words=>/\bhow (?:much(?=\s*(?:[?.!,]|$)| (?:money|cash|gold|more money|more cash|do you (?:actually |really )?(?:want|need)|would (?:it|you)|to (?:go|leave|get|let)|will (?:it|you|get)|are you (?:asking|short)|is (?:it|that|enough))\b)|many (?:yen|coins?|dollars?|euros?|credits?|gold|pounds?|bucks?)\b)/i.test(words);
@@ -278,8 +311,8 @@ function respondRole(s,id,input,why,variant=0){
    make(he+' studies you for a moment.','What are you suggesting?')
  ],variant);
 }
-export const builtInPart=(s,id,input,why,variant=0)=>id===s.incident.actor?
- respondRole(s,id,input,why,variant):witness(s,id,why,input,variant);
+export const builtInPart=(s,id,input,why,variant=0,helpRequest)=>id===s.incident.actor?
+ respondRole(s,id,input,why,variant):witness(s,id,why,input,variant,helpRequest);
 
 // These are ordinary character rows (including outfit, source and beats).
 // A local movement never queues a model or changes the addressee.
@@ -328,7 +361,9 @@ export function seenMove(s,kind,observer='player'){
    if(row.time<x.at)break;
    if(row.incidentTag!==token||row.delivery||!row.beats?.length)continue;
    if(row.privatePart&&!(kind==='aid'&&(observer==='player'||row.who===observer)))continue;
+   if(kind==='aid'&&withdrawn.has(row.who))continue;
    for(const b of row.beats.slice().reverse()){
+     if(kind==='aid'&&failedCall(b.text)){withdrawn.add(row.who);break;}
      if(b.kind!=='action'||/\b(if|unless|never|not|almost|pretend\w*|consider\w*|think\w*|about to|tries to|refuses? to|might|won.t|without)\b/i.test(b.text))continue;
      const a=b.text.toLowerCase();
      if(kind==='yield'&&x.actor&&row.who===x.actor){
@@ -338,7 +373,7 @@ export function seenMove(s,kind,observer='player'){
           /\b(?:puts?|sets?|place[sd]?|toss(?:es)?|lays?|leaves?|throws?|slides?) (?:aside |down |away )?(?:the |his |her |their |a )?(?:small |long |silver |sharp |folding )?(knife|weapon|blade|sword)\b/.test(a)&&
           /\b(?:floor|ground|aside|away|down|out of reach|table|pocket|pavement)\b/.test(a))return row.who;
      }
-     if(kind==='aid'&&row.who!==x.actor&&/\b(?:dials?(?=\s*(?:[.,!;]|$|for help|the (?:police|emergency)|911|112|119|110|999|emergency services))|calls? (?:for help|the (?:police|guard|watch)|emergency services|security|an ambulance|911)|sounds? the alarm)\b/.test(a))return row.who;
+     if(kind==='aid'&&row.who!==x.actor&&performedAid(a))return row.who;
      if(kind==='gap'&&row.who===x.actor){
        if(s.time-row.time>1||/\b(?:looks? back at you|turns? back|faces? you|blocks?|closes? the gap)\b/.test(a))return;
        if(/\b(?:turns? (?:his |her |their )?back (?:to|on)|turns? away|looks? away|steps? (?:off to one side|aside)|takes? (?:their|her|his) eyes off|glances? away)\b/.test(a))return row.who;
@@ -360,6 +395,7 @@ export function validLive(x,actor){
  return typeof v.tag==='string'&&/^[a-zA-Z]+\.\d+\.\d+$/.test(v.tag)&&count(v.round)&&
    Array.isArray(v.used)&&v.used.length<=64&&v.used.every(k=>typeof k==='string'&&/^[a-zA-Z]{1,28}$/.test(k))&&
    Array.isArray(v.voices)&&v.voices.length<=10&&v.voices.every(actor)&&
+   (v.holdCall==null||Array.isArray(v.holdCall)&&v.holdCall.every(actor)&&new Set(v.holdCall).size===v.holdCall.length)&&
    (v.helper==null||actor(v.helper))&&(v.cover==null||actor(v.cover))&&
    (v.last==null||typeof v.last==='string'&&v.last.length<=32);
 }

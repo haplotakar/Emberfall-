@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Answering people in 0.3.25
+
+In a robbery with Kaede present, ask `Kaede, should we call the police?` If she offers, try `Yes, please.` or `Not yet.` The chat also gives you two editable answers. A private offer keeps your short answer between you. If someone else speaks first, use **Cast** to address Kaede directly.
+
+`*I whisper to Kaede.* Don’t call the police yet.` lets her wait for your signal. You can check whether she made the call, keep negotiating, or ask her to act. A dropped call cannot summon help. These are fictional events inside the game.
+
 ## Acting on clues in 0.3.24
 
 Try **Power outage** in a modern world. Ask `Kaede, what do we do? *I glance toward the exit.*` if Kaede is in the room. She can answer while the light reveals a clue. You can keep talking or try `*I follow the emergency lights to the exit.*` A deliberate attempt can resolve the incident. Inspecting an elevator button, taking a step back from a robber or showing a wallet leaves the next decision with you.
@@ -240,11 +246,13 @@ for suite in incident-chat incident-offline incidents staged-incident story-thre
 done
 ```
 
+Run `node test/incident-signals.cjs PATH` with 0.3.24 assets to test a public offer, a private hold, editing the signal, reload and a confirmed call.
+
 Run `node test/incident-update.cjs PATH` with 0.3.23 assets to recover a pending observation, hear a witness respond, reload and deliberately resolve the situation. `node test/dialogue-wire.mjs CLASSPATH` compares Android and JavaScript requests, including all 30 incident types. Compile `test/DialogueWire.java` and `test/RecallTest.java` with the app classes, putting a host `org.json` jar first on the runtime classpath. The test captures the POST locally.
 
 Run `node test/incident-upgrade.cjs PATH` with 0.3.22 assets to resume a pending encounter in the same database, complete an automatic three-person response and verify payment, Rewind and a separate unaffected save. The Android UI tests use scripted model deliveries. To exercise real local dialogue, use `node test/local-incidents.mjs HOST_RUNNER MODEL.gguf OUTPUT_DIRECTORY` with a host build of the Android runner. This writes fictional prompts and replies to the output directory for review.
 
-To exercise an upgrade, run `node test/staged-incident.cjs PATH` with assets from a regular 0.3.20 or 0.3.21 build. It writes two fictional saves at the Android origin before loading 0.3.22. The test exercises a saved arrival trigger, one requested dialogue reply, a private thought, an encounter outcome, Undo, and a second appearance by the same person. The other scene must stay identical. The dialogue bridge is simulated.
+To exercise an upgrade, run `node test/staged-incident.cjs PATH` with assets from a regular 0.3.20 or 0.3.21 build. It writes two fictional saves at the Android origin before loading the current build. The test exercises a saved arrival trigger, one requested dialogue reply, a private thought, an encounter outcome, Undo, and a second appearance by the same person. The other scene must stay identical. The dialogue bridge is simulated.
 
 For a month-long replay with the new systems enabled, run `node test/hybrid-replay.mjs dist "$APK_ASSETS" 12000 --living`. Use the extracted assets of this release for `APK_ASSETS` and the matching built source for `dist`. The command compares Standard and Automatic state after every step. See [the engine guide](docs/hybrid.md#replay-tests).
 

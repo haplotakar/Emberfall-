@@ -188,7 +188,7 @@ async function generate(resuming=false){
     r.variant=((r.variant||0)+1)%4;
     if(r.incidentTag&&s.incident?.live?.tag===r.incidentTag){
       const {event}=JSON.parse(r.prompt[1].content);
-      const take=builtInPart(s,r.id,event,r.sceneBeat||(r.quiet?'reply':s.incident.live.last)||'reply',r.variant);
+      const take=builtInPart(s,r.id,event,r.sceneBeat||(r.quiet?'reply':s.incident.live.last)||'reply',r.variant,r.helpRequest);
       replaceLine(s,r,take.text,{backend:'builtin'},take.beats);
     }else replaceLine(s,r,alternateTake(s,r,r.variant));
     draw();await commit();return;
@@ -628,7 +628,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.24')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.25')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
     choice('deviceTest','Device test','Compare town engines on this device.','clock',arrow)+

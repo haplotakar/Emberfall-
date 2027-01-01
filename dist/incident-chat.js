@@ -4,8 +4,9 @@ import {labelFor} from './connections.js';
 import {answer,dialoguePrompt} from './dialogue.js';
 import {inDanger,incidentMove,tryIncident} from './incidents.js';
 import {liveScene,markMove,builtInPart,played,witnessesHere,seenMove} from './incident-cast.js';
-import {aside,listener,readAction,spokenMoves} from './incident-intents.js';
+import {aside,listener,readAction,spokenMoves,answerCallOffer} from './incident-intents.js';
 import {resolveMove} from './incident-resolve.js';
+import {aidIntent,rememberCall,waitingForSignal} from './incident-aid.js';
 import {takeFloor,incidentPolicy} from './group-talk.js';
 
 const direction={
@@ -38,10 +39,10 @@ function inviteCast(s,r,already,preferred){
     direct:true,incidentTag:r.incidentTag,original:r.input.slice(0,700),audience:r.witnesses.slice(),lines:[]};
  r.exchange={others:waiting.slice(0,2).map(id=>labelFor(s,id)),role:'Play only your own immediate reaction. Other people decide independently what to say or do.'};
 }
-function reaction(s,requests,id,input,why,{action=false,quiet=false,initiative=false,aside:already,detail,group,audience,preferred}={}){
+function reaction(s,requests,id,input,why,{action=false,quiet=false,initiative=false,aside:already,detail,group,audience,preferred,help}={}){
  if(!id||!present(s).includes(id))return;
  const v=liveScene(s);
- const performance=!requests.viaModel?builtInPart(s,id,input,why):null;
+ const performance=!requests.viaModel?builtInPart(s,id,input,why,0,help):null;
  answer(s,id,input,performance?.text||'',requests,{incidentTag:v.tag,performance,side:true,
     initiative,action,quiet,audience,motivation:initiative?direction[why]:undefined});
  const r=requests.at(-1);
@@ -50,6 +51,7 @@ function reaction(s,requests,id,input,why,{action=false,quiet=false,initiative=f
    r.circle=group.circle;
  }else inviteCast(s,r,already,preferred);
  if(detail)r.outcome=detail;
+ if(help)r.helpRequest=help;
  r.sceneBeat=why;
  r.sceneCue=quiet?direction.private:direction[why]||direction.improvise;
  r.prompt=dialoguePrompt(s,r);
@@ -75,8 +77,10 @@ export function characterBeat(s,lead,requests){
 }
 export function incidentTurn(s,{parsed,target,incident,payment,customMove,raw},requests,check,random){
  const x=s.incident,here=present(s);
- const {visible}=parsed,quiet=aside(visible),action=!!parsed.actions.length;
- const to=listener(s,parsed,target);
+ const follow=!incident&&!customMove&&answerCallOffer(s,parsed,target);
+ const {visible}=parsed,quiet=aside(visible)||!!follow?.quiet,action=!!parsed.actions.length;
+ const to=follow?.id||listener(s,parsed,target);
+ if(follow&&s.log.at(-1)?.who==='you')s.log.at(-1).target=to;
  const audience=quiet?here.filter(id=>id===to):here;
  const v=liveScene(s);
  const quick=incident||!/\b(?:if|without|unless|while|before|after|might|consider|instead|as if|and|but)\b/.test(raw);
@@ -85,7 +89,7 @@ export function incidentTurn(s,{parsed,target,incident,payment,customMove,raw},r
  // the player is asking a question during a tentative gesture.
  const decision=choice&&(incident||choice.code==='reason'||!parsed.spoken.length||
     !parsed.spoken.join(' ').includes('?')&&!/\b(?:try|attempt|start|begin)\b/.test(raw))?choice:null;
- const move=decision?null:readAction(s,parsed,to,customMove);
+ const move=decision?null:follow&&quiet?{code:'private'}:readAction(s,parsed,to,customMove,follow?.intent);
  const input=visible.slice(0,520);
  for(const id of audience){
     const verb=parsed.spoken.length?'said':'acted';
@@ -102,6 +106,9 @@ export function incidentTurn(s,{parsed,target,incident,payment,customMove,raw},r
      {action,quiet,detail:x.latest,audience});
    return;
  }
+ const help=to&&to!==x.actor?(follow?.intent||aidIntent(parsed.spoken.join(' '),waitingForSignal(x,to))||
+    (move.ally===to&&['signal','aid'].includes(move.code)?aidIntent(parsed.actions.join(' ')):undefined)):undefined;
+ rememberCall(x,to,audience,help);
  const result=resolveMove(s,move,to,check,random);
  if(result.closed)return;
  const words=spokenMoves(s,parsed,to);
@@ -110,6 +117,6 @@ export function incidentTurn(s,{parsed,target,incident,payment,customMove,raw},r
  const speaker=to||x.actor;
  let why=move.ally&&speaker!==move.ally&&['aid','signal'].includes(result.why)?'watch':result.why;
  if(!move.skill&&words.length)why=['push','offer','ease','listen'].find(k=>words.includes(k))||why;
- if(speaker)reaction(s,requests,speaker,visible,why,{action,quiet,audience,aside:result.aside,detail:result.detail,preferred:result.ally});
+ if(speaker)reaction(s,requests,speaker,visible,why,{action,quiet,audience,aside:result.aside,detail:result.detail,preferred:result.ally,help});
  advance(s,1);
 }

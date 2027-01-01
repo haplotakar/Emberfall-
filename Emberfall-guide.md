@@ -30,6 +30,12 @@ Open a scene and tap **+ → Start an incident**. The Journal has the same contr
 
 During **Power outage**, try `Kaede, what do we do? *I glance toward the exit.*` with Kaede in the room. She can answer while you look for clues. Send `*I follow the emergency lights to the exit.*` when you decide to go. During a robbery you can step back, reach for a wallet or check on someone without committing to a fight or payment. If an older scene opens on a roll for a move you only meant as a gesture, use **Cancel action** to review the original message and send it again.
 
+### Talk through a decision
+
+With Kaede in the room, ask **“Kaede, should we call the police?”** If she offers to make the call, answer **“Yes, please.”** or **“Not yet.”** You can also tap **Ask Kaede to call** or **Tell them to wait** to edit a response. A short answer goes to the person who just offered. If someone else has spoken since, use **Cast** to pick your listener.
+
+To keep it between you, try **“*I whisper to Kaede.* Don’t call the police yet.”** You can keep talking to the robber while she waits. Tap **Give Kaede the signal** to draft a private request. You can edit it or change your mind before you send it. A character can still hesitate or refuse. **Wait for help** becomes available when a call goes through. Calls during an incident take place entirely in the story.
+
 ### Who writes the replies?
 
 The built-in opening is free. Under **Write the opening performance** you can supply the first movement and words yourself. With a dialogue model connected, **Let AI open the scene** uses one reply when you tap **Start now**. Saved arrival triggers and random interruptions use the built-in opening.

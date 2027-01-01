@@ -62,6 +62,19 @@ export function incidentRequests(){
  assert.equal(done.time,heard.time);
  assert.ok(saved(done));
  setIncidentPolicy('ask');
+ // Check both representations of the private order, including an old save
+ // in which the person was waiting for the player to give a signal.
+ const question=turn(begun,'Kaede, should we call the police?');capture(question);
+ assert.match(context(question).incident.question,/opinion/);
+ const hold=turn(begun,'*I whisper to Kaede.* Don’t call security yet. safe774 (thought422)');
+ capture(hold,a);assert.match(context(hold).incident.question,/hold off/);
+ const paused=saved(deliver(hold,'*She nods.* “Door716. I’ll wait.”'));
+ const waiting=turn(paused,'',{lead:{id:a}});capture(waiting,a);
+ assert.match(context(waiting).incident.thisMoment,/hold off/);
+ const signal=turn(paused,'*I whisper.* Please call for help now.',{target:a});capture(signal,a);
+ const privateCall=saved(deliver(signal,'*She turns away and dials 110.*'));
+ const unaware=turn(privateCall,'What happened tonight?');capture(unaware);
+ assert.doesNotMatch(JSON.stringify(unaware.requests[0].prompt),/dials 110|hold off|already called|call security/i);
  let kinds=0;
  const base=city({guests:[a,b],target:1000,count:3,preset:'arcane',seed:361});
  for(const [kind,t] of Object.entries(incidentKinds)){

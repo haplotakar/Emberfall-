@@ -4,6 +4,7 @@ import {groupAt,chatClock} from './group-messages.js';
 import {waitingForPhone,tickPhone} from './handset.js';
 import {storyClock,advanceStories} from './story-threads.js';
 import {reconcileIncident,onNewArrival} from './incidents.js';
+import {atSite,opening} from './campaign-book.js';
 import {stepCommunity,gatheringAt} from './community.js';
 import {considerSurprises} from './surprises.js';
 import {recordHeard} from './life-story.js';
@@ -354,6 +355,16 @@ export function awayMinutes(s,now=Date.now()){
   let elapsed=Math.max(0,(now-s.savedAt)/60000);
   return s.away==='live'?Math.min(10080,Math.floor(elapsed)):s.away==='slow'?Math.min(10080,Math.floor(elapsed/6)):0;
 }
+// All routes use the same entrance, including trips with a companion.
+export function openChapter(s){
+ const q=s.campaign;
+ if(!q||q.phase!=='trail'||q.opened||q.paused||s.config.playStyle==='life'||s.incident||!atSite(s))return;
+ const text=opening(q);
+ q.opened=true;
+ add(s,'narrator',text,{literal:true});
+ q.witnesses=present(s);
+ for(const id of q.witnesses)memory(s,id,text,'witnessed');
+}
 export function arrival(s,entered=false){
   if(s.physical)reconcilePhysical(s,present(s));
   s.hereSince=s.time;activePopulation(s);
@@ -366,7 +377,7 @@ export function arrival(s,entered=false){
   if(idsHere.length)line+=' '+idsHere.map(id=>cast[id].name+' is '+activity(id,s.time,s)[2].toLowerCase()+'.').join(' ');
   else if(!s.config?.atlas)line+=' There’s nobody here to talk to.';
   add(s,'narrator',line,s.config?.atlas?{literal:true}:{});
-  if(entered)onNewArrival(s);
+  if(entered){onNewArrival(s);openChapter(s);}
   observe(s);
 }
 export function roadside(s,to){

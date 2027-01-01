@@ -36,6 +36,7 @@ import {origins,sources,costs,visibility,pools,speciesOf} from './magic.js';
 import {aims} from './life.js';
 import {dynamics,routes,dere} from './romance.js';
 import {sceneDefaults,buildScene,openers,tones,toneLine} from './scenes.js';
+import {playStyles} from './campaign-book.js';
 import {missions,findMission} from './adventure.js';
 import {keyControls,hasKey,chooseKey} from './credentials.js';
 import {portraitModels,checkCatalog,defaultImage,validModel,supportsReference,checkImagePrice,imageHint} from './router.js';
@@ -117,6 +118,8 @@ function worldCard(){
 function rules(){
   pageId='rules';const l=cfg.laws;
   main('World rules',stage(2,4)+worldCard()+field('title','World name',cfg.title,'maxlength="42" placeholder="Name your world"')+go('askWorld','Review world questions','secondary','world')+
+    sel('playStyle','Play mode',playStyles,cfg.playStyle||'life')+
+    desc('Life & Romance keeps everyday scenes in focus. Adventure RPG adds a campaign and tactical turns. Hybrid lets you dip into both. You can switch later.')+
     choice('mk:funds','Your starting money',fundsLabel(cfg,pc,true,null),'coins',icon('chev',18))+
     area('lore','What is true about this world?',cfg.lore,'Places, factions, technology, taboos…',1700)+
     sections('town',cfg.atlas?'Your places · '+placeKeys(cfg).length:'Name the places in town',placeKeys(cfg).map((id,i)=>field(id,cfg.atlas?kindLabel(cfg,id)+(cfg.atlas.known===id?' · Real landmark':''):['Meeting place','Shopping district','Waterfront'][i],titleBy(id),'maxlength="56"')).join('')+(cfg.atlas?desc('Selected landmarks use real names. Other venues, prices and travel times are fictional.') :''))+
@@ -136,7 +139,7 @@ function rules(){
 function captureRules(){
   const o={};read(o);
   if(validTarget(o.populationTarget))cfg.populationTarget=o.populationTarget;
-  for(const key of ['title','lore','magic','intimacy','dice','encounters'])if(key in o)cfg[key]=o[key];
+  for(const key of ['title','lore','magic','intimacy','dice','encounters','playStyle'])if(key in o)cfg[key]=o[key];
   for(const key of Object.keys(cfg.laws))if(key in o)cfg.laws[key]=o[key];
   if(placeKeys(cfg).some(k=>k in o))cfg.locations=Object.fromEntries(placeKeys(cfg).map((k,i)=>[k,o[k]||cfg.atlas?.names[k]||presets[cfg.preset].names[i]]));
   if(cfg.atlas&&cfg.preset==='arcane'&&cfg.atlas.veil!==cfg.magic)generateWorld(cfg,cfg.answers);
@@ -470,7 +473,9 @@ function scenes(){
   const intro=standalone?'Start by phone, or choose a story and add a text or call to it.':sc.kind==='local'?cfg.atlas.lead.message:openers[sc.kind][1];
   const inRoom=list.filter(([id])=>!remote||sc.contactId!==id);
   main('New scene',stage(1,2)+'<h3>'+esc(cfg.title)+'</h3>'+(castWarning?noteText(castWarning):'')+choice('mk:stories',label,intro,standalone?sc.contactMode==='call'?'phone':'message':mission?'do':'journal',icon('chev'))+
-    go('askStory','Shape this story','light','feather')+field('title','Scene title',sc.title,'maxlength=58 placeholder="'+esc(label)+'"')+
+    go('askStory','Shape this story','light','feather')+
+    sel('playStyle','Play mode',playStyles,sc.playStyle||cfg.playStyle||'life')+
+    field('title','Scene title',sc.title,'maxlength=58 placeholder="'+esc(label)+'"')+
     (story?desc('The mystery begins in the evening with the keeper and guard. Choose another story to set the location, time and guests.'):
     columns(sel('place','Starting location',Object.fromEntries(placeKeys(cfg).map(k=>[k,titleBy(k)])),sc.place),sel('time','Start time',{...(sc.follow?{same:'Continue now'}:{}),'07:00':'Morning','12:00':'Noon','16:00':'Afternoon','19:42':'Evening','22:00':'Night','00:00':'Midnight'},sc.time))+
     openingPicker(cfg,sc,Object.keys(cfg.cast).length<64)+

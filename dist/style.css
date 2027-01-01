@@ -498,6 +498,7 @@ body.intro #studioBadge{left:14px;right:auto}
 #routeView{position:absolute;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
 #routeView svg{display:block;width:100%;height:100%}
 @media(min-height:570px){#hero .hero-title h1{display:-webkit-box;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}}
+@media(min-height:570px) and (max-height:700px){#hero .hero-title h1{font-size:1.2rem;line-height:1.08;margin:1px 0}}
 @media(max-width:370px){.closetGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.outfitTile{padding:10px}.outfitTile .face.large{width:60px;height:60px}}
 
 .wornLabel{min-height:24px;padding:3px 0;text-align:start;max-width:100%;font-size:.85rem;margin:-2px 0 3px}
@@ -947,3 +948,46 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .nameEditor .pill{min-height:42px;white-space:normal;overflow-wrap:anywhere;max-width:100%}
 .nameExample{display:grid;gap:6px;font:1.1rem/1.4 Georgia,serif;color:#f5d6a6}
 .nameEditor .field{margin:0}
+
+/* Campaign journal and in-scene objective */
+#campaignNow:empty,.typingView #campaignNow,.saveBlocked #campaignNow{display:none}
+.questStrip{width:100%;background:linear-gradient(105deg,#203331,#192427);border:1px solid #385450;border-radius:13px;display:flex;gap:11px;align-items:center;padding:9px 13px;text-align:left;color:#a5dbc8;min-height:53px}
+.questStrip>span:first-of-type{flex:1;min-width:0}
+.questStrip b,.questStrip small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.questStrip b{font-size:.93rem;color:#fff2d9}
+.questStrip small{color:#a2cec0;font-size:.72rem;line-height:1.4}
+.pill.questChip{background:#213733;border-color:#3f625b;color:#c1ebdb}
+.questBanner{position:relative;isolation:isolate;border-radius:15px;overflow:hidden;min-height:118px;padding:16px;display:flex;align-items:flex-end;background:#20312e}
+.questBanner img,.questBanner:after{position:absolute;width:100%;height:100%;inset:0;z-index:-2;object-fit:cover}
+.questBanner:after{content:"";z-index:-1;background:linear-gradient(10deg,#080d17 0%,#0a0f19b8 53%,#10131d29)}
+.questBanner small{color:#ffde9e;font-size:.78rem;letter-spacing:.035em;font-weight:600}
+.pbody .questBanner h3{font:600 1.5rem/1.17 Georgia,serif;letter-spacing:0;margin:4px 0 0;color:#fff5de;text-transform:none}
+.row.questPicked{background:#213330;border-color:#5c877b}
+.row>.questActive:not(.face){color:#a2dbc8;flex:0 0 auto;font-size:.72rem;display:grid;justify-items:center;gap:4px}
+.pbody .questHint{margin:0;line-height:1.5;font-size:.95rem}
+.pbody .questGift{color:#badecf;font-size:.9rem;margin:-8px 0 0}
+.questStats,.questStats>span,.questTactics>div{display:flex;align-items:center;gap:6px}
+.questStats,.questTactics>div{justify-content:space-between;flex-wrap:wrap}
+.questStats{font-size:.86rem;color:#d5dbe1;line-height:1.4}
+.questStats svg{color:var(--gold)}
+.questTactics{background:#27252b;padding:14px;border-radius:14px;border:1px solid #4c4045}
+.questTactics b{font-size:1rem}
+.questTactics small{font-size:.82rem;color:#c8bec1}
+.questTactics p{font-size:.93rem;margin:10px 0 0}
+.questTactics strong{color:#ffb7a9;white-space:nowrap}
+.questBar{height:6px;background:#46373d;border-radius:5px;overflow:hidden;margin:10px 0 6px}
+.questBar i{height:100%;background:linear-gradient(90deg,#d77977,#ffc795);border-radius:inherit}
+.questPips{display:flex;gap:8px;padding:3px 4px}
+.questPips i{width:10px;height:10px;border:1px solid #938878;transform:rotate(45deg);border-radius:2px}
+.questPips .lit{border-color:#ffdf9c;background:#ffcf7c;box-shadow:0 0 9px #f1b95a40}
+.questMove{gap:10px}
+.row>.questCost:not(.face){white-space:pre-line;text-align:right;font-size:.79rem;font-weight:600;flex:0 0 74px;line-height:1.45;color:#ffda9e}
+.questPast summary{color:var(--gold);padding:7px 0}
+.questPast b{display:block;margin-top:10px}
+@media(max-width:374px){
+ .questMove{padding-inline:10px;gap:8px}
+ .questMove>svg:first-child{display:none}
+ .row>.questCost:not(.face){flex-basis:78px;font-size:.75rem}
+ .questBanner{min-height:98px;padding:12px}
+}
+@media(max-height:610px){.questStrip{padding-block:6px;min-height:42px}.questStrip small{display:none}}

@@ -1,3 +1,4 @@
+import {campaignControls} from './campaign-ui.js';
 import {incidentDeck,moveBadge} from './incident-deck.js';
 import {activeLead} from './thread-ui.js';
 import {inDanger} from './incidents.js';
@@ -67,7 +68,7 @@ function askRoll(s){
   const q=s.pendingCheck;if(!q)return '';
   const t=q.turn,parts=interpret(t.text,t.mode),needed=Math.max(1,q.dc-q.bonus);
   const action=message({who:'you',segments:parts.segments,text:parts.visible,target:t.target,time:s.time},s);
-  const desc=t.customMove?(t.customMove.success||'Can you make your move work?'):
+  const desc=q.campaignMove?'A natural 20 improves the outcome by one step. A natural 1 lowers it by one.':t.customMove?(t.customMove.success||'Can you make your move work?'):
     s.incident?(q.title==='Melee'?'There’s a moment to act before they can react. Can you stop them?':
       q.title==='Persuasion'?'The next few words could change how this ends. Will they listen?':
       q.title==='Sleight of hand'?'Can you draw their attention elsewhere?':
@@ -81,9 +82,9 @@ function askRoll(s){
     q.title==='Insight'?'Something feels out of place. Can you spot it?':
     q.title==='Strength'?'It will take a determined effort. Can you manage it?':'This will take a steady hand.';
   return action+'<article class="message narrator rollRequest"><div><span class="face storyteller">'+icon('feather',24)+'</span></div><div><div class="byline"><b>Narrator</b><time>'+esc(clock(s.time))+'</time></div>'+
-    '<p class="prose">'+esc(desc)+'</p><div class="rollcard"><div class="flex">'+icon('dice',25)+'<b>'+esc(q.title)+' +'+q.bonus+'</b><span>Target '+q.dc+'</span></div>'+
+    '<p class="prose">'+esc(desc)+'</p><div class="rollcard"><div class="flex">'+icon('dice',25)+'<b>'+esc(q.title)+(q.bonus<0?' −':' +')+Math.abs(q.bonus)+'</b><span>Target '+q.dc+'</span></div>'+
     (t.sms?'<small>'+icon('message',14)+' Text to '+esc(labelFor(s,t.sms.id))+' will send with your roll.</small>':'')+
-    '<small>Roll '+needed+' or higher on a d20 to succeed.</small>'+
+    (q.campaignMove?'<small>Beat the target by 10 for a critical success. Miss by 10 for a critical failure.</small>':'<small>Roll '+needed+' or higher on a d20 to succeed.</small>')+
     btn('rollCheck','Roll d20','dice','primary')+'<div class="flex">'+btn('manualRoll','Enter my roll','','light')+btn('cancelRoll','Cancel action','','light')+'</div></div></div></article>';
 }
 function outreachCard(s,here,ai){
@@ -142,7 +143,9 @@ export function refresh(s,mode,target,busy,ai,scroll=true){
   $('#suggestions').classList.toggle('sceneDeck',!!situation);
   if(situation)$('#suggestions').scrollLeft=0;
   const leadButton=!active&&!s.pendingCheck&&!busy&&!s.trip&&!s.invite?activeLead(s):'';
-  $('#suggestions').innerHTML=inScene||(busy&&inDanger(s)?'':(busy?'':waitButton(s,'pill'))+gift+join+leadButton+replies+prompt+suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('')+controls.join(''));
+  const campaign=campaignControls(s,busy||s.pendingCheck||active||s.trip||s.invite||situation);
+  $('#campaignNow').innerHTML=campaign.bar;
+  $('#suggestions').innerHTML=inScene||(busy&&inDanger(s)?'':campaign.pills+(busy?'':waitButton(s,'pill'))+gift+join+leadButton+replies+prompt+suggestions(s).map((t,i)=>btn('tip:'+i,themeText(t.label),t.icon,'pill')).join('')+controls.join(''));
   setMode(s,mode,target,ai,active);
   $('#send').innerHTML=icon(busy?'close':'send',21);
   $('#send').setAttribute('aria-label',busy?'Stop generation':'Send');

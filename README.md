@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Play modes and campaigns in 0.3.30
+
+Choose **Play mode** in the world wizard, on a new scene, or from the globe in an existing game. **Life & Romance** is the default for older saves. **Adventure RPG** puts the current objective above your actions. **Hybrid** leaves more room for conversation with a compact campaign control. Each timeline keeps its own choice. This setting is independent of the Standard or Blood town simulation and your romance preferences.
+
+The three original campaigns include rescue, intrigue and exploration. Each offers a path, difficulty, optional companion, three encounters, choices with lasting effects and two endings. Both peaceful and tactical approaches work. The local engine handles checks, XP, action points, health, magic, gear and rewards. Chat continues to use the selected dialogue backend. See the [player guide](Emberfall-guide.md) for the rules.
+
 ## Calls, visits and family dialogue in 0.3.27
 
 Try “Can you come over?” on a call, use **Invite here** in a text, or ask “Kaede, can you call your mom and invite her over?” A confirmed visit becomes a calendar entry with an origin-based ETA and a fixed meeting room. The guest travels on the world clock. Tap the arrival notice for **Plans** or end the call and choose **Wait for …**. **Record a visit** can recover an agreement from an old scene without replaying old calls. A companion can invite a relative without handing out a phone number.
@@ -259,6 +265,8 @@ for suite in incident-chat incident-offline incidents staged-incident story-thre
   node "test/$suite.cjs" || exit 1
 done
 ```
+
+Run `node test/campaign.cjs PATH` with extracted 0.3.29 assets. It takes an existing timeline through a manual roll, a pause, all three play modes, a chapter decision and Rewind. `test/campaign.test.mjs` covers both endings of each story, legal moves and costs, companion presence, dice, travel, save validation and magic rules.
 
 Run `node test/reply-storage.cjs` to interrupt the save before and after a scripted model reply, retry the storage operation and reload a mixed turn without a second submission.
 

@@ -333,7 +333,7 @@ export function readSave(raw){
   valid(sc.guests.concat(sc.focus).every(k=>keys.includes(k))&&Array.isArray(s.journal)&&s.journal.every(m=>(okPlace(m.place)||m.place===null&&typeof m.formerPlace==='string'&&m.formerPlace.length>0&&m.formerPlace.length<100)&&typeof m.text==='string')&&c.player.age>=18);
   if(s.pendingCheck){
     const {title,bonus,dc,turn:t}=s.pendingCheck;
-    valid(typeof title==='string'&&Number.isSafeInteger(bonus)&&bonus>=0&&bonus<=100&&Number.isSafeInteger(dc)&&dc>=1&&dc<=100&&t&&typeof t.text==='string'&&t.text.length<=2500&&['say','do'].includes(t.mode)&&(!t.target||keys.includes(t.target)));
+    valid(typeof title==='string'&&Number.isSafeInteger(bonus)&&bonus>=(s.pendingCheck.campaignMove?-10:0)&&bonus<=100&&Number.isSafeInteger(dc)&&dc>=1&&dc<=100&&t&&typeof t.text==='string'&&t.text.length<=2500&&['say','do'].includes(t.mode)&&(!t.target||keys.includes(t.target)));
   }
   if(!core.every(k=>keys.includes(k)))valid(s.quest.free&&s.quest.resolved&&sc.kind!=='letter');
   validateExtras(s,valid,s.defaultCast?.map(card=>inWorld(c,card)));

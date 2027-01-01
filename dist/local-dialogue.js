@@ -49,7 +49,7 @@ export function localDialogue(ctx,limit){
    ctx.castConnections||ctx.pastWithPlayer?'Connections describe what you know of others. Protect confidences. Do not assume they are here or know the same things.':null,
    limit,'All participants are adults.'].filter(Boolean).join(' ');
  const record={
-   acquaintance:ctx.acquaintance,
+   acquaintance:ctx.acquaintance,campaign:ctx.campaign,
    you:join([c.name,c.age,c.role,c.gender,c.species,c.hidden&&'secret, normally '+c.everydayForm],240),
    character:join([c.personality,c.style,!ctx.incident?.presentGoal&&c.interest,c.archetype==='Tsundere'?'Downplays how much you care. Kindness under a dry surface.':c.traits||c.archetype],400),
    voice:trim(ctx.voice,420),

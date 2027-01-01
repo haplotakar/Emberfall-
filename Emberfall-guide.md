@@ -14,6 +14,26 @@ Starting with 0.3.21, open **Settings → World engine**. **Automatic (hybrid)**
 
 If the scene predates towns, open it and choose **Settings → World engine → Add residents to this scene**. Choose a population and tap **Add residents**. The town starts at your current time with your original places. Your cast and memories carry over. **Rewind → Before adding town residents** opens a separate copy of the earlier scene.
 
+## Choose how you play
+
+Use **Play mode** during world or scene creation, or tap **Globe → Play mode** in a saved story. You can switch without starting over. Your friends, romance settings and current campaign stay in this timeline. This choice is separate from **Settings → World engine**.
+
+- **Life & Romance** puts everyday chat first. A campaign waits for you in the background. This is where older worlds start.
+- **Adventure RPG** keeps your current objective, available actions and the next threat above the composer. Tap that row for your options.
+- **Hybrid** keeps chat in focus. Tap the compass chip above the composer or **+ → Campaign** for the same adventure controls. Talk to your friends or take a break between turns.
+
+### Start a campaign
+
+1. Open **Choose campaign**. Rescue the missing passengers in **The Last Ferry**, unravel an eviction scheme in **A Borrowed Seal**, or follow the sound beneath the streets in **The Hollow Choir**.
+2. Choose your challenge and path. **Vanguard** guards and fights, **Scout** studies and maneuvers, and **Envoy** persuades. **Spellweaver** is available when you can use magic. Casting follows the rules and costs of your world.
+3. Go solo or choose someone familiar who is here. Use **Travel together** to make the trip with them. A companion can only help while present. You can change companions under **Your party**.
+4. At the destination, study the evidence or find a way in. A successful investigation gives a bonus on your next check. Even a failed search moves the story forward.
+5. Spend up to three action points each round. Tap a move or type `/guard`, `/strike`, `/maneuver`, `/appeal`, `/study`, `/aid`, `/mend`, `/bind` or `/end`. Persuasion and movement can win an entire campaign. The displayed harm lands when actions run out. Guard reduces it. A second strike takes −5 and a third takes −10. If overwhelmed, fall back and regroup for an hour.
+6. A check adds your bonus to a d20. Meet the target for success. A margin of 10 or more makes a success or failure critical. A natural 20 improves the result by one step and a natural 1 lowers it by one. A critical success doubles your impact in a confrontation. A critical failure costs 1 HP. **Settings → Skill checks** lets you choose prompted rolls, automatic rolls or story mode. Story mode grants ordinary successes.
+7. Choose an outcome at the end of each chapter. Earlier decisions earn trust or reduce incoming harm and change the next chapter. A chapter earns 100 XP and one level. The third decision gives you an ending. Your journal and rewards stay with the scene if you start another campaign. The new campaign begins at level 1.
+
+Regular conversation still advances world time. It spends no campaign actions. **Pause** and **Resume** are inside the campaign. A continuation carries progress forward. A fresh timeline starts without a campaign.
+
 ## Stage an incident
 
 Open a scene and tap **+ → Start an incident**. The Journal has the same control. Pick an adversary, obstacle, or a situation specific to your setting. Choose **Your own idea** to write a custom antagonist or obstacle.

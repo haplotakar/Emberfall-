@@ -1,3 +1,4 @@
+import {validCampaign} from './campaign.js';
 import {validPairs} from './relationship-map.js';
 import {validatePhotos} from './phone-photos.js';
 import {validateGroups,groupById} from './group-messages.js';
@@ -44,6 +45,7 @@ export function validateExtras(s,valid,defaults=[]){
  validatePersonal(s,valid,actor);
  valid(validPairs(s,actor));
  if(s.lifeOptions!=null)valid(map(s.lifeOptions)&&['gifts','society','changes'].every(k=>s.lifeOptions[k]==null||typeof s.lifeOptions[k]==='boolean'));
+ valid(validCampaign(s,actor));
  valid(validThreads(s,actor,stage));valid(validIncidents(s,actor,stage));
  valid(validGifts(s,actor));valid(validCommunity(s,actor));
  if(s.physical!=null)valid(validPhysical(s));

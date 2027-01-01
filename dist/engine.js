@@ -22,6 +22,7 @@ import {clothingTurn,prepareForTrip} from './clothing.js';
 import {onRoad,inviteTurn,notePlace} from './journey.js';
 import {investigate} from './heritage.js';
 import {useMagic} from "./magic.js";
+import {campaignCommand,campaignAction} from './campaign.js';
 import {missionTurn,questMoves} from './adventure.js';
 import {activate,canonical} from "./settings.js";
 import {approachResident,meet,canMeet,seeksContact,sharesHome} from './encounters.js';
@@ -242,7 +243,7 @@ function sceneAction(s,id,a,raw,requests,random,action,mixed=false){
 
 // Apply a complete turn to a copy. A failed or interrupted AI request never has
 // to run the clock, inventory changes, or random checks a second time.
-export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null,routeKey=null,residentId=null,incident=null,payment,thread=null,customMove=null},random=Math.random,viaModel=false){
+export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lead=null,routeKey=null,residentId=null,incident=null,payment,thread=null,customMove=null,campaign=null},random=Math.random,viaModel=false){
   activate(prev.config);
   if(sms){
     if(!canUsePhone(prev)||!validText(prev.config,sms)||!hasNumber(prev,sms.id))throw Error('That text can’t be sent right now.');
@@ -265,6 +266,11 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   useModel(s,viaModel);
   if(viaModel)Object.defineProperty(requests,'viaModel',{value:true});
   if(s.invite)return {s,requests};
+  const move=campaign||(!lead&&!show&&!customMove&&!incident&&!thread&&!routeKey&&!residentId&&!target&&campaignCommand(s,text,mode));
+  if(move){
+    campaignAction(s,move,random);
+    return {s,requests,change:{storyLabel:text.slice(0,65)}};
+  }
   // A voluntary next beat costs one character turn. It contains no
   // invented player dialogue or action, and never runs from a timer.
   if(lead?.groupId){
@@ -586,7 +592,7 @@ export function stageTurn(s,turn,random=Math.random,viaModel=false){
     return play(s,turn,spec=>{if(spec)throw new CheckRequired(spec);return random();},viaModel);
   }catch(signal){
     if(!(signal instanceof CheckRequired))throw signal;
-    const pendingCheck={...signal.spec,turn:{text:turn.text,mode:turn.mode||'say',target:turn.target||null,...(turn.incident?{incident:turn.incident}:{}),...(turn.customMove?{customMove:{...turn.customMove}}:{}),...(turn.thread?{thread:turn.thread}:{}),...(turn.sms?{sms:{...turn.sms}}:{})}};
+    const pendingCheck={...signal.spec,turn:{text:turn.text,mode:turn.mode||'say',target:turn.target||null,...(turn.campaign?{campaign:turn.campaign}:{}),...(turn.incident?{incident:turn.incident}:{}),...(turn.customMove?{customMove:{...turn.customMove}}:{}),...(turn.thread?{thread:turn.thread}:{}),...(turn.sms?{sms:{...turn.sms}}:{})}};
     return {s:{...s,pendingCheck},requests:[],waiting:true};
   }
 }
@@ -596,7 +602,7 @@ export function resolveCheck(s,value=null,random=Math.random,viaModel=false){
   const before={...s};delete before.pendingCheck;
   let drawn=false;
   const result=play(before,q.turn,spec=>{
-    if(!spec||spec.title!==q.title||spec.bonus!==q.bonus||spec.dc!==q.dc||drawn)throw new Error('The action changed. Cancel and try again.');
+    if(!spec||spec.campaignMove!==q.campaignMove||spec.title!==q.title||spec.bonus!==q.bonus||spec.dc!==q.dc||drawn)throw new Error('The action changed. Cancel and try again.');
     drawn=true;
     return value===null?random():(value-.5)/20;
   },viaModel);

@@ -40,7 +40,7 @@ export function openingNarration(cfg,sc){
 export function sceneDefaults(cfg,follow=false){
   const guests=cfg.atlas?[]:['elara','marcus'].filter(k=>cfg.cast[k]),focus=Object.keys(cfg.cast).filter(id=>cfg.cast[id].relation!=='family');
   const kind=follow?'daily':cfg.atlas?'local':cfg.preset==='isekai'&&cfg.magic?'portal':core.every(k=>cfg.cast[k])?'letter':'daily';
-  return {kind,title:'',time:follow?'same':cfg.atlas?'07:00':'19:42',place:startKey(cfg),guests,closed:!cfg.atlas,arcs:Object.fromEntries(Object.keys(cfg.cast).map(id=>[id,'Open-ended'])),focus,romance:cfg.romance,dynamic:'organic',tone:'cozy',premise:'',opening:'',follow};
+  return {kind,playStyle:cfg.playStyle||'life',title:'',time:follow?'same':cfg.atlas?'07:00':'19:42',place:startKey(cfg),guests,closed:!cfg.atlas,arcs:Object.fromEntries(Object.keys(cfg.cast).map(id=>[id,'Open-ended'])),focus,romance:cfg.romance,dynamic:'organic',tone:'cozy',premise:'',opening:'',follow};
 }
 export function invite(s,id){
   const p=s.people[id],c=cast[id];
@@ -66,7 +66,8 @@ export function buildScene(cfg,options,prev=null,viaModel=false){
   const remote=phoneOpening(cfg,sc);
   if(remote)sc.guests=sc.guests.filter(id=>id!==sc.contactId);
   else {delete sc.contactMode;delete sc.contactId;delete sc.contactLine;delete sc.contactFirst;}
-  const config={...cfg,story:letter,romance:sc.romance};
+  const config={...cfg,story:letter,romance:sc.romance,playStyle:sc.playStyle||cfg.playStyle||'life'};
+  delete sc.playStyle;
   activate(config);
   const s=linked?snapshot(prev,config):newStory(config);
   useModel(s,viaModel);

@@ -38,6 +38,8 @@ import {promiseLink,promisesAction} from './commitments-ui.js';
 import {planLink,plansAction,waitButton} from './plans-ui.js';
 import {restorePromises} from './commitments.js';
 import {restoreTextPlans} from './plans.js';
+import {campaignPanel,modeLink} from './campaign-ui.js';
+import {playStyle} from './campaign.js';
 import {restoreHosts} from './visits.js';
 import {residence,homeOf,householdLabel} from './residences.js';
 import {applyMapChange,populateLegacy} from './map-changes.js';
@@ -338,7 +340,7 @@ async function send(turn){
   if(turn.sms)detach(s,true);
   if(turn.customMove)setMove(s);
   if(s.incident&&!turn.show&&!turn.lead&&!turn.incident&&!turn.thread&&turn.text.trim())target=null;
-  if(!turn.show&&!turn.lead&&!turn.incident&&!turn.thread){$('#input').value='';$('#input').style.height='';}
+  if(!turn.show&&!turn.lead&&!turn.incident&&!turn.thread&&!turn.campaign){$('#input').value='';$('#input').style.height='';}
   close();
   if(result.waiting){s=result.s;draw();await commit();return;}
   return finishTurn(result);
@@ -701,6 +703,7 @@ function actions(){
   if(!s.trip&&!s.invite)handy.unshift(['incident',s.incident?'Current incident':'Start an incident','do']);
   if(hasPhone(s.config))handy.unshift(['phone','Phone','mobile']);
   if(atShop(s))handy.unshift(['shopOutfit','Shop for clothes','bag']);
+  handy.unshift(playStyle(s)==='life'?['camp:style','Play mode','compass']:['camp:open','Campaign','compass']);
   if(native()?.listPictures)handy.push(['studio','Portrait studio','eye']);
   panel('Actions',hintLine(currentAim(s))+'<div class="pairs">'+handy.map(([k,label,img])=>btn(k,label,img,'secondary')).join('')+'</div>'+(undo?btn('undo',mapUndos.has(s)?'Undo place change':'Undo last message','back','light'):''));
 }
@@ -714,7 +717,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.29')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.30')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
     choice('deviceTest','Device test','Compare town engines on this device.','clock',arrow)+
@@ -779,7 +782,7 @@ async function worlds(){
     choice('editWorld','Edit world','Edit default characters and connections.','edit',arrow)+
     choice('home','Exit world','Save your progress and return to Select world.','home',arrow)+
     choice('characters','Characters','Edit your character and everyone in this story.','group',arrow)+
-    choice('facts','World details',s.config.atlas?.region||s.config.title,'map',arrow)+
+    modeLink(s)+choice('facts','World details',s.config.atlas?.region||s.config.title,'map',arrow)+
     choice('places','Places & scenery','Manage destinations, residents, rooms and scenery.','pin',arrow)+
     (draft?'<div class="linepair">'+choice('resumeSetup','Resume world creation',draft.cfg.title||presets[draft.cfg.preset].title+' · Draft','edit',arrow)+ib('discardDraft','close','Discard setup draft')+'</div>':'')+
     btn('clone','Edit a copy of this world','edit','light'),btn('import','Import','bag','secondary')+foot(draft?'replaceDraft':'create','New world','plus'));
@@ -860,6 +863,7 @@ async function route(key){
   if((s?.trip||s?.invite)&&['go','towns','newTown','createTown','approach','pastime','pastimeAction','waitVisit','recordVisit','saveVisit','planEdit','savePlan','planCancel','dropPlan','rooms','walkRoom','newRoom','saveRoom','wait','until','waitFor','rest','work','item','give','buy','meet','author','change','playerEdit','magic','spell','healer','confide','nature','roll','dice','actions','travel','scene','startScene'].includes(a)){close();$('#story').scrollTop=$('#story').scrollHeight;return toast(s.invite?'Choose Yes or No on the invitation.':'Finish this journey first.');}
   if(s?.pendingCheck&&!['home','worlds','selectScene','saves','load','rollCheck','manualRoll','enterRoll','cancelRoll','close','art','who','player','mind','help','nearby','journal','notes','export','compactSave'].includes(a)){close();return toast('Roll the die or cancel the action first.');}
   switch(a){
+    case 'camp':return campaignPanel(s,key,{change:storyChoice,send,latest:()=>s});
     case 'mobile':return mobileAction(s,key,{ai:!!sessionAI,change:storyChoice,send,latest:()=>s,redraw:()=>draw(false),save:async()=>{draw(false);await commit();}});
     case 'phone':if(s&&hasPhone(s.config))return phoneHome(s,k,!!sessionAI);break;
     case 'sms':{
@@ -950,7 +954,9 @@ async function route(key){
     }
     case 'cancelRoll':{
       const q=s.pendingCheck;if(!q)break;
-      delete s.pendingCheck;mode=q.turn.mode;target=q.turn.target;
+      delete s.pendingCheck;
+      if(q.turn.campaign){close();draw();await commit();break;}
+      mode=q.turn.mode;target=q.turn.target;
       setMove(s,q.turn.customMove);
       if(q.turn.sms)attach(s,q.turn.sms.id,q.turn.sms.text);
       $('#input').value=q.turn.text;close();draw();await commit();break;

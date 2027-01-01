@@ -147,8 +147,8 @@ export function showRoll(r,animate=true,hold=1700){
   function finish(){
     if(done)return;done=true;cancelAnimationFrame(raf);drawFrame(ctx,r.die,sides,1);
     d.classList.add('landed');
-    const line=r.dc?r.die+' + '+r.bonus+' = '+(r.die+r.bonus)+' · Target '+r.dc:'d'+sides;
-    d.querySelector('.resultText').innerHTML='<strong class="'+(r.ok===false?'miss':'')+'">'+(r.dc?r.ok?'Success':'Miss':r.die)+'</strong><span>'+esc(line)+'</span>';
+    const line=r.dc?r.die+(r.bonus<0?' − ':' + ')+Math.abs(r.bonus)+' = '+(r.die+r.bonus)+' · Target '+r.dc:'d'+sides;
+    d.querySelector('.resultText').innerHTML='<strong class="'+(r.ok===false?'miss':'')+'">'+(r.dc?esc(r.degree||(r.ok?'Success':'Miss')):r.die)+'</strong><span>'+esc(line)+'</span>';
     d.querySelector('small').textContent='Tap to continue';
     timer=setTimeout(dismiss,hold);
   }

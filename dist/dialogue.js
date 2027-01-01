@@ -31,6 +31,7 @@ import {areaKey,actorRoom,roomTitle,roomNotes,farewell} from './rooms.js';
 import {thirdPartyAsk,relayRequest,relayReply} from './visit-calls.js';
 import {dayTime} from './agenda.js';
 import {addressHints,addressRule,addressMatch,useAddressNames} from './addressing.js';
+import {campaignContext} from './campaign.js';
 import {playerIntent,planContext,planAnswer,meetingNow,playerTag,replyIntent} from './plans.js';
 import {holdConversation} from './world.js';
 import {perspective} from './perspective.js';
@@ -462,7 +463,7 @@ export function dialoguePrompt(s,r){
       room:s.config.atlas&&!s.trip&&location[1]?roomTitle(s,location[1],actorRoom(s,r.id,s.time,location[1])):undefined,
       roomDetails:!s.trip&&location[1]&&s.config.atlas?.roomEdits?.[location[1]]?roomNotes(s,location[1],actorRoom(s,r.id,s.time,location[1])):undefined,
       activity:location[2],yourDay,sharedActivity:remote&&!nearbyPhone?undefined:currentPastime(s,r.id),
-      plansWithPlayer:plans,
+      plansWithPlayer:plans,campaign:!remote?campaignContext(s,r.id):undefined,
       ...personal,
       pinnedMemories:dialoguePins(p,!r.quiet&&r.witnesses.length>1),commitments:s.config.atlas?socialNotes(s,r.id):undefined,
       relationship:hiddenCouple?'Friendly':roleNote(s,r.id)||(romantic&&p.loveDeclaredAt!=null&&(r.quiet||r.witnesses.length===1)?'You told them you are in love with them.':bond(p)),

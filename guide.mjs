@@ -196,6 +196,8 @@ Open **Settings → Character dialogue** or tap the active source beside the mes
 
 You can stay quiet. With AI connected, tap **Let … lead** for a nearby character or open their profile and choose **Give them a turn**. **Get a text** lets a contact write first. In a call, tap **+ → Let them speak**. Each of these requests one character turn. An OpenRouter request can cost credits.
 
+If you see **Turn not saved**, keep the app open and choose **Save again**. This saves the turn without asking the model again. If no request went out, choose **Retry** on the missing reply after saving. If storage is full, **Export backup** keeps a separate copy while you free up space.
+
 Tap the source next to a reply to open **Reply details**. For OpenRouter, look for the returned model, generation ID, usage when available and the number of earlier lines and meeting records sent. These counts tell you what was provided. The model can still misunderstand. A failed or repeated completion offers **Retry**. Check your provider activity before retrying, as a new request may cost credits.
 
 ## Comparing two dialogue models

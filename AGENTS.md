@@ -7,3 +7,4 @@
 - When testing a backup, wait for the scripted Android export callback. Clicking Export starts an asynchronous world-cast read and does not mean the payload is ready.
 - A relayed visit has one calendar entry on its guest. Look up the host through `hostedVisits` and use `reserveHost` when linking a caller. A saved `false` explicitly releases a host. Only an absent flag on an older, pending invitation may be recovered.
 - Use `untilSaved` from `test/mobile.cjs` for asynchronous IndexedDB predicates. Use `waitForFunction` only for synchronous browser observations. Wait for a restored or imported scene before checking its active ID.
+- Save both IDs of a mixed conversation before starting either provider request. Only acknowledge completed Android jobs after their reply is durable. Exercise both write failures with `node test/reply-storage.cjs` and the scripted bridge.

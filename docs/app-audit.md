@@ -38,3 +38,4 @@ Each row also passed the signed package, asset, static and eight Blood checks. T
 | 0.3.26 | Original checkout. No failing baseline tests. | 47 | 73 | 13 |
 | 0.3.27 | Calls, visits, speaker-specific names and test synchronization. | 49 | 77 | 14 |
 | 0.3.28 | Keep a host with an invited guest. A stale ID assertion in the Rewind test was fixed by waiting for the completed database read. | 49 | 77 | 14 |
+| 0.3.29 | Block new dialogue jobs on a failed save. Retry storage without resending a turn. | 49 | 78 | 14 |

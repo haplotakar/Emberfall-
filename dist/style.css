@@ -530,6 +530,13 @@ body.intro #studioBadge{left:14px;right:auto}
 .byline .viaModel{margin:-3px 0}
 .replyDetails{display:grid;gap:16px;overflow-wrap:anywhere}
 .replyDetails b{display:block;user-select:text}
+.saveBlocked #deck,.saveBlocked .undelivered button,.saveBlocked .retry{display:none}
+#saveProblem{background:#201f24;border:1px solid #664c36;border-radius:16px;margin:7px 0 12px;padding:13px 15px 10px;flex:none}
+#saveProblem strong{color:var(--gold);font-size:1rem}
+#saveProblem p{font-size:.92rem;line-height:1.45;color:#e1d6c6;margin:4px 0 9px}
+#saveProblem div{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#saveProblem button{font-size:.91rem;padding-inline:10px}
+#saveProblem .light{padding-left:0}
 .undelivered{display:flex;align-items:center;gap:12px;border-left:2px solid var(--gold2);background:#ecbf6b0b;padding:10px 14px;margin:12px 0 20px}
 .undelivered div{flex:1;min-width:0;overflow-wrap:anywhere}
 .undelivered b{font-size:.9rem;color:var(--gold)}

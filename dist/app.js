@@ -97,10 +97,59 @@ function callTransition(prev,next){
 }
 const mapUndos=new WeakSet();
 let s=null,mode='say',target=null,busy=false,undo=null,sessionAI=null,stored=true;
-async function commit(prior=null,change=null){
-  if(!s)return;
-  s.savedAt=Date.now();
-  try{await save(s,prior,change);stored=true;}catch(e){stored=false;toast('Could not save on this device. Export a backup in Settings.');console.error(e);}
+async function commit(prior=null,change=null,quiet=false){
+  if(!s)return false;
+  const scene=s;
+  scene.savedAt=Date.now();
+  try{
+    await save(scene,prior,change);
+    if(s===scene)stored=true;
+    return true;
+  }catch(e){
+    if(s===scene)stored=false;
+    if(!quiet)toast('Could not save on this device. Export a backup in Settings.');
+    console.error(e);
+    return false;
+  }
+}
+
+// A failed initial write has a checkpoint to preserve but no provider job.
+// A failed final write has job IDs to acknowledge but no new checkpoint.
+// Neither kind of recovery may call the model or advance the clock.
+let unsavedTurn=null;
+function acknowledge(keys){
+  for(const id of keys){
+    try{native()?.ackReply?.(id);}catch{console.warn('Saved the reply but could not clear the finished job.');}
+  }
+}
+function holdTurn(prior,keys){
+  unsavedTurn={prior,keys};
+  $('#toast').hidden=true;
+  $('#saveProblem strong').textContent=keys.length?'Reply not saved':'Turn not saved';
+  $('#saveProblem p').textContent=keys.length?
+    'Keep this screen open. Saving again won’t request another reply.':
+    'No request was sent. Save your turn first, then choose Retry for a reply.';
+  $('#app').classList.add('saveBlocked');
+  $('#saveProblem').hidden=false;
+}
+async function saveAgain(){
+  if(!unsavedTurn||navigating||busy)return;
+  const {prior,keys}=unsavedTurn,button=$('#saveProblem .primary');
+  navigating=true;button.disabled=true;button.textContent='Saving…';
+  try{
+    if(!await commit(prior,null,true)){
+      $('#saveProblem p').textContent='Storage is unavailable. Free up space or export a backup before leaving.';
+      return;
+    }
+    unsavedTurn=null;
+    acknowledge(keys);
+    $('#saveProblem').hidden=true;
+    $('#app').classList.remove('saveBlocked');
+    draw(false);
+    toast('Turn saved on this device.');
+  }finally{
+    navigating=false;button.disabled=false;button.textContent='Save again';
+  }
 }
 let welcomeRevision=0,navigating=false;
 async function welcome(){
@@ -113,6 +162,7 @@ async function welcome(){
   }
 }
 async function goHome(){
+  if(unsavedTurn)return $('#saveProblem .primary').focus();
   if(navigating||busy||!s)return;
   navigating=true;
   try{
@@ -201,6 +251,12 @@ async function generate(resuming=false){
     draw();await commit();return;
   }
   busy=true;controller=new AbortController();
+  let next;
+  try{next=await deliver(r,resuming);}
+  finally{busy=false;controller=null;ending=false;draw();}
+  if(next)return continueGroup(next,true);
+}
+async function deliver(r,resuming){
   const key=resuming?s.pending:uid();
   // A mixed scene has independent jobs. Keep both IDs in the same save
   // before submitting either. Android can finish both after the UI closes.
@@ -215,12 +271,15 @@ async function generate(resuming=false){
   s.pending=key;draw();
   const savePoint=resuming||r.started?null:undo;
   for(const request of requests)request.started=true;
-  await commit(savePoint);
+  // A resumed job already has a durable ID. We may collect that result
+  // even if the device is full, but never start a fresh job on a failed save.
+  const ready=await commit(savePoint,null,true)||resuming;
   const run=async(request,i)=>{
+    if(!ready)throw Error('Reply not requested.');
     const id=keys[i];
     if(resuming&&request.backend==='local'&&sessionAI?.type==='local'&&native()?.readReply(id)==='lost'&&!request.retried){
       request.retried=true;
-      await commit();
+      if(!await commit(null,null,true))throw Error('Couldn’t save the retry. No request was sent.');
       return respond(sessionAI,s,request,controller.signal,id,false);
     }
     return respond(sessionAI,s,request,controller.signal,id,resuming);
@@ -258,15 +317,10 @@ async function generate(resuming=false){
     // A second floating message would obscure the player's next input.
     if(kept)add(s,'event',reason+' Previous reply kept.',{literal:true});
   }
-  ending=false;
-  await commit();
-  if(stored)for(const id of keys)native()?.ackReply(id);
-  busy=false;controller=null;
-  if(!resuming&&stored&&failed<0&&!r.variant&&requests.length===1){
-    const id=automaticSpeaker(s);
-    if(id)return continueGroup(id,true);
-  }
-  draw();
+  if(!ready)return holdTurn(savePoint,[]);
+  if(!await commit(null,null,true))return holdTurn(null,keys);
+  acknowledge(keys);
+  if(!resuming&&failed<0&&!r.variant&&requests.length===1)return automaticSpeaker(s);
 }
 async function continueGroup(id,automatic=false){
   if(!s||busy||navigating)return;
@@ -277,7 +331,7 @@ async function continueGroup(id,automatic=false){
   }catch(e){draw(false);toast(e.message);}
 }
 async function send(turn){
-  if(busy){controller?.abort();return;}
+  if(busy||unsavedTurn)return;
   if((!turn.text.trim()&&!turn.sms&&!turn.show&&!turn.lead)||s.pendingCheck||s.invite||connected(s)?.mode==='ring')return;
   let result;
   try{result=stageTurn(s,turn,Math.random,!!sessionAI);}catch(e){toast(e.message);return;}
@@ -290,7 +344,7 @@ async function send(turn){
   return finishTurn(result);
 }
 async function storyChoice(fn,label,relationship=false,opening=false){
-  if(!s||s.pendingCheck||busy||navigating)return;
+  if(!s||s.pendingCheck||busy||navigating||unsavedTurn)return;
   const next=snapshot(s);
   try{
     useModel(next,sessionAI);
@@ -660,7 +714,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.28')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.29')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
     choice('deviceTest','Device test','Compare town engines on this device.','clock',arrow)+
@@ -786,6 +840,8 @@ function checkpointLabel(point){
 }
 async function route(key){
   let [a,k]=key.split(':');
+  if(a==='saveAgain')return saveAgain();
+  if(unsavedTurn&&!['export','compactSave','close'].includes(a))return $('#saveProblem .primary').focus();
   if(a==='studio')return studioAction(k,key.split(':')[2]);
   if(a==='hangup'&&busy&&connected(s)?.mode==='call'){
     const r=s.lastReply;
@@ -1197,9 +1253,13 @@ document.addEventListener('click',e=>{
 });
 $('#panel').addEventListener('cancel',e=>{e.preventDefault();close();});
 $('#panel').addEventListener('click',e=>{if(e.target===$('#panel')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientY<b.top||e.clientY>b.bottom||e.clientX>b.right)close();}});
-$('#composer').onsubmit=e=>{e.preventDefault();send({text:$('#input').value,mode,target,sms:attached(s),customMove:mode!=='think'?moveFor(s):undefined});};
+$('#composer').onsubmit=e=>{
+  e.preventDefault();
+  if(busy){if(e.submitter===$('#send'))controller?.abort();return;}
+  send({text:$('#input').value,mode,target,sms:attached(s),customMove:mode!=='think'?moveFor(s):undefined});
+};
 $('#input').addEventListener('input',e=>{const el=e.target;el.style.height='auto';el.style.height=el.scrollHeight+'px';});
-$('#input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#composer').requestSubmit();}};
+$('#input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!busy)$('#composer').requestSubmit();}};
 $('#panel').addEventListener('close',()=>{if(!s)welcome();});
 function openPortraitLink(){
   const outfit=location.hash==='#wardrobe';
@@ -1243,7 +1303,7 @@ let lastHidden;
 const cursor={};
 let ticking=false;
 function tickWorld(){
-  const paused=!s||busy||ticking||navigating||document.hidden||$('#panel').open||!!$('.diceStage')||
+  const paused=!s||busy||unsavedTurn||ticking||navigating||document.hidden||$('#panel').open||!!$('.diceStage')||
      !!s.pendingCheck||!!$('.scenePlan,.sceneConfirm')||!!moveFor(s)||
      !!$('#input').value||document.activeElement===$('#input')||!!attached(s);
   const minutes=clockPulse(cursor,s,performance.now(),paused);
@@ -1259,6 +1319,7 @@ setInterval(tickWorld,1500);
 document.addEventListener('visibilitychange',async()=>{
   cursor.at=performance.now();
   if(!s){if(!document.hidden&&!$('#panel').open&&!$('.findWorld input')?.value)welcome();return;}
+  if(unsavedTurn){lastHidden=null;return;}
   if(document.hidden){lastHidden=Date.now();if(!busy&&!navigating)await commit();}
   else if(lastHidden&&!busy&&!s.pendingCheck){
     const n=awayMinutes({...s,savedAt:lastHidden});lastHidden=null;

@@ -260,6 +260,8 @@ for suite in incident-chat incident-offline incidents staged-incident story-thre
 done
 ```
 
+Run `node test/reply-storage.cjs` to interrupt the save before and after a scripted model reply, retry the storage operation and reload a mixed turn without a second submission.
+
 Run `node test/visit-upgrade.cjs PATH`, `node test/visit-calls.cjs PATH` and `node test/family-visit.cjs PATH` with extracted 0.3.26 assets. These cover an old missed visit, a call in progress, closing during a reply, cancellation, a relayed invitation, arrival and rewind. `node test/addressing.cjs` exercises the scene and world editors and a call to a parent on a mobile viewport. The test bridge blocks external traffic.
 
 For optional local inference, run `node test/local-visits.mjs HOST_RUNNER MODEL OUTPUT` with a compatible GGUF. Use `node test/local-visits.mjs replay unused OUTPUT` to replay the saved model answers against identical prompts.

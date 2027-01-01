@@ -4,7 +4,7 @@ import {native} from './provider.js';
 // Never put credentials on a character, world, settings export, or setup draft.
 // The Android bridge exposes save / status / delete only. In the browser, a
 // non-exportable Web Crypto key belongs to this origin and browser profile.
-export const providers={openrouter:'OpenRouter',openai:'OpenAI',gemini:'Google AI Studio'};
+export const providers={openrouter:'OpenRouter',openrouter2:'Second OpenRouter',openai:'OpenAI',gemini:'Google AI Studio'};
 const present=new Set();
 const valid=p=>Object.hasOwn(providers,p);
 const extension=()=>native()?.saveApiKey&&native()?.hasApiKey&&native()?.forgetApiKey;
@@ -76,7 +76,7 @@ export async function chooseKey(provider,o){
 }
 export function keyControls(provider,portrait=false){
  const saved=hasKey(provider),label=providers[provider];
- const placeholder=saved?'Saved · type to replace':provider==='openrouter'?'sk-or-…':'Paste your API key';
+ const placeholder=saved?'Saved · type to replace':provider.startsWith('openrouter')?'sk-or-…':'Paste your API key';
  const text=field('key',label+' API key','','placeholder="'+placeholder+'" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="2048"','password');
  const description=native()?'Encrypted with Android Keystore. Never included in world saves.':'For trusted devices only. Pages on this site can use saved keys in this browser.';
  const action=portrait?'mk:forgetKey':'forgetKey:'+provider;

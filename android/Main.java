@@ -253,11 +253,21 @@ public class Main extends Activity {
             return startCharacterReply(id,sys,event,model,key,"");
         }
         @JavascriptInterface public String startCharacterReply(String id,String sys,String event,String model,String key,String memories){
+            return enqueueDialogue(id,sys,event,model,key,memories,"openrouter");
+        }
+        // No provider name is accepted from the WebView. Portraits and
+        // regular dialogue always use their original credential slot.
+        @JavascriptInterface public String startAlternateReply(String id,String sys,String event,String model,String memories){
+            if(model==null||model.isEmpty())return "Choose a second OpenRouter model.";
+            return enqueueDialogue(id,sys,event,model,"",memories,"openrouter2");
+        }
+        private String enqueueDialogue(String id,String sys,String event,String model,String key,String memories,String provider){
             if(memories==null||memories.length()>9000000)return "Character memory is too large for this request.";
             if(model==null||key==null)return "Missing dialogue settings.";
             if(!model.isEmpty()&&key.isEmpty()){
-                key=KeyVault.take(Main.this,"openrouter");
-                if(key.isEmpty())return "Enter your OpenRouter key again in Character dialogue.";
+                key=KeyVault.take(Main.this,provider);
+                if(key.isEmpty())return "openrouter2".equals(provider)?
+                    "Enter your second key again in Character dialogue.":"Enter your OpenRouter key again in Character dialogue.";
             }
             ReplyService.enqueue(Main.this,id,sys,event,model,key,memories);
             return "";

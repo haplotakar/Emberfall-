@@ -991,3 +991,11 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
  .questBanner{min-height:98px;padding:12px}
 }
 @media(max-height:610px){.questStrip{padding-block:6px;min-height:42px}.questStrip small{display:none}}
+
+/* Dialogue profiles. Keep long provider IDs inside a thumb-sized row. */
+.routeIntro{display:grid;gap:5px;padding:13px 15px;border-radius:15px;background:linear-gradient(115deg,#273232,#1b232d);border:1px solid #96d8c839}
+.routeIntro small{color:#a5decf}
+.routeIntro b,.routeLink small,.replyDetails b{overflow-wrap:anywhere}
+.routeLink>span{min-width:0}
+.modes [data-act="route:next"]{color:#a5decf;background:#66bead1c;min-width:53px}
+@media(max-width:350px){.modes [data-act="route:next"]{font-size:.68rem;letter-spacing:-.2px;padding-inline:4px}}

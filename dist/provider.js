@@ -20,7 +20,7 @@ import {cast,exchangeMemory,present} from './world.js';
 import {receipt,checkReply,chatMessages} from './conversation.js';
 import {askMemory,finishMemory,recallRequest,isLookupOutput,noRecall,localIndex,memoryContext,searchBank} from './recall.js';
 import {keepImportant,heardPerformance} from './memory.js';
-import {eligible} from './romance.js';
+import {adultAllowed,isSecond} from './dialogue-routing.js';
 import {splitPhoneReply,applyPhoneReaction} from './phone-reactions.js';
 
 export const native=()=>globalThis.EmberNative;
@@ -100,7 +100,8 @@ export function speakerText(raw,s,id){
   return perform(raw,s,id).text;
 }
 export async function respond(session,s,r,signal,key,resuming=false){
-  const limit=eligible(s,r.id)&&s.config.intimacy==='adult'?'Consensual adult intimacy is permitted only when explicitly initiated by the player and reciprocated, never required.':s.config.intimacy==='fade'?'Fade to black before sexual activity.':'Keep scenes non-explicit.';
+  if(!resuming&&session?.unavailable)throw Error('Reconnect your second OpenRouter key in Character dialogue. No request was sent.');
+  const limit=adultAllowed(s,r.id)?'Consensual adult intimacy is permitted only when explicitly initiated by the player and reciprocated, never required.':s.config.intimacy==='fade'?'Fade to black before sexual activity.':'Keep scenes non-explicit.';
   const messages=r.prompt.map(m=>({...m}));
   messages[0].content+=' '+limit+' All participants are adults.';
   if(r.variant){
@@ -130,7 +131,10 @@ export async function respond(session,s,r,signal,key,resuming=false){
     messages[1].content=JSON.stringify(body);
     if(bridge){
       const args=[key,messages[0].content,messages[1].content,session.type==='cloud'?session.model:'',session.key||''];
-      const error=remaining.length?bridge.startCharacterReply(...args,localIndex(remaining)):bridge.startReply(...args);
+      const separate=session.alternateKey&&session.saved;
+      if(separate&&!bridge.startAlternateReply)throw Error('Update Emberfall to use a separate saved key. No request was sent.');
+      const error=separate?bridge.startAlternateReply(key,args[1],args[2],session.model,remaining.length?localIndex(remaining):''):
+        remaining.length?bridge.startCharacterReply(...args,localIndex(remaining)):bridge.startReply(...args);
       if(error)throw Error(error);
       raw=await waitForReply(key,signal,n=>{matches=n;},report);
     }else{
@@ -156,13 +160,14 @@ export async function respond(session,s,r,signal,key,resuming=false){
   if(matches!==null&&!signal.aborted)s.people[r.id].lastRecall={time:s.time,matches};
   if(signal.aborted)return;
   const source=receipt(r.backend||session?.type,r.model||session?.model,metadata);
+  if(r.route){source.route=r.route;source.requested=receipt(r.backend,r.model).model;}
   if(!delivery?.only){
     checkReply(mode?phoneLine(text,mode):text,original);
     checkFacts(original,beats);
     const concern=inspectAnswer(original,beats);
     if(concern)source.concern=concern;
     if(trimmed)source.trimmed=true;
-    const verdict=!resuming&&await secondOpinion(call,session,original,text,concern,signal);
+    const verdict=!resuming&&!isSecond(r.route)&&await secondOpinion(call,session,original,text,concern,signal);
     if(signal.aborted)return;
     if(verdict&&Object.hasOwn(reviewReasons,verdict))throw Error('Second opinion flagged the reply. '+reviewReasons[verdict]+' Retry to request a new take.');
     if(verdict)source.review=verdict;

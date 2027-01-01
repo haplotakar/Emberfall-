@@ -40,6 +40,8 @@ import {restorePromises} from './commitments.js';
 import {restoreTextPlans} from './plans.js';
 import {campaignPanel,modeLink} from './campaign-ui.js';
 import {playStyle} from './campaign.js';
+import {routeKey,alternateProvider,selectSession,storedRoute,preferences} from './dialogue-routing.js';
+import {entry as routingLink,setup,preview,pick} from './routing-ui.js';
 import {restoreHosts} from './visits.js';
 import {residence,homeOf,householdLabel} from './residences.js';
 import {applyMapChange,populateLegacy} from './map-changes.js';
@@ -71,7 +73,7 @@ import {preservePins,renameVoice} from './memory.js';
 import {preferredArt,artChoices,stylePanel} from './art-direction.js';
 import {trialAction,trialPanel} from './tryart.js';
 import {startStudio,studioAction} from './studio.js';
-import {chatModels,cydonia,exactCydonia,checkCatalog,rate,findModels,validModel} from './router.js';
+import {chatModels,defaultSecondModel,cydonia,exactCydonia,checkCatalog,rate,findModels,validModel} from './router.js';
 import {sexOf} from './names.js';
 import {currency,presets,diceModes,activate,themeText,sceneFile,relations,skills,defaultConfig} from './settings.js';
 import {buildScene,sceneDefaults} from './scenes.js';
@@ -171,7 +173,7 @@ async function goHome(){
     await commit();
     if(!stored)return;
     if(hasPhone(s.config))detach(s);
-    s=null;target=null;undo=null;mode='say';lastHidden=null;shared=null;heldScene=null;
+    nextModel='';s=null;target=null;undo=null;mode='say';lastHidden=null;shared=null;heldScene=null;
     $('#input').value='';$('#input').style.height='';
     close();await welcome();
     for(const part of ['#story','#location','#side','#connection','#attached','#target','#suggestions'])$(part).replaceChildren();
@@ -204,6 +206,7 @@ function draw(scroll=true){
   useModel(s,sessionAI);
   if(!present(s).includes(target))target=null;
   refresh(s,mode,target,busy,sessionAI?.type,scroll);
+  routePreview();
 }
 async function resume(){
   await openKeys();
@@ -211,6 +214,7 @@ async function resume(){
     const model=localStorage.getItem('openrouter.model');
     if(localStorage.getItem('dialogue.backend')==='openrouter'&&hasKey('openrouter')&&validModel(model)){
       sessionAI={type:'cloud',model,key:await savedCredential('openrouter'),saved:true,memoryCheck:localStorage.getItem('dialogue.memoryCheck')==='1'};
+      await restoreSecond();
     }else if(native()?.hasModel()&&localStorage.getItem('useLocal')==='1')sessionAI={type:'local',memoryCheck:true};
   }catch{toast('Could not restore dialogue. Check your key in Settings.');}
   await welcome();
@@ -221,6 +225,9 @@ function selectBackend(kind){
 }
 async function forgetKey(provider){
   await forget(provider);
+  if((provider===alternateProvider&&secondAI?.separate)||(provider==='openrouter'&&sessionAI?.saved)){
+    localStorage.removeItem(routeKey);secondAI=null;nextModel='';
+  }
   if(provider==='openrouter'){
     if(sessionAI?.type==='cloud'&&sessionAI.saved)sessionAI=null;
     if(localStorage.getItem('dialogue.backend')==='openrouter')selectBackend('builtin');
@@ -263,10 +270,10 @@ async function deliver(r,resuming){
   // A mixed scene has independent jobs. Keep both IDs in the same save
   // before submitting either. Android can finish both after the UI closes.
   const requests=[r,...(r.follow?[r.follow]:[])];
+  const sessions=resuming?requests.map(()=>sessionAI):
+    requests.map(request=>selectSession(sessionAI,secondAI,s,request,nextModel));
   if(!resuming){
-    for(const request of requests){
-      request.backend=sessionAI.type;request.model=sessionAI.model||native()?.modelName?.()||'On-device model';
-    }
+    nextModel='';
     if(r.follow)r.follow.job=uid();
   }
   const keys=[key,...(r.follow?[r.follow.job]:[])];
@@ -284,7 +291,7 @@ async function deliver(r,resuming){
       if(!await commit(null,null,true))throw Error('Couldn’t save the retry. No request was sent.');
       return respond(sessionAI,s,request,controller.signal,id,false);
     }
-    return respond(sessionAI,s,request,controller.signal,id,resuming);
+    return respond(sessions[i],s,request,controller.signal,id,resuming);
   };
   const results=await Promise.allSettled(requests.map(run));
   const failed=results.findIndex(item=>item.status==='rejected');
@@ -294,7 +301,7 @@ async function deliver(r,resuming){
     if(!row||row.text)continue;
     row.delivery='failed';
     row.problem=controller.signal.aborted?'Stopped.':String(result.reason?.message||'No reply received.').slice(0,450);
-    row.source={backend:request.backend==='cloud'?'openrouter':'local',model:request.model};
+    row.source={backend:request.backend==='cloud'?'openrouter':'local',model:request.model,...(request.route?{route:request.route}:{})};
     if(request.playerPlan)row.planChange=request.playerPlan;
   }
   delete r.follow;delete s.pending;
@@ -404,26 +411,90 @@ const arrow=icon('chev',16);
 const hintLine=txt=>'<div class="hint">'+esc(txt)+'</div>';
 const minor=txt=>'<small>'+esc(txt)+'</small>';
 const modeLabel=()=>!sessionAI?'Built-in responses':sessionAI.type==='local'?'Local AI':sessionAI.model;
+let secondAI=null,nextModel='';
+function routePreview(){
+  if(sessionAI?.type==='cloud'&&secondAI)preview(s,mode,target,secondAI,nextModel);
+}
+async function restoreSecond(){
+  const options=storedRoute();
+  nextModel='';secondAI=null;
+  if(!options||sessionAI?.type!=='cloud'||options.model===sessionAI.model)return;
+  secondAI=options;
+  if(options.separate){
+    try{secondAI.credential={saved:true,key:await savedCredential(alternateProvider)};}
+    catch{secondAI.unavailable=true;}
+  }
+}
+function checkedModel(model){
+  if(!validModel(model)||/(?:sk-or-|sk-proj-|AIzaSy)/i.test(model)){
+    toast('Enter a provider/model ID.');return false;
+  }
+  if(exactCydonia({id:model})&&!publicModels.some(m=>m.id===model&&exactCydonia(m))){
+    toast('Check the live catalog and choose the exact model first.');return false;
+  }
+  return true;
+}
+async function routing(action){
+  if(sessionAI?.type!=='cloud')return ai();
+  if(action==='setup'){
+    const model=secondAI?.model||defaultSecondModel;
+    setup(sessionAI,secondAI,modelFields(model));watchModel(model);return;
+  }
+  if(action==='save'){
+    const o={};readFields($('.pbody'),o);
+    if(!checkedModel(o.model))return;
+    if(o.model===sessionAI.model)return toast('Choose a different model for special scenes.');
+    const prefs=preferences({...o,separate:o.keySlot==='separate'});
+    if(!prefs)return toast('Review the model and switches.');
+    const previous=secondAI?.credential;
+    const credential=prefs.separate?(!o.key&&previous&&!previous.saved?previous:await chooseKey(alternateProvider,o)):null;
+    const remember=sessionAI.saved&&(!credential||credential.saved);
+    if(remember)localStorage.setItem(routeKey,JSON.stringify(prefs));
+    else localStorage.removeItem(routeKey);
+    secondAI={...prefs,credential};
+    nextModel='';close();draw(false);
+    toast(remember?'Second model ready. Tap Auto in chat to choose manually.':'Second model enabled for this session.');
+    return;
+  }
+  if(action==='off'){
+    localStorage.removeItem(routeKey);secondAI=null;nextModel='';draw(false);
+    toast('Second model off. Manage saved keys in Settings.');return ai();
+  }
+  if(!secondAI||!s)return;
+  if(action==='next')return pick(sessionAI,secondAI,nextModel);
+  if(['primary','alternate','auto'].includes(action)){
+    nextModel=action==='auto'?'':action;
+    close();routePreview();
+  }
+}
+function modelFields(activeModel){
+  return '<div class="pills modelchoices" role="group" aria-label="Chat models">'+
+    chatModels.map((v,i)=>btn(v.id===cydonia?'chooseCydonia':'chatPreset:'+i,v.name,'','','data-chat="'+i+'" aria-pressed="'+(v.id===activeModel)+'"')).join('')+
+    btn('models','Search live models & prices','search')+'</div>'+
+    '<div id="modelList" hidden></div>'+field('model','Model ID',activeModel,'maxlength=180 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"')+
+    '<small id="modelNote" aria-live="polite"></small>';
+}
+function watchModel(activeModel){
+  modelNote(activeModel);
+  $('[data-field=model]').addEventListener('input',e=>modelNote(e.target.value));
+}
 function ai(){
   const installed=native()?.hasModel(),model=installed?native().modelName():'';
   const activeModel=sessionAI?.model||localStorage.getItem('openrouter.model')||'openrouter/free';
   panel('Character dialogue','<p>Now using <b>'+esc(modeLabel())+'</b></p>'+
+    (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     (!sessionAI&&hasKey('openrouter')?hintLine('Your OpenRouter key is saved. Choose a chat model and tap Connect OpenRouter to use it for replies.'):'')+
     choice('builtin','Built-in responses','Offline story rules and scripted replies. No model or key required.','feather',!sessionAI?icon('check'):'')+
     (native()?choice(installed?'local':'pickmodel','On-device AI',installed?model:'Import a compatible GGUF chat model from your phone.','spark',sessionAI?.type==='local'?icon('check'):arrow)+
       (!installed?btn('chatDownload','Download Stheno · 4.92 GB','drop','secondary'):'')+
       (installed?btn('pickmodel','Replace model','','secondary')+btn('removeModel','Remove model from app','','light'):'')+minor('Use a trusted, single-file GGUF. Try a 4-bit Llama 3 model. Model data stays on this device.',''):'')+
     '<hr><h3>OpenRouter</h3>'+minor('Shares the speaker’s character card, relevant memories and visible events. Requests may cost credits. A saved OpenRouter key also works for portraits.')+
-    '<div class="pills modelchoices" role="group" aria-label="Chat models">'+
-    chatModels.map((v,i)=>btn(v.id===cydonia?'chooseCydonia':'chatPreset:'+i,v.name,'','','data-chat="'+i+'" aria-pressed="'+(v.id===activeModel)+'"')).join('')+
-    btn('models','Search live models & prices','search')+'</div>'+
-    '<div id="modelList" hidden></div>'+field('model','Model ID',activeModel,'maxlength=180 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"')+
-    '<small id="modelNote" aria-live="polite"></small>'+
+    modelFields(activeModel)+
     keyControls('openrouter')+
+    (sessionAI?.type==='cloud'?'':minor('Connect OpenRouter first to add an optional second model.'))+
     toggle('memoryCheck','Let the model ask for older memories',sessionAI?.type==='cloud'?!!sessionAI.memoryCheck:localStorage.getItem('dialogue.memoryCheck')!=='0','One extra OpenRouter call may be billed if a character asks to look something up. The initial search on your phone is always free.')+
     minor('Scene thoughts stay on this device. Texts and calls use the selected speaker’s context. Speaking and texting together can generate two separately billed replies.'),foot('cloud','Connect OpenRouter','spark'),'settings');
-  modelNote(activeModel);
-  $('[data-field=model]').addEventListener('input',e=>modelNote(e.target.value));
+  watchModel(activeModel);
 }
 function modelNote(id){
  const preset=chatModels.find(m=>m.id===id);
@@ -717,7 +788,8 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.30')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.31')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+    (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
     choice('deviceTest','Device test','Compare town engines on this device.','clock',arrow)+
@@ -1008,12 +1080,12 @@ async function route(key){
           if(k&&cfg.atlas&&['goal','base','routine','resides','homeKey'].some(f=>before[f]!==after[f]))planDay(s,cast,k);
         }
         else if(a==='author'){undo=s;s=newState;target=s.last;mode='say';close();draw();await commit(undo);return;}
-        else {newState.world=uid();newState.id=uid();s=newState;$('#input').value='';$('#input').style.height='';lastHidden=null;}
+        else {nextModel='';newState.world=uid();newState.id=uid();s=newState;$('#input').value='';$('#input').style.height='';lastHidden=null;}
         target=null;mode='say';undo=null;close();draw();await commit(null,cfg?null:{initialCast:initialCards(s.config)});
       },a==='resumeSetup'?await getPref('setupDraft'):null);break;
     case 'mk':await makeAction(key,sessionAI,forgetKey);break;
     case 'close':close();break;
-    case 'mode':mode=k;setMode(s,mode,target,sessionAI?.type,connected(s));break;
+    case 'mode':mode=k;setMode(s,mode,target,sessionAI?.type,connected(s));routePreview();break;
     case 'acceptContact':case 'passContact':{
       const q=currentContact(s,present(s));
       if(!q||q.id!==k||q.at!==Number(key.split(':')[2]))return toast('That moment has passed.');
@@ -1093,7 +1165,7 @@ async function route(key){
       if(channel!=='text'){
         if(channel==='room'&&(!present(s).includes(k)||present(s).length>1)||channel==='call'&&connected(s)?.id!==k)return toast('Wait for a private moment.');
         mode='say';target=channel==='room'?k:null;
-        setMode(s,mode,target,sessionAI?.type,connected(s));
+        setMode(s,mode,target,sessionAI?.type,connected(s));routePreview();
       }
       field.value=draft;field.dispatchEvent(new Event('input'));field.focus();
       field.setSelectionRange(draft.length,draft.length);break;
@@ -1179,28 +1251,30 @@ async function route(key){
       s.clockRate=$('[data-field=clockRate]').value;
       s.away=$('[data-field=away]').value;await commit();close();draw(false);break;
     case 'ai':ai();break;
+    case 'route':return routing(k);
     case 'chooseCydonia':return pickRouter(cydonia);
     case 'chatPreset':if(chatModels[+k])pickRouter(chatModels[+k].id);return;
     case 'models':return browseRouter();
     case 'routerModel':if(publicModels[+k])pickRouter(publicModels[+k].id);return;
-    case 'forgetKey':await forgetKey(k);ai();draw(false);break;
+    case 'forgetKey':await forgetKey(k);draw(false);if(k===alternateProvider)return routing('setup');ai();break;
     case 'clearKey':await forgetKey(k);settingsPanel();draw(false);break;
     case 'cloud':{
       const o={};readFields($('.pbody'),o);
-      if(!o.model||(!o.key&&!hasKey('openrouter'))||!validModel(o.model)){toast('Enter a provider/model ID and your OpenRouter key.');return;}
-      if(exactCydonia({id:o.model})&&!publicModels.some(m=>m.id===o.model&&exactCydonia(m))){
-        toast('Check the live catalog and choose the exact model first.');return;
-      }
+      if(!checkedModel(o.model))return;
+      if(!o.key&&!hasKey('openrouter'))return toast('Enter your OpenRouter key.');
+      if(secondAI?.model===o.model)return toast('Choose a different regular model or turn off the second model first.');
       const credential=await chooseKey('openrouter',o);
       localStorage.setItem('openrouter.model',o.model);
       localStorage.setItem('dialogue.memoryCheck',o.memoryCheck?'1':'0');
       selectBackend(credential.saved?'openrouter':'builtin');
-      sessionAI={type:'cloud',model:o.model,...credential,memoryCheck:o.memoryCheck};close();draw(false);
+      sessionAI={type:'cloud',model:o.model,...credential,memoryCheck:o.memoryCheck};
+      if(!secondAI)await restoreSecond();
+      nextModel='';close();draw(false);
       toast(credential.saved?'OpenRouter enabled. Key saved on this device.':'OpenRouter enabled for this session.');break;
     }
-    case 'local':selectBackend('local');sessionAI={type:'local',memoryCheck:true};close();draw(false);toast('Local dialogue enabled. The first response may take a while.');break;
+    case 'local':nextModel='';selectBackend('local');sessionAI={type:'local',memoryCheck:true};close();draw(false);toast('Local dialogue enabled. The first response may take a while.');break;
     case 'useShared':if(shared){applyPicture(k==='player'?s.config.player:s.config.cast[k],shared);shared=null;await commit();draw(false);close();}break;
-    case 'builtin':selectBackend('builtin');sessionAI=null;native()?.unload();close();draw(false);toast('Built-in dialogue enabled.');break;
+    case 'builtin':nextModel='';selectBackend('builtin');sessionAI=null;native()?.unload();close();draw(false);toast('Built-in dialogue enabled.');break;
     case 'chatDownload':panel('Stheno 8B',minor('4.92 GB · Llama 3 Stheno v3.2, Q4_K_M by bartowski. For personal, noncommercial use. Comes from Hugging Face. Wi-Fi recommended. Keep the app open during download.')+btn('license','Model card & license','','light'),foot('installChat','Download model','drop'),'ai');break;
     case 'installChat':
       panel('Installing Stheno',hintLine('Connecting…')+minor('Keep the app open. If interrupted, choose Download again to resume.'),btn('pauseChat','Pause','','secondary'));
@@ -1264,7 +1338,7 @@ $('#composer').onsubmit=e=>{
   if(busy){if(e.submitter===$('#send'))controller?.abort();return;}
   send({text:$('#input').value,mode,target,sms:attached(s),customMove:mode!=='think'?moveFor(s):undefined});
 };
-$('#input').addEventListener('input',e=>{const el=e.target;el.style.height='auto';el.style.height=el.scrollHeight+'px';});
+$('#input').addEventListener('input',e=>{const el=e.target;el.style.height='auto';el.style.height=el.scrollHeight+'px';routePreview();});
 $('#input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!busy)$('#composer').requestSubmit();}};
 $('#panel').addEventListener('close',()=>{if(!s)welcome();});
 function openPortraitLink(){
@@ -1280,6 +1354,7 @@ resume().then(openPortraitLink).finally(startStudio);
 function doIt(text,id=null){return send({text,mode:'do',target:id});}
 async function load(copy,initialCast){
   if(!copy)return;
+  nextModel='';
   if(s&&s.id!==copy.id&&hasPhone(s.config))detach(s);
   activePopulation(copy);restoreNumbers(copy);pruneStrangers(copy);activate(copy.config);s=copy;heldScene=null;target=null;undo=null;mode='say';lastHidden=null;$('#input').value='';$('#input').style.height='';
   useModel(s,sessionAI);

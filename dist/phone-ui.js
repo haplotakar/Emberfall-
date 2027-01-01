@@ -10,6 +10,7 @@ import {relationshipChip} from './relationship-ui.js';
 import {meetingAt} from './agenda.js';
 import {planChip} from './plans-ui.js';
 import {backendName} from './conversation.js';
+import {profileSuffix} from './dialogue-routing.js';
 import {hasPhone,connected,canUsePhone,thread,messageByKey,unreadCount,canShow,openingIdea} from './phone.js';
 import {portrait} from './screen.js';
 import {replyChoices} from './topics-ui.js';
@@ -118,7 +119,7 @@ function bubble(s,row,highlight){
  const own=row.who==='you',shown=row.shown?.map(id=>labelFor(s,id)).join(', ');
  const show=canUsePhone(s)?'<button type="button" class="revealBtn" data-act="showText:'+row.key+'" aria-label="Show message from '+esc(own?'you':labelFor(s,row.id))+' at '+esc(clock(row.time))+'">'+icon('eye',15)+' Show</button>':'';
  return '<div class="smsLine'+(own?' sent':'')+(highlight?' highlighted':'')+'" id="sms-'+row.key+'">'+
-   '<div class="smsWords">'+photoView(s,row)+esc(displayedCaption(row))+'</div>'+relationshipChip(s,row)+planChip(row,s)+visit+'<div class="smsMeta"><time>'+esc(clock(row.time))+'</time>'+(own&&(row.queued||row.readAt!=null)?'<span>'+esc(row.readAt==null?'Sent':(day(row.readAt)===day(row.time)?'Read '+clock(row.readAt):'Read day '+day(row.readAt)))+'</span>':'')+(row.source?btn('smsReceipt:'+row.key,backendName(row.source.backend),'','viaModel'):'')+show+'</div>'+
+   '<div class="smsWords">'+photoView(s,row)+esc(displayedCaption(row))+'</div>'+relationshipChip(s,row)+planChip(row,s)+visit+'<div class="smsMeta"><time>'+esc(clock(row.time))+'</time>'+(own&&(row.queued||row.readAt!=null)?'<span>'+esc(row.readAt==null?'Sent':(day(row.readAt)===day(row.time)?'Read '+clock(row.readAt):'Read day '+day(row.readAt)))+'</span>':'')+(row.source?btn('smsReceipt:'+row.key,backendName(row.source.backend)+profileSuffix(row.source.route),'','viaModel'):'')+show+'</div>'+
    (shown?'<small class="sharedWith">Shown to '+esc(shown)+'</small>':'')+'</div>';
 }
 export function openMessages(s,id,key=0,ai=false){

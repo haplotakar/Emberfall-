@@ -20,7 +20,7 @@ final class KeyVault {
     private static final String TRANSFORM = "AES/GCM/NoPadding";
     private static final int NONCE = 12;
     private static String alias(String provider) {
-        if (!"openrouter".equals(provider) && !"openai".equals(provider) && !"gemini".equals(provider))
+        if (!"openrouter".equals(provider) && !"openrouter2".equals(provider) && !"openai".equals(provider) && !"gemini".equals(provider))
             throw new IllegalArgumentException();
         return "app.fableweave.key.v1." + provider;
     }

@@ -1,4 +1,5 @@
 import {campaignControls} from './campaign-ui.js';
+import {profileSuffix} from './dialogue-routing.js';
 import {incidentDeck,moveBadge} from './incident-deck.js';
 import {activeLead} from './thread-ui.js';
 import {inDanger} from './incidents.js';
@@ -45,7 +46,7 @@ export function message(r,s,busy=false,beat=null,index=0){
   if(r.delivery==='pending')return '';
   if(r.delivery==='failed'){
     const action=s.lastReply&&s.log[s.lastReply.index]===r?'regenerate':s.lastReply?.retryNext&&s.log[s.lastReply.retryNext.index]===r?'retryNext':null;
-    return '<div class="undelivered" role="status"><div><b>'+esc(labelFor(s,r.who))+' · '+esc(backendName(r.source?.backend))+'</b><small>'+esc(r.problem||'No answer received.')+'</small>'+planChip(r,s)+'</div>'+
+    return '<div class="undelivered" role="status"><div><b>'+esc(labelFor(s,r.who))+' · '+esc(backendName(r.source?.backend)+profileSuffix(r.source?.route))+'</b><small>'+esc(r.problem||'No answer received.')+'</small>'+planChip(r,s)+'</div>'+
       (!busy&&action?btn(action,'Retry','refresh','light'):'')+'</div>';
   }
   const visible=r.glance&&r.channel&&cast[r.who]?message({who:'narrator',time:r.time,literal:true,text:gestureLine(labelFor(s,r.who),r.glance)},s,busy):'';
@@ -59,7 +60,7 @@ export function message(r,s,busy=false,beat=null,index=0){
   const clothing=(!beat||person&&index===r.beats.findIndex(p=>p.kind==='speech'))&&r.channel!=='call'&&r.outfit&&(person||own)?'<button type="button" class="wornLabel" data-act="wardrobe:'+esc(id)+':'+esc(look)+'">'+esc(garment(s,id,look).name)+'</button>':'';
   const buy=r.shopOffer&&atShop(s)?btn('reviewBuy:'+s.log.indexOf(r),'Review purchase','bag','placeChip'):'';
   const avatar=person||own?portrait(dressed(s,id,look)):'<span class="face storyteller">'+icon('feather',24)+'</span>';
-  const label=first&&r.source?btn('receipt:'+s.log.indexOf(r),backendName(r.source.backend),'','viaModel'):'';
+  const label=first&&r.source?btn('receipt:'+s.log.indexOf(r),backendName(r.source.backend)+profileSuffix(r.source.route),'','viaModel'):'';
   const metadata=(first?'<time>'+esc(clock(r.time))+'</time>'+label:'')+(last&&s.lastReply&&s.log[s.lastReply.index]===r?ib('regenerate','refresh','Regenerate reply','retry'):'');
   const connection=motion&&first?'<span>'+esc(labelFor(s,r.who))+'</span>':r.channel==='call'?'<span class="callMark">'+icon('phone',14)+' Call</span>':r.unsent?'<span>Only you</span>':'';
   return visible+'<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(motion?'who:'+r.who:person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+connection+(r.target&&cast[r.target]?'<span>to '+esc(labelFor(s,r.target))+'</span>':'')+(who==='thought'?icon('lock',14):'')+metadata+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+(last?relationshipChip(s,r)+planChip(r,s)+placeChip(s,r)+buy:'')+'</div></article>';

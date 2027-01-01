@@ -214,9 +214,20 @@ If you see **Turn not saved**, keep the app open and choose **Save again**. This
 
 Tap the source next to a reply to open **Reply details**. For OpenRouter, look for the returned model, generation ID, usage when available and the number of earlier lines and meeting records sent. These counts tell you what was provided. The model can still misunderstand. A failed or repeated completion offers **Retry**. Check your provider activity before retrying, as a new request may cost credits.
 
+## Automatically choose between two models
+
+1. Connect the model you want for everyday creativity and conversation under **Settings → Character dialogue**. Open **Second OpenRouter model** in Settings. The picker starts on the full **Aion 3.5** (`aion-labs/aion-3.5`). You can select another model and check current pricing. If Aion 3.5 is already your regular model, choose a different regular model first or select another second model.
+2. Share your regular OpenRouter key, or choose **Use a separate key** for a second account or spending limit. Remembered keys stay on this device. If either required key is temporary, set up the second model again after restarting the app.
+3. Choose which situations should switch models. **Fights and chases** handles active threats and action. **Graphic injury** looks for serious injuries. **Adult intimacy** starts off and only applies to eligible private exchanges with adult text already enabled in the world. It changes no character boundaries or provider policies. Turn off all three switches for manual selection.
+4. Tap **Enable second model**. The local matcher uses English cues from the current event. It can miss a cue or misread a figure of speech. It ignores unsent thoughts, older memories and dialogue intended for someone else. The chosen model still receives the character context it normally needs.
+5. **Auto · 1** means the draft appears suited to the regular model. **Auto · 2** predicts the second. **Auto · 1+2** predicts different choices for an attached text and a spoken turn. The recipient and actual situation at send time determine the final choice. Tap the estimate to override it for the next dialogue request, including both halves of a mixed turn. A manually selected reply keeps that choice if you tap Retry.
+6. Tap the source on a reply or message for model details. Each speaker gets one selected model. A failed reply does not automatically switch accounts or retry. A memory lookup may still add another charge to the selected model. Replies from the second model skip the optional second-opinion check.
+
+To return to a single model, open **Settings → Second OpenRouter model → Turn off second model**. Use **Settings → Saved API keys** to forget a separate key.
+
 ## Comparing two dialogue models
 
-1. Tap **Settings → Character dialogue**. Choose **Aion 3.5 Mini** or **Skyfall 36B v2** for a roleplay model, **DeepSeek V4.1 Flash** for general chat, or **Cydonia 24B v4.1** for creative writing. Use **Search live models & prices** to check current availability. These are options, each with its own cost.
+1. Tap **Settings → Character dialogue**. Choose **Aion 3.5**, **Aion 3.5 Mini** or **Skyfall 36B v2** for a roleplay model, **DeepSeek V4.1 Flash** for general chat, or **Cydonia 24B v4.1** for creative writing. Use **Search live models & prices** to check current availability. These are options, each with its own cost.
 2. Tap **Connect OpenRouter**. Changing the selection alone sends nothing. Ask a specific question and follow up with a short one, such as “Who taught you that?” Check whether the reply makes sense given the last line and the character’s history.
 3. Tap the provider label on the latest reply. **Your part of this turn** shows the words and actions that particular character received. A call contains only what you said aloud. A text contains the literal message from the phone. Private thoughts from the scene stay on your device.
 4. To compare the same question, switch models and tap **Connect OpenRouter**, then **Regenerate** on that reply. It can cost credits. The new reply replaces the previous one in the scene and the character’s memory. Your action, the time, and dice results stay the same. Regenerating can change whether someone accepts an invitation.

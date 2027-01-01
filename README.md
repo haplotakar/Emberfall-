@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Two OpenRouter dialogue models in 0.3.31
+
+Connect a regular model in **Settings → Character dialogue**, then choose **Second OpenRouter model**. The initial second model is [Aion 3.5](https://openrouter.ai/aion-labs/aion-3.5) (`aion-labs/aion-3.5`). Mini remains a separate preset. The second model can share the regular key or use a separate credential. Android resolves remembered keys from separate Keystore-backed slots. Browser keys use the existing encrypted credential store. Profiles live on this device. No credentials go into story saves.
+
+Enable fights, graphic injury or adult intimacy individually, or turn off all three for manual use. Adult routing starts off. The local selector uses English cues in the current visible event, plus immediate danger known to the speaker. It may miss subtleties. The number in the composer estimates the choice. Tap it to choose the next model manually. A receipt records which model answered, including requests completed while the screen was closed. Separate speakers and optional memory lookups can still incur separate charges.
+
 ## Play modes and campaigns in 0.3.30
 
 Choose **Play mode** in the world wizard, on a new scene, or from the globe in an existing game. **Life & Romance** is the default for older saves. **Adventure RPG** puts the current objective above your actions. **Hybrid** leaves more room for conversation with a compact campaign control. Each timeline keeps its own choice. This setting is independent of the Standard or Blood town simulation and your romance preferences.
@@ -143,7 +149,7 @@ The map keeps stable identifiers for homes and rooms. Renaming a place, a charac
 
 For a cloud character turn the last user message contains what the character actually heard or saw. A single reference block keeps the character card, context and relevant memories separate from the live conversation. The Android foreground worker and browser use the same format, including after a memory lookup. The in-person parser checks for a change of speaker before adding dialogue to the scene or anyone’s memory.
 
-Choose **Aion 3.5 Mini**, **Skyfall 36B v2**, **DeepSeek V4.1 Flash**, **Cydonia 24B v4.1** or search for a different model. Choosing a preset fills the field. Only **Connect OpenRouter** changes the active selection. For a comparison, connect the other model and regenerate a single response. This may cost credits. It replaces the last version without replaying the turn or charging the character mana a second time.
+Choose **Aion 3.5**, **Aion 3.5 Mini**, **Skyfall 36B v2**, **DeepSeek V4.1 Flash**, **Cydonia 24B v4.1** or search for a different model. Choosing a preset fills the field. Only **Connect OpenRouter** changes the active selection. For a comparison, connect the other model and regenerate a single response. This may cost credits. It replaces the last version without replaying the turn or charging the character mana a second time.
 
 Open **Journal → Characters** and choose **Edit** for anyone in the timeline. **Voice & mannerisms** can give a person different habits when talking face to face, texting and calling. Enter an interest, a motive and a sample line. The model receives relevant details from this speaker’s card, their own memories and calendar, and their knowledge of the scene. A single turn may contain dialogue, visible action or both in any order.
 
@@ -265,6 +271,8 @@ for suite in incident-chat incident-offline incidents staged-incident story-thre
   node "test/$suite.cjs" || exit 1
 done
 ```
+
+Run `node test/dialogue-routing.cjs` to test a shared key, separate Android credential reference, overrides, a background result, a paired private text and room reply, and missing credentials. `test/dialogue-routing.test.mjs` uses a local HTTP stub to assert request counts, selected models and privacy boundaries.
 
 Run `node test/campaign.cjs PATH` with extracted 0.3.29 assets. It takes an existing timeline through a manual roll, a pause, all three play modes, a chapter decision and Rewind. `test/campaign.test.mjs` covers both endings of each story, legal moves and costs, companion presence, dice, travel, save validation and magic rules.
 

@@ -7,7 +7,7 @@ apk=Path(sys.argv[1]).resolve()
 assets=src/'dist'
 sdk=Path(os.environ['TOOLS'])
 badge=subprocess.check_output([str(sdk/'aapt2'),'dump','badging',apk],text=True)
-for required in ("application-label:'Emberfall'","name='app.fableweave'","versionName='0.3.30'","versionCode='34'","native-code: 'arm64-v8a'","launchable-activity: name='app.fableweave.Main'","minSdkVersion:'28'","targetSdkVersion:'35'","android.permission.FOREGROUND_SERVICE_SPECIAL_USE"):assert required in badge,required
+for required in ("application-label:'Emberfall'","name='app.fableweave'","versionName='0.3.31'","versionCode='35'","native-code: 'arm64-v8a'","launchable-activity: name='app.fableweave.Main'","minSdkVersion:'28'","targetSdkVersion:'35'","android.permission.FOREGROUND_SERVICE_SPECIAL_USE"):assert required in badge,required
 for permission in ('READ_CONTACTS','WRITE_CONTACTS','READ_SMS','SEND_SMS','RECEIVE_SMS','RECORD_AUDIO','CALL_PHONE','READ_PHONE_STATE','READ_CALL_LOG','WRITE_CALL_LOG'):
  assert 'android.permission.'+permission not in badge,permission
 print(badge.splitlines()[0])
@@ -27,7 +27,7 @@ with apk.open('rb') as stream,ZipFile(apk) as bundle:
  assert 'blood-notices.md' in actual
  dex=bundle.read('classes.dex')
  assert b"script-src 'self' 'wasm-unsafe-eval'" in dex and b"'unsafe-eval'" not in dex
- for token in [b'BackupFile',b'beginSave',b'savePart',b'finishSave',b'cancelSave',b'EmberNative',b'hasApiKey',b'forgetApiKey',b'saveApiKey',b'AndroidKeyStore',b'https://openrouter.ai/api/v1/images',b'input_references',b'ReplyService',b'readReply',b'startReply',b'PortraitService',b'newPicture',b'listPictures',b'readPicture',b'Emberfall']:assert token in dex,token
+ for token in [b'BackupFile',b'beginSave',b'savePart',b'finishSave',b'cancelSave',b'EmberNative',b'hasApiKey',b'forgetApiKey',b'saveApiKey',b'AndroidKeyStore',b'https://openrouter.ai/api/v1/images',b'input_references',b'ReplyService',b'readReply',b'startReply',b'startAlternateReply',b'openrouter2',b'PortraitService',b'newPicture',b'listPictures',b'readPicture',b'Emberfall']:assert token in dex,token
  r=bundle.getinfo('resources.arsc');stream.seek(r.header_offset+26)
  assert not r.compress_type and (r.header_offset+30+sum(struct.unpack('<HH',stream.read(4))))%4==0
  assert [n for n in names if n.endswith('.so')]==['lib/arm64-v8a/libember.so']

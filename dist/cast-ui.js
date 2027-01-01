@@ -5,6 +5,7 @@ import {dressed} from './wardrobe.js';
 import {portrait} from './screen.js';
 import {reviewMessages} from './continuity.js';
 import {backendName} from './conversation.js';
+import {routeReasons,isSecond} from './dialogue-routing.js';
 
 // A director can edit an absent character without summoning them into the scene.
 export function characters(s){
@@ -62,6 +63,8 @@ export function replyDetails(s,row){
  }
  const values=[
    ['Speaker',cast[id]?.name],['Source',backendName(source.backend)],
+   ['Profile',Object.hasOwn(routeReasons,source.route)?(isSecond(source.route)?'Second':'Regular')+' · '+routeReasons[source.route]:null],
+   ['Requested model',source.requested!==source.model?source.requested:null],
    ['Model',source.model],['Your part of this turn',input],['Generation ID',source.id],
    ['Tokens in the response and prompt',source.tokens],
    ['Earlier lines sent',source.lines],

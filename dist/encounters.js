@@ -128,7 +128,7 @@ export function introduce(s,c,{duration=60,announce=true,source='encounter',visi
  if(c.relation!=='stranger')p.knownName=s.name;
  for(const other of ids)if(other!==id)s.people[other].life.contacts[id]=38;
  const sc=s.scene;sc.arcs[id]='Open-ended';
- if(!p.noRomance&&sc.newRomance!==false&&sc.focus.length<(sc.dynamic==='single'?1:sc.dynamic==='triangle'?2:64))sc.focus.push(id);
+ if(source!=='mention'&&!p.noRomance&&sc.newRomance!==false&&sc.focus.length<(sc.dynamic==='single'?1:sc.dynamic==='triangle'?2:64))sc.focus.push(id);
  if(visitor){
     const pop=activePopulation(s);
     bringTownTies(s,id,visitor,linkPair,memory);
@@ -159,7 +159,7 @@ export function introduce(s,c,{duration=60,announce=true,source='encounter',visi
     }
  }
  planDay(s,cast,id);
- if(source==='contact'){
+ if(source==='contact'||source==='mention'){
    if(c.history)memory(s,id,shieldBackground(s,id,c).history,'important',null);
    p.met=c.relation!=='stranger';
    return id;

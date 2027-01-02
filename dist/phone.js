@@ -1,4 +1,5 @@
 import {waitToRead,missedCall,readWhenFree,delayedContext,availableCallbacks} from './handset.js';
+import {openingNames} from './mentioned-cast.js';
 import {playerLine} from './memory-names.js';
 import {exchangeMinutes} from './pastimes.js';
 import {hasNumber,exchangeNumber,labelFor} from './connections.js';
@@ -74,6 +75,7 @@ function firstLine(s,id,line,channel){
  heardReply(s,{id,quiet:true},row);
  const first=memory(s,id,speakerMemory(cast[id].name,row),'private',null);
  first.speaker=id;first.partner=id;
+ openingNames(s,row,[id]);
 }
 function callStatus(s,id,text){
  record(s,id,'event',text,'call');

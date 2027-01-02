@@ -51,6 +51,9 @@ export function validateExtras(s,valid,defaults=[]){
  valid(c.anime==null||validDirection(c.anime));
  valid(sc.anime==null||validDirection(sc.anime));
  valid(validBook(s));
+ valid(s.createFromNames==null||typeof s.createFromNames==='boolean');
+ for(const row of s.log)if(row.mentionedIds!=null)
+   valid(Array.isArray(row.mentionedIds)&&row.mentionedIds.length<=2&&row.mentionedIds.every(actor));
  for(const v of [c.player,...Object.values(c.cast)]){
    if(v.club)valid(member(clubs,v.club));
    if(v.section)valid(['A','B'].includes(v.section));
@@ -63,6 +66,12 @@ export function validateExtras(s,valid,defaults=[]){
  valid(validGifts(s,actor));valid(validCommunity(s,actor));
  if(s.physical!=null)valid(validPhysical(s));
  for(const [id,p] of Object.entries(s.people)){
+   if(p.mentioned!=null){
+      const x=p.mentioned;
+      valid(map(x)&&person(x.by)&&person(x.anchor)&&Number.isSafeInteger(x.at)&&x.at>=0&&x.at<=s.time&&
+        Number.isSafeInteger(x.turn)&&x.turn>=0&&x.turn<=s.turn&&['room','call','text'].includes(x.channel)&&
+        typeof x.title==='string'&&x.title.length<=40&&(x.generatedName==null||short(x.generatedName,79)));
+   }
    if(p.album!=null)valid(validAlbum(p,s));
    if(p.development!=null)valid(validGrowth(p.development));
    if(c.cast[id]?.temperament!=null)valid(validTemperament(c.cast[id].temperament));

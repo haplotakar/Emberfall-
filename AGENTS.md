@@ -46,3 +46,8 @@
 - A campaign mode chooser closes before the turn is stored. For reload tests, wait for the target playStyle and assert the matching Rewind label and turn. After restoring, check both the original and the branch.
 - Keep the automatic speaker limit separate from a manual request for one more voice. Run group-talk and room-voices with the paid and built-in preferences isolated. Stop, retry, restore and regenerate must never silently start a second job.
 - Room replies must use the original witnesses who are still present. Check the attributed last line on both model paths. A follow-up speaker shares the turn and must not receive the solo initiative instruction.
+- People heard about use introduce with source 'mention'. Keep them outside the original witnesses and scene.focus. After Regenerate check reciprocal contacts, the line’s links and an exported save, including a new-romance scene.
+- Finish held model replies before checking readSave. Pending replies are intentionally rejected on import. Use loadStory to check recovery while a job is still pending.
+- Test a first phone line on both sides of answerCall. Never apply an unheard caller’s words on ring or decline. Check a new person is offstage, then include them as an explicit guest in a same-time continuation.
+- Keep recognition aliases separate from the seeded regional name pools. Test both named and unnamed relatives against hypothetical questions, bare commands and later clarifications. Changing the pool lengths changes existing residents’ names.
+- For a fresh Blood verdict, set BLOOD_NO_VERDICT_CACHE=1 and run blood test --offline with --engine native and --engine vm. If Clang is missing from PATH, set BLOOD_CC to the Android NDK’s host clang after checking its target triple.

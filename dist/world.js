@@ -89,6 +89,10 @@ export function activity(id,t,s){
   }
   const outing=s&&gatheringAt(s,id,t);
   if(outing)return [outing.at,outing.place,outing.title,'Meeting a group of friends.'];
+  // Learning about someone cannot summon them to the speaker’s location.
+  // Guests and actual visits above take precedence over ordinary routines.
+  if(p?.mentioned&&t>=p.mentioned.at&&t<p.mentioned.at+60)
+    return [p.mentioned.at,null,'Elsewhere','Mentioned in conversation.'];
   if(usual[1]&&hasSchool(s?.config,usual[1])&&schoolStudent(cast[id])&&!freeDay(cast[id],t)&&period(cast[id],t))
     return [usual[0],usual[1],period(cast[id],t)[1],'Following the school timetable.'];
   if(plan)return [0,plan.loc,plan.task,plan.reason];

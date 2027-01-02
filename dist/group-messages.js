@@ -1,6 +1,7 @@
 // Membership is fixed for the life of a chat. Someone joining a different
 // group should never see the transcript, receipts or photos of this one.
 import {hasNumber,labelFor} from './connections.js';
+import {recordNames} from './mentioned-cast.js';
 import {addressHints,addressRule} from './addressing.js';
 import {busyActivity,canRead,handset,canUsePhone} from './handset.js';
 import {activity,add,advance,memory} from './world.js';
@@ -87,6 +88,7 @@ export function postGroup(s,groupId,words,photo){
  if(!g||!canUsePhone(s)||!text||text.length>1200||photo&&!Object.hasOwn(s.phone.images||{},photo))throw Error('Write up to 1,200 characters for a group.');
  const row=add(s,'you',text,{channel:'text',literal:true,groupId});
  append(s,g,row,photo);
+ recordNames(s,text,'player',g.messages.at(-1).seen,true,'text',row);
  advance(s,1);
 }
 export function inviteGroup(s,groupId,place,minutes){

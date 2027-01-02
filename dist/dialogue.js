@@ -27,6 +27,7 @@ import {heritageReply,asksPlayerNature} from './heritage.js';
 import {heardPlayer,heardReply,personalContext,personalAnswer} from './inner-life.js';
 import {confidential} from './knowledge.js';
 import {lowVoice} from './room-voices.js';
+import {recordNames,replyNames} from './mentioned-cast.js';
 import {answerQuestion} from './agreements.js';
 import {selfDescription,shieldBackground,knownRoots} from './identity.js';
 import {heardWords,searchBank,memoryTerms} from './recall.js';
@@ -245,8 +246,15 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
   }
   if(!requests.viaModel&&!channel)physicalReply(s,request,here,row.beats||[{kind:'action',text:row.text}]);
   requests.push(request);
+  if(!initiative&&!shown&&!side&&spoken){
+     const line=delayed?null:s.log.findLast(x=>x.who==='you'&&x.channel===(channel||undefined));
+     recordNames(s,spoken,'player',witnesses,quiet,channel,line);
+  }
   if(!requests.viaModel)hearReply(s,request,row);
-  if(!requests.viaModel)for(const other of witnesses)exchangeMemory(s,other,heardPerformance(s,other,request,row),request);
+  if(!requests.viaModel){
+     for(const other of witnesses)exchangeMemory(s,other,heardPerformance(s,other,request,row),request);
+     replyNames(s,request,row);
+  }
 }
 export function talk(s,id,raw,requests,action=false){
   const p=s.people[id],a=canonical(raw).replaceAll('’',"'"),quiet=lowVoice.test(a);

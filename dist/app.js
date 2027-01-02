@@ -56,7 +56,7 @@ import {residence,homeOf,householdLabel} from './residences.js';
 import {applyMapChange,populateLegacy} from './map-changes.js';
 import {areaKey,areas,roomTitle} from './rooms.js';
 import {moveRoom,useModel,atDoor} from './world.js';
-import {characters,replyDetails} from './cast-ui.js';
+import {characters,replyDetails,mentionedAs} from './cast-ui.js';
 import {connected,hasPhone,canUsePhone,canShow,dial,answerCall,endCall,readThread} from './phone.js';
 import {phoneHome,openMessages,reviewMessage,attached,attach,detach} from './phone-ui.js';
 import {cast,ids,items,spots,add,advance,awayMinutes,activity,clock,day,journey,bond,present,observe,note,arrival} from './world.js';
@@ -230,7 +230,17 @@ async function readYounger(story,fresh=false){
   }catch(e){cleanup();toast('The story screen could not open. Please try again.');}
   finally{navigating=false;}
 }
-$('#panel').addEventListener('change',e=>{
+$('#panel').addEventListener('change',async e=>{
+  if(e.target.dataset.field==='createFromNames'&&s&&!busy&&!savingTurn){
+    const field=e.target,scene=s,previous=scene.createFromNames;
+    field.disabled=true;scene.createFromNames=field.checked;
+    if(!await recordTurn()){
+       scene.createFromNames=previous;field.checked=!field.checked;
+       toast('Could not save the conversation setting on this device.');
+    }
+    field.disabled=false;
+    return;
+  }
   if(e.target.id==='castAges'&&e.target.value==='teens')readYounger('',true).catch(err=>toast(err.message));
 });
 async function welcome(){
@@ -461,7 +471,7 @@ async function finishTurn(result,manual=false){
   if(result.requests.length){
     // Save each speaker's own prompt. A mixed turn can have a local reply
     // and a private text. Each generation receives only its own prompt.
-    const packed=r=>({id:r.id,incidentTag:r.incidentTag,sceneBeat:r.sceneBeat,groupId:r.groupId,stageBefore:r.stageBefore,side:r.side,circle:r.circle,index:s.log.indexOf(r.row),witnesses:r.witnesses,across:r.across,shown:r.shown,datingRequest:r.datingRequest,relationshipEdit:r.relationshipEdit,contactRequest:r.contactRequest,disclosure:r.disclosure,beside:r.beside,channel:r.channel,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,relay:r.relay,deliveredVisit:r.deliveredVisit,promiseEdits:r.promiseEdits,contactPromise:r.contactPromise,outreachReason:r.outreachReason,questionTopic:r.questionTopic,questionEdit:r.questionEdit,initiative:r.initiative,travelRequest:r.travelRequest,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
+    const packed=r=>({id:r.id,newcomers:r.newcomers,incidentTag:r.incidentTag,sceneBeat:r.sceneBeat,groupId:r.groupId,stageBefore:r.stageBefore,side:r.side,circle:r.circle,index:s.log.indexOf(r.row),witnesses:r.witnesses,across:r.across,shown:r.shown,datingRequest:r.datingRequest,relationshipEdit:r.relationshipEdit,contactRequest:r.contactRequest,disclosure:r.disclosure,beside:r.beside,channel:r.channel,prompt:r.prompt,base:r.row.text,place:r.place||s.place,room:r.room,departed:r.departed,playerPlan:r.playerPlan,beforeDecision:r.beforeDecision,relay:r.relay,deliveredVisit:r.deliveredVisit,promiseEdits:r.promiseEdits,contactPromise:r.contactPromise,outreachReason:r.outreachReason,questionTopic:r.questionTopic,questionEdit:r.questionEdit,initiative:r.initiative,travelRequest:r.travelRequest,fixed:r.fixed,enRoute:!!r.enRoute,quiet:r.quiet});
     const first=result.requests[0],second=result.requests.find(r=>r!==first&&r.channel==='text');
     const r=second&&!sessionAI?second:first;
     s.lastReply=packed(r);
@@ -693,11 +703,13 @@ function familyFor(id){
 }
 function who(id){
   const c=inCostume(dressed(s,id),garment(s,id)),p=s.people[id],here=present(s).includes(id);
-  const known=knownToPlayer(p),phone=hasNumber(s,id),name=labelFor(s,id),interest=interestLevel(s,id);
+  const known=knownToPlayer(p),heard=p.mentioned&&!known;
+  const phone=hasNumber(s,id),name=heard?c.name:labelFor(s,id),interest=interestLevel(s,id);
   const scale=interest.value==null||p.noRomance?'':'<span class="interestMeter" aria-hidden="true">'+[1,2,3,4,5].map(n=>'<i class="'+(interest.value>=n?'lit':'')+'"></i>').join('')+'</span>';
   const inPerson=here&&!s.trip&&!s.invite&&!connected(s);
   const pair=roles(s,id);
-  const info='<section class="connectionInfo">'+minor('Your relationship')+'<b>'+esc(playerStage(p,c))+'</b>'+
+  const info='<section class="connectionInfo">'+minor('Your relationship')+'<b>'+esc(heard?'Heard about':playerStage(p,c))+'</b>'+
+    (p.mentioned?minor(mentionedAs(s,id)+(heard?' · No introduction yet':'')):'')+
     (pair?minor(pair.stage+' · '+playerRole(s,id)):'')+
     (p.met||p.familiarity?'<div><span>'+esc(interest.label)+'</span>'+scale+'</div>'+minor('Romantic interest · Only you see this'):'')+
     (hasPhone(s.config)?minor(phone?'Numbers exchanged':'No phone number yet'):'')+relationshipControl(s,id)+'</section>';
@@ -721,7 +733,7 @@ function who(id){
     (here?choice('whisper:'+id,'Whisper privately','Only '+name+' hears your words.','lock',arrow)+
       (!s.trip&&selfAware(s,id)&&mayCast(s.config,c)&&c.maxMana?choice('healer:'+id,'Ask for healing','Costs '+name+' 15 MP.','drop',arrow):'')+
       (!s.trip&&selfAware(s)&&s.config.player.hidden&&!p.knowsForm?choice('confide:'+id,'Reveal your secret','Tell only '+name+' your true identity.','eye',arrow):''):'')+
-    choice('planEdit:'+id,'Make a plan','Set a time, location and activity.','hourglass',arrow)+
+    (!heard||here?choice('planEdit:'+id,'Make a plan','Set a time, location and activity.','hourglass',arrow):'')+
     namesLink('names:'+id)+
     (Object.keys(s.people).length>1?spouseButton(s,id):'')+
     circleButton('buildCircle:'+id)+
@@ -934,7 +946,7 @@ function manageWriting(action){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.48')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.49')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('writing','Unsent messages',writing.persistent?'Keep drafts on this device':'Keep drafts during this session','bookmark',arrow)+
@@ -977,7 +989,7 @@ function help(){
    '<h3>World engine</h3><p>Automatic uses Blood for larger town updates. Your current world works as it is. Choose Settings → World engine for Standard only or to see which engine handled the last update.</p>'+
    '<h3>Test this device</h3><p>Open Settings → Device test. Pick a world, population and cast size. Keep Emberfall open until you see Reload verified. The test uses a separate, temporary database. It never contacts a model or changes your saves.</p>'+
    '<h3>Room conversation</h3><p>Tap Room above the composer when two or more people are here. Talk normally or address several people by name. Each can answer you or another speaker. Built-in dialogue allows up to three replies. AI asks before each extra reply until you choose an automatic limit of two, three or four. Each model reply may cost credits. Use Whisper for privacy.</p>'+
-   '<h3>Meeting people</h3><p>Journal → Town life shows the local population. Tap a nearby stranger and choose Say hello. Learn their name before looking for them among people you know. Director view can show details that your character hasn’t learned.</p>'+
+   '<h3>Meeting people</h3><p>Open + → Characters to turn on People from conversation. Say “My friend Rika called” or ask someone about their family. Tap New character to review the card. Look under Heard about for people you haven’t met.</p><p>Journal → Town life shows the local population. Tap a nearby stranger and choose Say hello. Learn their name before looking for them among people you know. Director view can show details that your character hasn’t learned.</p>'+
    (!s||hasPhone(s.config)?'<h3>Phone</h3><p>In Phone settings, choose Follow their schedule to let people get back to you after work, class or sleep. Text only sends without ordering a reply. Use Groups to invite contacts to meet or share a photo. A dialogue model receives only the caption. Photos stay in your story and full backups.</p><p>In modern worlds, ask for a number or give someone yours in person. Starting a scene with a text or a call establishes that contact.</p><p>Choose a contact and write a private message. Everything in the phone is sent as typed. Tap Add to turn, then add words, actions or thoughts in the scene and press Send. You can also leave the scene box blank. Tap a notification to read the reply.</p><p>Tap Show below a message, choose someone nearby and confirm. Only that message becomes part of their memory. On a call, only spoken words reach the caller. Tap Hang up to return to the room.</p><p>Use Text or Call when creating a scene to choose who contacts you first. The phone is part of the story and never uses your device contacts.</p>':'')+
    '<h3>Your world</h3><p>Tap the globe for Select scene or Exit world. Every scene keeps its own progress. The book holds your journal. Tap HP and MP to see your character, or the time to wait. The plus menu has abilities, travel and dice.</p>'+
    '<p>By default, time advances with your actions. Tap the clock → Start an activity to choose a duration and companions. Watch the time remaining as you chat. Tap the activity to pause, finish or leave early.</p>'+

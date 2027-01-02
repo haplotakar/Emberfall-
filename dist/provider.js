@@ -7,6 +7,7 @@ import {perform} from './performance.js';
 import {heardReply} from './inner-life.js';
 import {followThrough} from './commitments.js';
 import {deliveredContact} from './initiative.js';
+import {replyNames} from './mentioned-cast.js';
 import {relayReply} from './visit-calls.js';
 import {useAddressNames} from './addressing.js';
 import {replyIntent} from './plans.js';
@@ -193,7 +194,11 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,deliv
   else delete row.beats;
   row.text=text;row.literal=true;row.source=source;delete row.delivery;delete row.problem;
   useAddressNames(s,r,row);
-  if(r.groupId)return deliverGroup(s,r,row,first);
+  if(r.groupId){
+    deliverGroup(s,r,row,first);
+    replyNames(s,r,row);
+    return;
+  }
   physicalReply(s,r,present(s),beats,first);
   if(delivery)applyPhoneReaction(s,r,row,delivery);
   if(row.channel==='text'){
@@ -224,6 +229,7 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,deliv
       keepImportant(p,rec,s.config.cast[id]);
     }
   }
+  replyNames(s,r,row);
 }
 export async function storyDraft(session,cfg,sc,previous,report,signal){
   if(!session)return openingNarration(cfg,sc);

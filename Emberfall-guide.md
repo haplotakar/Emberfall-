@@ -120,6 +120,13 @@ When two or more people are with you, tap **Room** above the message box. You ca
 - People can respond to each other, stay quiet or react with a gesture. An automatic exchange moves the clock once. Up to four replies can share the turn, including any extra voice you request manually. Stopping, retrying or returning during a reply won’t automatically request the next one.
 - In a public place with natural encounters enabled, try “Does anyone here know the way?” A passing resident in that area may answer when no one else is with you.
 
+Open **+ → Characters** to switch **People from conversation** on or off for this story. Natural encounters start with it on. It works on new dialogue in existing stories, including phone calls, messages and group texts.
+
+- Say “My friend Rika called.” A new friend gets a card, a schedule and a place among the people you know.
+- If Kaede says “My sister Aiko called,” look in **Heard about**. Aiko has a family link to Kaede. You still need to meet her and exchange numbers. A new name does not bring someone into the room.
+- Tap **New character** beside the line or choose **Edit** in Characters. Review details such as appearance or occupation. English phrases around a name help the app recognize people. Ambiguous names can be missed. Thoughts in parentheses stay private.
+- Creating cards runs on your device and adds no AI charge. Each line can add up to two people, with space for 64 detailed characters in a story. Regenerating a reply can remove a person introduced only by that reply. Editing their card keeps them.
+
 The app checks for repeats and some contradictions locally. Optional second opinions have a separate allowance and can share limited dialogue context with a reviewer if you choose one. Always check the source on a reply if you are unsure which model answered.
 
 In modern settings, open the phone and tap its gear. **Immediate replies** keeps the earlier behavior. **Follow their schedule** lets a busy person leave messages unread or return a call later. Advance game time to let them catch up. You choose when to get the reply or answer a callback.

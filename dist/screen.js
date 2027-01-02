@@ -30,7 +30,7 @@ import {objective} from './adventure.js';
 export function portrait(c,cls=''){
   const key=c.portrait||'';
   const src=portraitKeys.includes(key)?avatarFile(key):/^data:image\/(png|webp|jpeg);base64,/.test(key)?key:'';
-  return '<span class="face '+cls+'">'+(src?'<img alt="" src="'+src+'">':(c.generated&&(Number.isInteger(c.residentId)&&c.look||c.storyEnemy)||c.custom&&c.look&&c.worldKey?.startsWith('circle-'))?residentFace(c):icon('user',24))+'</span>';
+  return '<span class="face '+cls+'">'+(src?'<img alt="" src="'+src+'">':(c.generated&&(Number.isInteger(c.residentId)&&c.look||c.storyEnemy)||c.custom&&c.look&&(c.worldKey?.startsWith('circle-')||c.worldKey?.startsWith('mention-')))?residentFace(c):icon('user',24))+'</span>';
 }
 export function stats(s){
   const cap=s.config.player.maxMana;
@@ -58,12 +58,14 @@ export function message(r,s,busy=false,beat=null,index=0){
   const prose=beat?(motion?esc(motionText(s,r,beat)):'<q>'+esc(beat.text)+'</q>'):r.segments?r.segments.map(seg=>seg.kind==='think'?'<span class="mind">'+icon('lock',13)+' ('+esc(seg.text)+')</span>':seg.kind==='do'?'<em>'+esc(seg.text)+'</em>':esc(seg.text)).join(' '):esc(lineText(s,r)).replace(/“([^”]*)”/g,'<q>$1</q>');
   const id=own?'player':r.who,look=r.outfit||'base';
   const clothing=(!beat||person&&index===r.beats.findIndex(p=>p.kind==='speech'))&&r.channel!=='call'&&r.outfit&&(person||own)?'<button type="button" class="wornLabel" data-act="wardrobe:'+esc(id)+':'+esc(look)+'">'+esc(garment(s,id,look).name)+'</button>':'';
+  const newcomers=last&&r.mentionedIds?r.mentionedIds.filter(k=>s.config.cast[k]).map(k=>
+    btn('who:'+k,'New character · '+s.config.cast[k].name,'group','placeChip')).join(''):'';
   const buy=r.shopOffer&&atShop(s)?btn('reviewBuy:'+s.log.indexOf(r),'Review purchase','bag','placeChip'):'';
   const avatar=person||own?portrait(dressed(s,id,look)):'<span class="face storyteller">'+icon('feather',24)+'</span>';
   const label=first&&r.source?btn('receipt:'+s.log.indexOf(r),backendName(r.source.backend)+profileSuffix(r.source.route),'','viaModel'):'';
   const metadata=(first?'<time>'+esc(clock(r.time))+'</time>'+label:'')+(last&&s.lastReply&&s.log[s.lastReply.index]===r?ib('regenerate','refresh','Regenerate reply','retry'):'');
   const connection=motion&&first?'<span>'+esc(labelFor(s,r.who))+'</span>':r.channel==='call'?'<span class="callMark">'+icon('phone',14)+' Call</span>':r.unsent?'<span>Only you</span>':'';
-  return visible+'<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(motion?'who:'+r.who:person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+connection+(r.target&&cast[r.target]?'<span>to '+esc(labelFor(s,r.target))+'</span>':'')+(who==='thought'?icon('lock',14):'')+metadata+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+(last?relationshipChip(s,r)+planChip(r,s)+placeChip(s,r)+buy:'')+'</div></article>';
+  return visible+'<article class="message '+(person?'npc':own?'self':'narrator')+(who==='thought'?' thought':'')+'"><button class="by" data-act="'+(motion?'who:'+r.who:person?'who:'+who:own?'player':'journal')+'" aria-label="'+esc(name)+'">'+avatar+'</button><div><div class="byline"><b>'+esc(name)+'</b>'+connection+(r.target&&cast[r.target]?'<span>to '+esc(labelFor(s,r.target))+'</span>':'')+(who==='thought'?icon('lock',14):'')+metadata+'</div>'+clothing+'<div class="prose">'+prose+'</div>'+(last?relationshipChip(s,r)+planChip(r,s)+placeChip(s,r)+buy+newcomers:'')+'</div></article>';
 }
 function askRoll(s){
   const q=s.pendingCheck;if(!q)return '';

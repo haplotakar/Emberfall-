@@ -1,3 +1,4 @@
+import {openingNames} from './mentioned-cast.js';
 import {openingColor} from './anime-direction.js';
 import {hasSchool} from './school.js';
 import {areas} from './rooms.js';
@@ -137,6 +138,7 @@ export function buildScene(cfg,options,prev=null,viaModel=false){
       const row=add(s,s.last,text,{literal:true});s.people[s.last].met=true;
       introduceByName(s,s.last,row.text);
       proposeFromOpening(s,s.last,row);
+      openingNames(s,row,present(s));
       for(const id of present(s))memory(s,id,c.name+': '+text).partner=s.last;
       if(eligible(s,s.last)&&arc.name!=='Open-ended')s.people[s.last].arcHeard=sc.title;
     }

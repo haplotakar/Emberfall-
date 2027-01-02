@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## People from conversation in 0.3.49
+
+Try “My friend Rika called” or ask a character about their family. A clear reference in speech, a call or a text can create an editable character with their own schedule. An absent person stays outside the conversation. Tap the **New character** link or open **+ → Characters → Heard about**. Hearing a name alone grants no phone number.
+
+**People from conversation** is a per-story switch in **+ → Characters**. It starts on with natural encounters. You can enable it in older stories for future conversations. Recognition runs locally and uses English phrases around names. Check inferred details in the editor. Up to two people can be added per line, within the 64-character story limit. This uses no extra model calls.
+
 ## Room conversations in 0.3.48
 
 When two or more people are present, tap **Room** above the composer. Built-in dialogue allows up to three replies by default. AI dialogue asks before each extra reply until you select an automatic limit of two, three or four. The first reply counts toward that limit. Each model speaker can cost credits. The device remembers separate choices for built-in and AI dialogue.
@@ -379,7 +385,7 @@ node test/decisions-stress.mjs
 node test/population-stress.mjs
 node test/device-benchmark.cjs
 node test/turn-benchmark.cjs
-for suite in incident-chat incident-offline incidents staged-incident story-threads group-talk room-voices room-details life-story temperament community handset relationship-map hybrid hybrid-classic home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
+for suite in incident-chat incident-offline incidents staged-incident story-threads group-talk room-voices mentioned-cast room-details life-story temperament community handset relationship-map hybrid hybrid-classic home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```

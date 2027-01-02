@@ -47,6 +47,33 @@ for(const code of new Set([...Object.keys(pools),...Object.keys(nameData)])){
  const [male,female,last]=[1,2,3].map(i=>[original?.[i],extra?.[i]].filter(Boolean).join(' ').split(/\s+/));
  catalog[code]={label:(original||extra)[0],male,female,last};
 }
+// Reuse the world builder's dictionaries for informal speech. Build the
+// index once on first use, without changing seeded name generation.
+// Include familiar short forms and additional Japanese names for dialogue
+// only. Appending them to the seeded population lists would rename residents.
+const conversationalNames={
+ JP:{male:'Hiro Masa Nobu Yoshi Kazu Hideo Kenzo Seiji Hide Toshi Taichi Kenjiro Koichi Fuku Renzo Keiji Eiji'.split(' '),
+     female:'Aiko Satoko Keika Keiko Chieko Natsuko Hoshiko Kanna Mirai Niko Natsue Shizue Kimie Tomie Mariya Misa Yuka Naoe Natsumi'.split(' ')}
+};
+let givenNames;
+export function canonicalGiven(word){
+ if(!givenNames){
+    givenNames=new Map();
+    for(const {female,male} of [...Object.values(catalog),...Object.values(conversationalNames)])
+       for(const name of [...female,...male])givenNames.set(name.toLowerCase(),name);
+ }
+ return givenNames.get(word.toLowerCase());
+}
+// A spoken name can already exist in the current regional bank. Only use
+// an unambiguous entry as a hint. All generated details remain editable.
+export function nameHint(cfg,anchor,name){
+ const style=styleFor(cfg,anchor),bank=catalog[style],extra=conversationalNames[style];
+ const parts=name.trim().split(/\s+/);
+ const given=bank.last.includes(parts[0])&&parts.length>1?parts[1]:parts[0];
+ const female=bank.female.includes(given)||!!extra?.female.includes(given);
+ const male=bank.male.includes(given)||!!extra?.male.includes(given);
+ return female!==male?(female?'Female':'Male'):undefined;
+}
 function originFor(race){
  if(['Oni','Kitsune'].includes(race))return 'JP';
  if(['Elf','Dark elf','Half-elf','Spirit','Fae','Angel','Merfolk','Celestial'].includes(race))return 'spirit';

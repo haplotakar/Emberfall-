@@ -1,3 +1,4 @@
+@import url(./atlas.css);
 :host{
  --ink:#fff6ec;--muted:#bac0d3;--gold:#ffdda6;--pink:#ffbed5;--paper:#1c2030;
  --hair:#383d50;--deep:#11141f;--accent:#2e2638;--sky:#aadcf6;--title:Lora,Georgia,serif;

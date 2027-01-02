@@ -4,6 +4,7 @@ import {builtInPart} from './incident-cast.js';
 import {mobileAction} from './handset-ui.js';
 import {showNetwork} from './network-ui.js';
 import {townMap} from './town-map.js';
+import {openStreets} from './streets.js';
 import {leadLink,threadsAction} from './thread-ui.js';
 import {incidentAction,incidentLink} from './incident-ui.js';
 import {eventLink} from './event-options.js';
@@ -799,6 +800,7 @@ function travelPanel(){
   panel('Travel',(t?'<h3>'+esc(townInfo(c,currentTown(s)).region)+'</h3>'+minor(t.season+' · '+travelMode(c)+' · Day '+day(s.time)+' · '+clock(s.time)):'')+
     (atDoor(s)&&!present(s).some(id=>homeOf(c,id)===s.place)?choice('knock','Knock on the door','See if someone answers.','pin',arrow):'')+
     (t?choice('rooms','Explore here',roomTitle(s)+' · '+spots[s.place].name,'pin',arrow):'')+
+    choice('streets','Town map','See where you are and preview a route.','map',arrow)+
     choice('places','Places & scenery','Add, edit or delete places, rooms and scenery.','pin',arrow)+
     (t?choice('towns','Towns & cities','Visit a different community or create one.','world',arrow):'')+
     (present(s).length?choice('travelWith','Travel together','Ask someone nearby to join you.','group',arrow):'')+
@@ -842,7 +844,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.41')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.42')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
@@ -987,8 +989,8 @@ async function route(key){
     ending=true;controller?.abort();return;
   }
   if(busy&&a!=='close')return toast('Finish or stop the current reply first.');
-  if(s&&connected(s)&&['go','towns','newTown','createTown','approach','pastime','pastimeAction','walkRoom','newRoom','saveRoom','meet','travel','travelWith','road','wait','rest','until','waitFor','to','whisper','roll','work','magic','spell','dice','item','buy','give','dial','healer','confide','nature','reviewBuy','wardrobe','author','change','playerEdit','tip','shopOutfit','closet','places','sites','address','knock','editRooms'].includes(a))return toast('Finish your call first.');
-  if((s?.trip||s?.invite)&&['go','towns','newTown','createTown','approach','pastime','pastimeAction','waitVisit','recordVisit','saveVisit','planEdit','savePlan','planCancel','dropPlan','rooms','walkRoom','newRoom','saveRoom','wait','until','waitFor','rest','work','item','give','buy','meet','author','change','playerEdit','magic','spell','healer','confide','nature','roll','dice','actions','travel','scene','startScene'].includes(a)){close();$('#story').scrollTop=$('#story').scrollHeight;return toast(s.invite?'Choose Yes or No on the invitation.':'Finish this journey first.');}
+  if(s&&connected(s)&&['go','streets','towns','newTown','createTown','approach','pastime','pastimeAction','walkRoom','newRoom','saveRoom','meet','travel','travelWith','road','wait','rest','until','waitFor','to','whisper','roll','work','magic','spell','dice','item','buy','give','dial','healer','confide','nature','reviewBuy','wardrobe','author','change','playerEdit','tip','shopOutfit','closet','places','sites','address','knock','editRooms'].includes(a))return toast('Finish your call first.');
+  if((s?.trip||s?.invite)&&['go','streets','towns','newTown','createTown','approach','pastime','pastimeAction','waitVisit','recordVisit','saveVisit','planEdit','savePlan','planCancel','dropPlan','rooms','walkRoom','newRoom','saveRoom','wait','until','waitFor','rest','work','item','give','buy','meet','author','change','playerEdit','magic','spell','healer','confide','nature','roll','dice','actions','travel','scene','startScene'].includes(a)){close();$('#story').scrollTop=$('#story').scrollHeight;return toast(s.invite?'Choose Yes or No on the invitation.':'Finish this journey first.');}
   if(s?.pendingCheck&&!['home','worlds','selectScene','saves','load','rollCheck','manualRoll','enterRoll','cancelRoll','close','art','who','player','mind','help','nearby','journal','notes','export','compactSave'].includes(a)){close();return toast('Roll the die or cancel the action first.');}
   switch(a){
     case 'camp':return campaignPanel(s,key,{change:storyChoice,send,latest:()=>s});
@@ -1300,6 +1302,7 @@ async function route(key){
     case 'newTown':return createTownPanel(s);
     case 'createTown':return storyChoice(createTown);
     case 'travel':travelPanel();break;
+    case 'streets':return openStreets(s,k);
     case 'go':if(k===s.place){close();return;}return s.config.atlas?send({text:'Go to '+spots[k].name,mode:'do',routeKey:k}):doIt('Walk to '+spots[k].name);
     case 'pastime':return pastimePanel(s);
     case 'pastimeAction':return storyChoice(next=>controlPastime(next,k));

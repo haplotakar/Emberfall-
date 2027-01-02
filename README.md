@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Town map in 0.3.42
+
+**Travel → Town map** shows the locations in a saved town. Zoom, pan or pick a named destination to preview a route, picture and arrival time. **Travel together** opens the same map with the invitation step. Old addresses keep their coordinates. Several places can share an address. Each town has a separate view. Offline stories have a **Campus map** or **Local map**.
+
+Run `node test/atlas.test.mjs` for geography and large maps, `node test/atlas.cjs` for routes and invitations and `node test/stories.cjs` for campus travel. Pass the extracted 0.3.41 assets to the first mobile test to exercise an older save.
+
 ## Teen cast in 0.3.41
 
 Under **New world → Character ages**, choose a peer cast aged 13–17. These stories share the main app’s library screen. Their IndexedDB database, choices, cast validation, dialogue and rewind records are separate. Existing adult worlds do not change. Teen stories use an authored offline dialogue book and have no external model path. No moderation of arbitrary user text is claimed. Use fictional names.

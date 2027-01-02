@@ -353,6 +353,17 @@ Expand **What they know** for the evidence behind a belief. Seeing unusual magic
 
 For privacy, choose **Whisper**, use your in-world phone or keep a thought in parentheses in the scene composer. An actual text goes through as typed. To let a friend pass on a particular piece of news, try **“You can tell everyone that the club opens Friday.”** In a later conversation, they can tell one trusted person. That person hears a rumor and cannot spread it further through the simulation. Ordinary private messages are never mined for gossip.
 
+## Look around town
+
+Choose **Travel → Town map**. The map shows your story’s geography, even when you use the name of a real city. You can explore without advancing the clock.
+
+1. The red marker shows where you are. Drag to pan, use **+** and **−** to zoom, tap the folded map to see every destination, or tap the compass to find yourself.
+2. Tap a marker or choose a place by name. A number groups several stops. Use the names below the map to pick one. You can switch towns at the top.
+3. Check the picture, trip time and arrival clock. The dotted line shows a route within one town. Tap **Travel here** when you’re ready.
+4. To invite someone nearby, choose **Travel → Travel together**, pick a person, then open **Town map**. Tap **Invite**, review the way you’ll travel, then answer **Yes** or **No**. You can still talk during the trip.
+
+In a teen story, choose **Travel → Campus map** or **Local map**. Tap **See destination** to see friends and events there before leaving.
+
 ## Edit or delete a place you already made
 
 Choose **Travel → Places & scenery**. You can also get there from the globe menu or World rules during setup. On larger maps, search for a name or resident.

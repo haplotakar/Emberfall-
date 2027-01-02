@@ -88,6 +88,7 @@ export function bindTrip(s){
 export function travelTogether(s,id){
  const c=s.config;
  panel('Travel together','<h3>'+esc(labelFor(s,id))+'</h3>'+line('Choose a destination. You’ll confirm how to travel next.')+
+   choice('streets:'+id,'Town map','Choose a place together.','map',icon('chev',18))+
    (c.atlas?choice('rooms:'+id,'Walk somewhere here',spots[s.place].name,'pin',icon('chev',18)):'')+
    Object.keys(spots).filter(k=>k!==s.place).map(k=>choice('road:invite:'+id+':'+k,spots[k].name,travelTime(c,s.place,k)+' min by your usual route','pin',icon('chev',18))).join('')+
    (c.atlas?field('newDestination','Or name a new place','','maxlength=64 placeholder="Silver Lantern Café"')+btn('road:invite:'+id+':new','Suggest a new place','plus','secondary'):''),'','who:'+id);

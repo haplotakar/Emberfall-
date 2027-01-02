@@ -299,6 +299,16 @@ In person, tap their profile → **Ask for number** or **Give my number**. They 
 
 Text someone who is in the same room. Their response may include a visible reaction, like a smile, or they can answer aloud. Bystanders can see what happens without reading a private text. Use **Show** when you want someone else to read it.
 
+## Recover an unsent message
+
+If the screen reloads, reopen the same scene. Your message comes back in **Say**, **Do** or **Think**, just as you left it. Starting a call sets aside the room draft. Hanging up discards the call draft and brings the room draft back.
+
+A private text stays in its contact’s thread. A group draft stays with its group. After you reopen a story, review the text and choose **Add to turn** again before sending it alongside a scene message. Nothing is sent automatically.
+
+- **Settings → Unsent messages → Keep after closing the app** keeps drafts in local app storage across restarts. They can include private thoughts. Anyone who can open the app can read them.
+- **Use this session only** removes the persistent copies and keeps this session’s writing. You can also clear drafts in the current scene or in all regular stories. This leaves setup drafts and sent messages alone.
+- **Saving turn…** means the game is recording your action. If it cannot save, stay in the app, free up storage and tap **Save again**. This retries just the save. A model reply that was never requested still needs **Retry** afterward.
+
 ## Talking to two people in one turn
 
 1. Tap the phone at the top of the scene. Pick a name in **Messages**. Write **Meet me under the clock at eight.** Everything in this box is part of your text, including stars and parentheses.
@@ -309,7 +319,7 @@ Text someone who is in the same room. Their response may include a visible react
 
 **Calls** work like written dialogue. Use the call button beside a contact, or answer or decline an incoming call. Only spoken words reach the caller. Tap **Hang up** when you are done. The phone does not move characters into the room. Open the **Calls** tab for recent calls.
 
-This is a fictional phone. Real contacts, your microphone and your device’s messaging app are never used. Phone history follows a continued scene, with up to 520 recent texts and call records. A fresh timeline has its own phone. Unsent drafts are temporary. Backups can contain messages. If OpenRouter is enabled, speaking and texting in one turn can create two separately billed replies, each with its own optional memory lookup.
+This is a fictional phone. Real contacts, your microphone and your device’s messaging app are never used. Phone history follows a continued scene, with up to 520 recent texts and call records. A fresh timeline has its own phone. Drafts stay in this app session unless you opt into saving them on this device. Backups can contain messages. If OpenRouter is enabled, speaking and texting in one turn can create two separately billed replies, each with its own optional memory lookup.
 
 ## Making and keeping plans
 

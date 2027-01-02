@@ -42,6 +42,13 @@ const assert=require('node:assert/strict');
  await hit('phone');await hit('sms:guest0');await hit('showText:2');await check();await hit('chooseViewer:2:guest1');await check();
  assert.doesNotMatch(await p.locator('#panel').innerText(),/Take a look/);
  await hit('close');await hit('phone');await hit('dial:guest0');await check();
- await hit('hangup');assert.equal(await p.locator('.inCall').count(),0);assert.deepEqual(errors,[]);
+ await p.locator('.inCall').waitFor();
+ await hit('hangup');
+ await p.locator('.inCall').waitFor({state:'detached'});
+ const connected=await p.evaluate(async()=>{
+   const db=await import('./store.js');
+   return !!(await db.loadStory('edge')).phone.active;
+ });
+ assert.equal(connected,false);assert.deepEqual(errors,[]);
  console.log('64 contacts, contact search, literal markup, 1,800-character texts, phone keyboard anchoring, preview privacy and 9 screen sizes pass.');await browser.close();
 })().catch(e=>{console.error(e,errors);process.exit(1)});

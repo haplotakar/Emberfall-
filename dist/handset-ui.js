@@ -8,10 +8,9 @@ import {canUsePhone,hasPhone} from './phone.js';
 import {contactName,handset,canRead,timing,tickPhone,setAlias} from './handset.js';
 import {newChat,groupById,readGroupThread,postGroup,inviteGroup,groupPlaces,groupLimits} from './group-messages.js';
 import {sendOnly,sendPicture,photoJPEG,albumSize} from './phone-photos.js';
-import {launch,phoneHead,phoneTabs,phoneHome,openMessages,clearDraft,photoView,displayedCaption} from './phone-ui.js';
+import {launch,phoneHead,phoneTabs,phoneHome,openMessages,detach,photoView,displayedCaption} from './phone-ui.js';
+import {writing,directKey,groupKey} from './drafts.js';
 const get=key=>$('[data-field="'+key+'"]').value;
-const drafts=new Map();
-const threadKey=(s,g)=>s.id+'/'+g.id;
 const optionsButton=()=>ib('mobile:options','settings','Phone settings');
 const chatLink=id=>'mobile:chat:'+id;
 function section(s,title,back,content,submit,label,glyph='check'){
@@ -61,7 +60,7 @@ function meetup(s,g){
     (q.until>s.time?'<small>Travel there from your scene.</small>':'')+'</div>';
 }
 function chat(s,g,ai){
- const key=threadKey(s,g),names=g.members.map(id=>contactName(s,id)).join(', '),send=canUsePhone(s);
+ const key=groupKey(s,g),names=g.members.map(id=>contactName(s,id)).join(', '),send=canUsePhone(s);
  const blocks=g.messages.map(m=>{
    const own=m.who==='you',people=m.seen.filter(id=>id!==m.who).map(id=>contactName(s,id));
    const read=people.length?'Read by '+people.join(', '):own?'Sent':'';
@@ -78,7 +77,7 @@ function chat(s,g,ai){
  launch(phoneHead(s,head,'mobile:groups',ib('mobile:people:'+g.id,'group','View members'))+
    '<div class="smsHistory" tabindex="0" aria-label="Group messages">'+(blocks||'<div class="chatEmpty"><b>'+esc(g.title)+'</b><small>You, '+esc(names)+'</small></div>')+
    meetup(s,g)+choose+'</div>'+
-   (send?'<div class="smsCompose"><textarea id="smsInput" aria-label="Group text" rows="1" maxlength="1200" placeholder="Message the group…">'+esc(drafts.get(key)||'')+'</textarea>'+
+   (send?'<div class="smsCompose"><textarea id="smsInput" aria-label="Group text" rows="1" maxlength="1200" placeholder="Message the group…">'+esc(writing.read(key)?.text||'')+'</textarea>'+
      '<div class="smsFooter">'+ib('mobile:photo:group:'+g.id,'picture','Send photo')+
      (invite?btn('mobile:meet:'+g.id,'Invite','pin','sendOnly'):'')+
      btn('mobile:post:'+g.id,'Send','send','primary')+'</div></div>':'<div class="phoneHint">Finish your current action to text.</div>'));
@@ -86,7 +85,7 @@ function chat(s,g,ai){
  if(field){
    field.oninput=()=>{
      field.style.height='auto';field.style.height=Math.min(116,field.scrollHeight)+'px';
-     drafts.set(key,field.value);
+     writing.put(key,field.value);
      $('[data-act="mobile:post:'+g.id+'"]').disabled=!field.value.trim();
      end();
    };
@@ -136,11 +135,11 @@ function picture(s,type,id){
    reader.readAsDataURL(file);
  };
 }
-export async function mobileAction(s,key,{ai,save,change,send,latest,redraw}){
+export async function mobileAction(s,key,{ai,save,change,send,latest,redraw,blocked}){
  if(!s||!hasPhone(s.config))return;
  const [,op,k,id]=key.split(':'),g=groupById(s,k);
  const backTo=async(groupId,actor)=>{
-    const t=latest();if(!t||t.id!==s.id||t.pending)return;
+    const t=latest();if(!t||t.id!==s.id||t.pending||blocked())return;
     if(groupId){
        const next=groupById(t,groupId);if(!next)return;
        if(readGroupThread(next))await save();
@@ -175,10 +174,15 @@ export async function mobileAction(s,key,{ai,save,change,send,latest,redraw}){
    }
    case 'drop':case 'post':{
      const words=$('#smsInput').value;
-     await change(next=>op==='drop'?sendOnly(next,k,words):postGroup(next,k,words));
+     const address=op==='drop'?directKey(s,k):groupKey(s,g);
+     await change(next=>{
+       const result=op==='drop'?sendOnly(next,k,words):postGroup(next,k,words);
+       if(result!==false)writing.consumeAfterSave(next,address);
+       return result;
+     });
      if(latest()===s)return;
-     if(op==='post'){drafts.delete(threadKey(s,g));return backTo(k);}
-     clearDraft(s,k);redraw();return backTo(null,k);
+     if(op==='post')return backTo(k);
+     detach(s,k);redraw();return backTo(null,k);
    }
    case 'meet':if(g)return invitation(s,g);break;
    case 'invite':{

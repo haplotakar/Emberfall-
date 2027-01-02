@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Unsent messages in 0.3.44
+
+Scene and active call drafts keep their action mode and addressee through a reload. Text and group drafts stay with that conversation. A text still needs **Add to turn** or **Text only** after reopening. Under **Settings → Unsent messages** choose whether drafts survive the end of this session. The default uses session storage. Device retention uses local storage and can be turned off. The game does not separately encrypt these drafts.
+
+Run `node test/drafts.test.mjs` for storage behavior and `node test/drafts.cjs` for in-app isolation. The delayed and failed IndexedDB writes in `test/turn-save.cjs` and `test/reply-storage.cjs` cover local journeys, typing while awaiting a response and recovery without paying or traveling twice.
+
 ## Portrait library in 0.3.43
 
 Choose a portrait in the character editor to browse 129 offline pictures. These include 96 new adult portraits from six collections and 33 original choices. You can search, preview, favorite and filter pictures without spending credits. Built-in portraits use short local keys in saved worlds and character cards. Separate wardrobe artwork still takes priority while a pictured outfit is worn. The teen library keeps its separate 32 portraits.
@@ -247,7 +253,7 @@ In generated worlds, tap the area name beside **Travel** to change rooms or add 
 
 **Modern** and **Modern magic** worlds have a simulated phone. In **New scene**, open the story list to start with **Text message** or **Incoming call**. To use a phone opening alongside a quest or other story, choose the story first and set **How does it start?** to **Text** or **Call**. Select a sender or create one. Their opening line can be written by you or suggested offline.
 
-* **Messages** keeps one thread per contact. Type a literal message, choose **Add to turn**, then press the scene’s **Send** button. The scene box can be blank or contain your other words, actions and thoughts. Unsent drafts last only for the current app session. If the scene requires a roll, delivery waits for the result.
+* **Messages** keeps one thread per contact. Type a literal message, choose **Add to turn**, then press the scene’s **Send** button. The scene box can be blank or contain your other words, actions and thoughts. By default, drafts survive a reload in the same app session. If the scene requires a roll, delivery waits for the result.
 * **Show** previews one sent or received text. Choose a nearby character and confirm **Show message**. Only the selected viewer gets that new memory. The phone stores up to 520 text and call entries per timeline. Continuations retain the history. A fresh timeline starts empty.
 * **Calls** play as written dialogue. Answer, decline or call a contact yourself. During a call, plain words go to the caller. Your thoughts and actions stay on your side. **Hang up** returns to the scene. A call never moves anyone.
 * These are fictional conversations. The app requires no SMS, contacts, microphone or phone permissions. Backups can include the contents of fictional messages. Connected models receive the respective speaker’s context. When two characters reply in one turn, there can be two separately billed generations and an optional memory lookup for each. Android records the job IDs before starting work so a reopened app can collect completed replies.

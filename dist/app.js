@@ -41,7 +41,7 @@ import {operateDoor} from './hearing.js';
 import {roomSound,earshot,useLabel} from './house.js';
 import {keepBedrooms,sleepingPlan} from './bedrooms.js';
 import {isAddress,placeKind,playerHome} from './map.js';
-import {$,esc,btn,ib,choice,icon,panel,close,toast,area,sel,field,toggle,readFields,pickFile,arr} from './ui.js';
+import {$,esc,btn,ib,choice,icon,panel,panelAlert,close,toast,area,sel,field,toggle,readFields,pickFile,arr} from './ui.js';
 import {contactPace,currentContact,passContact} from './initiative.js';
 import {promiseLink,promisesAction} from './commitments-ui.js';
 import {planLink,plansAction,waitButton} from './plans-ui.js';
@@ -98,17 +98,31 @@ import {checkpoints,readSave,list,save,worldCast,withWorldCast,getPref,setPref,l
 import {speciesOf,spellCost,knowsNature,mayCast} from './magic.js';
 import {wizard,makeAction,incomingImage} from './maker.js';
 import {respond,replaceLine,native,receivePic,startDownload,illustration,applyPicture} from './provider.js';
-let controller,ending=false,heldScene=null;
+import {writing,composerKey,directKey} from './drafts.js';
+let controller,ending=false,savingTurn=false;
+function sizeInput(){
+  const box=$('#input');
+  box.style.height=box.value?'auto':'';
+  if(box.value)box.style.height=box.scrollHeight+'px';
+}
+function writeInput(){
+  if(s&&!writing.put(composerKey(s),$('#input').value,mode,target))warnDraft();
+}
+let warned=false;
+function warnDraft(){
+  if(!warned)toast('Draft kept in memory only. Device storage is unavailable.');
+  warned=true;
+}
+function restoreInput(scene){
+  const draft=writing.read(composerKey(scene));
+  mode=draft?.mode||'say';target=draft?.target||null;
+  $('#input').value=draft?.text||'';sizeInput();
+}
 function callTransition(prev,next){
-  const before=connected(prev)?.mode==='call',after=connected(next)?.mode==='call';
-  if(before===after)return;
-  const input=$('#input');
-  if(after)heldScene={id:prev.id,text:input.value,mode,target};
-  const draft=!after&&heldScene?.id===next.id?heldScene:null;
-  input.value=draft?.text||'';input.style.height='';
-  if(input.value)input.dispatchEvent(new Event('input'));
-  target=draft?.target||null;mode=draft?.mode||'say';
-  if(!after)heldScene=null;
+  const oldKey=composerKey(prev);
+  if(oldKey===composerKey(next))return;
+  if(connected(prev)?.mode==='call')writing.consumeAfterSave(next,oldKey);
+  restoreInput(next);
 }
 const mapUndos=new WeakSet();
 let s=null,mode='say',target=null,busy=false,undo=null,sessionAI=null,stored=true;
@@ -118,6 +132,7 @@ async function commit(prior=null,change=null,quiet=false){
   scene.savedAt=Date.now();
   try{
     await save(scene,prior,change);
+    writing.saved(scene);
     if(s===scene)stored=true;
     return true;
   }catch(e){
@@ -126,6 +141,25 @@ async function commit(prior=null,change=null,quiet=false){
     console.error(e);
     return false;
   }
+}
+
+// Only show arrivals once their transaction finishes. Guard touch events,
+// keyboard submissions and Android Back while the earlier view is on screen.
+async function recordTurn(prior=null,change=null){
+  const app=$('#app'),notice=$('#savingTurn');
+  savingTurn=true;app.setAttribute('aria-busy','true');
+  const timer=setTimeout(()=>{notice.hidden=false;},220);
+  try{return await commit(prior,change,true);}
+  finally{
+    clearTimeout(timer);notice.hidden=true;
+    app.removeAttribute('aria-busy');savingTurn=false;
+  }
+}
+async function recordLocal(prior=null,change=null,render=true){
+  const ok=await recordTurn(prior,change);
+  if(!ok)holdTurn(prior,[],{change});
+  if(render||!ok)draw();
+  return ok;
 }
 
 // A failed initial write has a checkpoint to preserve but no provider job.
@@ -137,11 +171,11 @@ function acknowledge(keys){
     try{native()?.ackReply?.(id);}catch{console.warn('Saved the reply but could not clear the finished job.');}
   }
 }
-function holdTurn(prior,keys){
-  unsavedTurn={prior,keys};
+function holdTurn(prior,keys,local=null){
+  unsavedTurn={prior,keys,local};
   $('#toast').hidden=true;
   $('#saveProblem strong').textContent=keys.length?'Reply not saved':'Turn not saved';
-  $('#saveProblem p').textContent=keys.length?
+  $('#saveProblem p').textContent=local?'Keep this screen open. Save again to keep this turn without repeating the action.':keys.length?
     'Keep this screen open. Saving again won’t request another reply.':
     'No request was sent. Save your turn first, then choose Retry for a reply.';
   $('#app').classList.add('saveBlocked');
@@ -149,10 +183,10 @@ function holdTurn(prior,keys){
 }
 async function saveAgain(){
   if(!unsavedTurn||navigating||busy)return;
-  const {prior,keys}=unsavedTurn,button=$('#saveProblem .primary');
+  const {prior,keys,local}=unsavedTurn,button=$('#saveProblem .primary');
   navigating=true;button.disabled=true;button.textContent='Saving…';
   try{
-    if(!await commit(prior,null,true)){
+    if(!await commit(prior,local?.change||null,true)){
       $('#saveProblem p').textContent='Storage is unavailable. Free up space or export a backup before leaving.';
       return;
     }
@@ -214,7 +248,7 @@ async function goHome(){
     await commit();
     if(!stored)return;
     if(hasPhone(s.config))detach(s);
-    nextModel='';s=null;target=null;undo=null;mode='say';lastHidden=null;shared=null;heldScene=null;
+    nextModel='';s=null;target=null;undo=null;mode='say';lastHidden=null;shared=null;
     $('#input').value='';$('#input').style.height='';
     close();await welcome();
     for(const part of ['#story','#location','#side','#connection','#attached','#target','#suggestions'])$(part).replaceChildren();
@@ -318,12 +352,13 @@ async function deliver(r,resuming){
     if(r.follow)r.follow.job=uid();
   }
   const keys=[key,...(r.follow?[r.follow.job]:[])];
-  s.pending=key;draw();
+  s.pending=key;
   const savePoint=resuming||r.started?null:undo;
   for(const request of requests)request.started=true;
   // A resumed job already has a durable ID. We may collect that result
   // even if the device is full, but never start a fresh job on a failed save.
-  const ready=await commit(savePoint,null,true)||resuming;
+  const ready=await recordTurn(savePoint)||resuming;
+  if(ready)draw();
   const run=async(request,i)=>{
     if(!ready)throw Error('Reply not requested.');
     const id=keys[i];
@@ -380,21 +415,27 @@ async function continueGroup(id,automatic=false){
     return finishTurn(turn);
   }catch(e){draw(false);toast(e.message);}
 }
-async function send(turn){
-  if(busy||unsavedTurn)return;
+async function send(turn,fromComposer=false){
+  if(busy||unsavedTurn||savingTurn||navigating||!s)return;
   if((!turn.text.trim()&&!turn.sms&&!turn.show&&!turn.lead)||s.pendingCheck||s.invite||connected(s)?.mode==='ring')return;
   let result;
   try{result=stageTurn(s,turn,Math.random,!!sessionAI);}catch(e){toast(e.message);return;}
-  if(turn.sms)detach(s,true);
+  if(turn.sms){
+    writing.consumeAfterSave(result.s,directKey(s,turn.sms.id));
+    detach(s);
+  }
   if(turn.customMove)setMove(s);
   if(s.incident&&!turn.show&&!turn.lead&&!turn.incident&&!turn.thread&&turn.text.trim())target=null;
-  if(!turn.show&&!turn.lead&&!turn.incident&&!turn.thread&&!turn.campaign){$('#input').value='';$('#input').style.height='';}
+  if(fromComposer){
+    writing.consumeAfterSave(result.s,composerKey(s));
+    $('#input').value='';sizeInput();
+  }
   close();
-  if(result.waiting){s=result.s;draw();await commit();return;}
+  if(result.waiting){s=result.s;await recordLocal();return;}
   return finishTurn(result);
 }
 async function storyChoice(fn,label,relationship=false,opening=false){
-  if(!s||s.pendingCheck||busy||navigating||unsavedTurn)return;
+  if(!s||s.pendingCheck||busy||navigating||unsavedTurn||savingTurn)return;
   const next=snapshot(s);
   try{
     useModel(next,sessionAI);
@@ -428,10 +469,8 @@ async function finishTurn(result,manual=false){
     s.lastReply.started=true;
   }
   const extra=!sessionAI&&s.lastReply?.circle&&automaticSpeaker(s);
-  if(!extra)draw();
-  await commit(result.automatic?null:undo,result.change||null);
-  if(extra&&stored)return continueGroup(extra,true);
-  if(extra)draw();
+  const ok=await recordLocal(result.automatic?null:undo,result.change||null,!extra);
+  if(extra&&ok)return continueGroup(extra,true);
 }
 function nearby(){
   const people=present(s);
@@ -842,11 +881,41 @@ function waitPanel(){
     choice('rest','Rest for 8 hours','Restore health and mana. Other people carry on while you sleep.','moon',arrow)+
     minor('Time pauses between messages. You can change what happens while the app is closed in Settings.'),'','actions');
 }
+function draftPanel(){
+  panel('Unsent messages',
+    '<h3>'+esc(writing.persistent?'Keep on this device':'This session only')+'</h3>'+
+    minor('Keep unfinished messages through a reload. Each scene, active phone call, contact and group has a separate draft. Hanging up ends the call draft.')+
+    minor('Drafts can include private thoughts. They stay out of story backups, character memories and model requests. You choose when to attach or send them.')+
+    (writing.persistent?minor('Anyone with access to this app can read drafts. Turn this off to clear the persistent copies and keep writing in this session.'):
+      minor('To recover writing after closing the app, save drafts in local app storage. They are not separately encrypted.'))+
+    btn('writing:toggle',writing.persistent?'Use this session only':'Keep after closing the app','bookmark','secondary')+
+    (s?btn('writing:scene','Clear this scene’s drafts','trash','light'):'')+
+    btn('writing:all','Clear drafts in all scenes','trash','light'),'','settings');
+}
+function manageWriting(action){
+  if(!action)return draftPanel();
+  if(action==='toggle'){
+    const ok=writing.keep(!writing.persistent);
+    draftPanel();
+    if(!ok)panelAlert('Could not update all draft storage. Check free space or clear drafts.');
+    return;
+  }
+  const full=action==='all'||action==='confirmAll';
+  if(!full&&!s)return;
+  if(action==='scene'||action==='all')return panel('Clear unsent messages?',
+    minor('This removes scene, call, group and private text drafts '+(full?'across all regular stories.':'in this scene.')+' Sent messages and unfinished world setup stay.'),
+    btn('writing','Cancel','','secondary')+btn('writing:'+(full?'confirmAll':'confirmScene'),'Clear drafts','trash','danger'),'writing');
+  const ok=writing.clear(full?undefined:s.id);
+  if(s){detach(s);restoreInput(s);draw(false);}
+  draftPanel();
+  if(!ok)panelAlert('Could not clear all drafts on this device.');
+}
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.43')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.44')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
+    choice('writing','Unsent messages',writing.persistent?'Keep drafts on this device':'Keep drafts during this session','bookmark',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
     choice('deviceTest','Device test','Compare town engines on this device.','clock',arrow)+
     choice('trial:open','Try a portrait','Krea 2 via OpenRouter · no world required.','eye',arrow)+
@@ -973,6 +1042,7 @@ function checkpointLabel(point){
 }
 async function route(key){
   let [a,k]=key.split(':');
+  if(savingTurn)return;
   if(a==='saveAgain')return saveAgain();
   if(unsavedTurn&&!['export','compactSave','close'].includes(a))return $('#saveProblem .primary').focus();
   if(a==='studio')return studioAction(k,key.split(':')[2]);
@@ -993,8 +1063,9 @@ async function route(key){
   if((s?.trip||s?.invite)&&['go','streets','towns','newTown','createTown','approach','pastime','pastimeAction','waitVisit','recordVisit','saveVisit','planEdit','savePlan','planCancel','dropPlan','rooms','walkRoom','newRoom','saveRoom','wait','until','waitFor','rest','work','item','give','buy','meet','author','change','playerEdit','magic','spell','healer','confide','nature','roll','dice','actions','travel','scene','startScene'].includes(a)){close();$('#story').scrollTop=$('#story').scrollHeight;return toast(s.invite?'Choose Yes or No on the invitation.':'Finish this journey first.');}
   if(s?.pendingCheck&&!['home','worlds','selectScene','saves','load','rollCheck','manualRoll','enterRoll','cancelRoll','close','art','who','player','mind','help','nearby','journal','notes','export','compactSave'].includes(a)){close();return toast('Roll the die or cancel the action first.');}
   switch(a){
+    case 'writing':return manageWriting(k);
     case 'camp':return campaignPanel(s,key,{change:storyChoice,send,latest:()=>s});
-    case 'mobile':return mobileAction(s,key,{ai:!!sessionAI,change:storyChoice,send,latest:()=>s,redraw:()=>draw(false),save:async()=>{draw(false);await commit();}});
+    case 'mobile':return mobileAction(s,key,{ai:!!sessionAI,change:storyChoice,send,latest:()=>s,blocked:()=>!!unsavedTurn,redraw:()=>draw(false),save:async()=>{draw(false);await commit();}});
     case 'phone':if(s&&hasPhone(s.config))return phoneHome(s,k,!!sessionAI);break;
     case 'sms':{
       if(!s||!hasNumber(s,k))return toast('Exchange numbers first.');
@@ -1106,11 +1177,11 @@ async function route(key){
     case 'cancelRoll':{
       const q=s.pendingCheck;if(!q)break;
       delete s.pendingCheck;
-      if(q.turn.campaign){close();draw();await commit();break;}
+      if(q.turn.campaign||$('#input').value){close();await recordLocal();break;}
       mode=q.turn.mode;target=q.turn.target;
       setMove(s,q.turn.customMove);
       if(q.turn.sms)attach(s,q.turn.sms.id,q.turn.sms.text);
-      $('#input').value=q.turn.text;close();draw();await commit();break;
+      $('#input').value=q.turn.text;close();sizeInput();writeInput();await recordLocal();break;
     }
     case 'replaceDraft':
       panel('Start another world?',minor('You have one unfinished setup. Starting another world will replace that draft. Your saved stories will stay intact.'),btn('resumeSetup','Resume setup','','secondary')+foot('create','New world','plus'));break;
@@ -1159,15 +1230,25 @@ async function route(key){
           s.config=cfg;s.name=cfg.player.name;s.mana=Math.min(k?s.mana:cfg.player.mana,cfg.player.maxMana);activate(cfg);
           if(k&&cfg.atlas&&['goal','base','routine','resides','homeKey'].some(f=>before[f]!==after[f]))planDay(s,cast,k);
         }
-        else if(a==='author'){undo=s;s=newState;target=s.last;mode='say';close();draw();await commit(undo);return;}
-        else {nextModel='';newState.world=uid();newState.id=uid();s=newState;$('#input').value='';$('#input').style.height='';lastHidden=null;}
-        target=null;mode='say';undo=null;close();draw();await commit(null,cfg?null:{initialCast:initialCards(s.config)});
+        else if(a==='author'){
+          undo=s;s=newState;
+          if(!$('#input').value){target=s.last;mode='say';}
+          close();await recordLocal(undo);return;
+        }else{
+          if(s)detach(s);
+          nextModel='';newState.world=uid();newState.id=uid();s=newState;
+          $('#input').value='';sizeInput();lastHidden=null;
+        }
+        // Editing a character while composing a private thought must not
+        // turn that draft into spoken dialogue.
+        if(!$('#input').value){target=null;mode='say';}
+        undo=null;close();await recordLocal(null,cfg?null:{initialCast:initialCards(s.config)});
       },a==='resumeSetup'?await getPref('setupDraft'):null);break;
     case 'weave':return mixAction(key);
     case 'episodes':if(s)return episodesAction(s,key,storyChoice);break;
     case 'mk':await makeAction(key,sessionAI,forgetKey);break;
     case 'close':close();break;
-    case 'mode':mode=k;setMode(s,mode,target,sessionAI?.type,connected(s));routePreview();break;
+    case 'mode':mode=k;writeInput();setMode(s,mode,target,sessionAI?.type,connected(s));routePreview();break;
     case 'acceptContact':case 'passContact':{
       const q=currentContact(s,present(s));
       if(!q||q.id!==k||q.at!==Number(key.split(':')[2]))return toast('That moment has passed.');
@@ -1373,7 +1454,7 @@ async function route(key){
     case 'pickmodel':native().chooseModel();break;
     case 'removeModel':panel('Remove local model?','<p>This deletes the app’s private copy. Your original file and memories are unaffected.</p>',btn('ai','Cancel','','secondary')+btn('confirmModel','Remove','','danger'));break;
     case 'confirmModel':native().removeModel();if(sessionAI?.type==='local'){selectBackend('builtin');sessionAI=null;}ai();draw(false);break;
-    case 'undo':if(undo){target=null;callTransition(s,undo);s=undo;activate(s.config);undo=null;close();draw();await commit();}break;
+    case 'undo':if(undo){target=null;callTransition(s,undo);s=undo;activate(s.config);undo=null;close();await recordLocal();}break;
     case 'load':return openSave(k);
     case 'remove':{
       const rows=await list(),entry=rows.find(e=>e.id===k);if(!entry||entry.id===s?.id)return;
@@ -1389,7 +1470,7 @@ async function route(key){
         native()?.abortReply?.(entry.pending);
         if(entry.lastReply?.follow?.job)native()?.abortReply?.(entry.lastReply.follow.job);
       }
-      await erase(k);if(s)await pickScene(s.id);else close();break;
+      await erase(k);writing.clear(k);if(s)await pickScene(s.id);else close();break;
     }
     case 'export':case 'compactSave':{
       try{exportSave(await withWorldCast(s),native(),a==='compactSave');close();}
@@ -1412,7 +1493,7 @@ async function route(key){
     case 'recover':{
       const copy=(await checkpoints(s.id))[+k];delete copy.beforeMapChange;delete copy.beforeCastChange;delete copy.beforeRelationship;delete copy.beforeAction;copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
     }
-    case 'untarget':target=null;draw(false);break;
+    case 'untarget':target=null;writeInput();draw(false);break;
   }
 }
 document.addEventListener('click',e=>{
@@ -1423,10 +1504,11 @@ $('#panel').addEventListener('cancel',e=>{e.preventDefault();close();});
 $('#panel').addEventListener('click',e=>{if(e.target===$('#panel')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientY<b.top||e.clientY>b.bottom||e.clientX>b.right)close();}});
 $('#composer').onsubmit=e=>{
   e.preventDefault();
+  if(savingTurn||navigating)return;
   if(busy){if(e.submitter===$('#send'))controller?.abort();return;}
-  send({text:$('#input').value,mode,target,sms:attached(s),customMove:mode!=='think'?moveFor(s):undefined});
+  send({text:$('#input').value,mode,target,sms:attached(s),customMove:mode!=='think'?moveFor(s):undefined},true);
 };
-$('#input').addEventListener('input',e=>{const el=e.target;el.style.height='auto';el.style.height=el.scrollHeight+'px';routePreview();});
+$('#input').addEventListener('input',()=>{sizeInput();writeInput();routePreview();});
 $('#input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!busy)$('#composer').requestSubmit();}};
 $('#panel').addEventListener('close',()=>{if(!s)welcome();});
 function openPortraitLink(){
@@ -1444,7 +1526,7 @@ async function load(copy,initialCast){
   if(!copy)return;
   nextModel='';
   if(s&&s.id!==copy.id&&hasPhone(s.config))detach(s);
-  activePopulation(copy);restoreNumbers(copy);pruneStrangers(copy);activate(copy.config);s=copy;heldScene=null;target=null;undo=null;mode='say';lastHidden=null;$('#input').value='';$('#input').style.height='';
+  activePopulation(copy);restoreNumbers(copy);pruneStrangers(copy);activate(copy.config);s=copy;undo=null;lastHidden=null;restoreInput(s);
   useModel(s,sessionAI);
   restoreHosts(s);
   const recovered=restoreTextPlans(s),promises=restorePromises(s);
@@ -1459,7 +1541,7 @@ async function load(copy,initialCast){
   // a tap, message or Android Back gesture must work immediately.
   const firstSave=commit(null,initialCast?{initialCast}:null);
   if(navigating)await firstSave;
-  close();draw();
+  close();draw();sizeInput();
   return firstSave;
 }
 window.onModelChange=(ok,info)=>{
@@ -1467,12 +1549,12 @@ window.onModelChange=(ok,info)=>{
   else panel('Local model',minor(info),foot('ai','Back'));
 };
 window.nativeNote=msg=>toast(msg);
-window.tryBack=()=>{if(reader)return reader.tryBack();const roll=document.querySelector('.diceStage');if(roll){roll.click();return true;}if($('#panel').open){const back=$('#panel .phead button[aria-label=Back]');if(back)back.click();else close();return true;}if(s&&connected(s)){route(connected(s).mode==='ring'?'decline':'hangup');return true;}if(s&&!busy){goHome();return true;}return false;};
+window.tryBack=()=>{if(savingTurn)return true;if(reader)return reader.tryBack();const roll=document.querySelector('.diceStage');if(roll){roll.click();return true;}if($('#panel').open){const back=$('#panel .phead button[aria-label=Back]');if(back)back.click();else close();return true;}if(s&&connected(s)){route(connected(s).mode==='ring'?'decline':'hangup');return true;}if(s&&!busy){goHome();return true;}return false;};
 let lastHidden;
 const cursor={};
 let ticking=false;
 function tickWorld(){
-  const paused=!s||busy||unsavedTurn||ticking||navigating||document.hidden||$('#panel').open||!!$('.diceStage')||
+  const paused=!s||busy||savingTurn||unsavedTurn||ticking||navigating||document.hidden||$('#panel').open||!!$('.diceStage')||
      !!s.pendingCheck||!!$('.scenePlan,.sceneConfirm')||!!moveFor(s)||
      !!$('#input').value||document.activeElement===$('#input')||!!attached(s);
   const minutes=clockPulse(cursor,s,performance.now(),paused);
@@ -1488,7 +1570,7 @@ setInterval(tickWorld,1500);
 document.addEventListener('visibilitychange',async()=>{
   cursor.at=performance.now();
   if(!s){if(!document.hidden&&!$('#panel').open&&!$('.findWorld input')?.value)welcome();return;}
-  if(unsavedTurn){lastHidden=null;return;}
+  if(unsavedTurn||savingTurn){lastHidden=null;return;}
   if(document.hidden){lastHidden=Date.now();if(!busy&&!navigating)await commit();}
   else if(lastHidden&&!busy&&!s.pendingCheck){
     const n=awayMinutes({...s,savedAt:lastHidden});lastHidden=null;

@@ -150,6 +150,8 @@ input[type=checkbox]:checked:before{left:23px;background:#382714}
 .pills button.active,.selected,.row.selected,.card.selected{border-color:var(--gold2)!important;background:#bb864424!important;color:var(--gold)}
 .hint{border-left:2px solid #c29763;background:#dab1730b;padding:11px 14px;border-radius:2px 10px 10px 2px;color:#ecdbbf;font-size:.95rem;overflow-wrap:anywhere}
 hr{width:100%;border:none;border-top:1px solid var(--line);margin:3px 0}
+#app[aria-busy=true] button{pointer-events:none}
+#savingTurn{position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:24;color:var(--gold);border:1px solid #ffffff28;background:#202636;padding:10px 16px;border-radius:16px;box-shadow:0 5px 22px #0006;pointer-events:none}
 #toast{position:fixed;z-index:20;bottom:11%;left:50%;transform:translateX(-50%);border-radius:12px;background:#303644;border:1px solid #4a5161;box-shadow:0 5px 25px #0006;max-width:94vw;width:max-content;padding:13px 18px;font-size:.95rem;pointer-events:none}
 @media(hover:hover){button:hover{color:var(--gold)}.primary:hover,#send:hover{color:#271d14;filter:brightness(1.09)}.row:hover,.pill:hover,.card:hover,.secondary:hover{border-color:#b29163;background:#262b37}.ib:hover,.mode:hover{background:#ffffff0c}}
 @media(max-width:1050px){:root{--pad:4vw}.columns{gap:25px}#side{padding-left:23px}}

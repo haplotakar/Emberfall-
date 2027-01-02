@@ -1,0 +1,87 @@
+// The same words can be written privately in several channels at once.
+const {webview,errors,selectLatest,shot}=require('./mobile.cjs');
+const assert=require('node:assert/strict');
+(async()=>{
+ const {page:p,browser}=await webview(null,false,true);
+ const {city,a,b}=await import('./decision-scene.mjs');
+ const {newChat}=await import('../dist/group-messages.js');
+ const s=city({count:2,target:2000,time:'16:45',guests:[a],seed:432});
+ s.id='roomA';s.world='sameCampus';s.savedAt=Date.now();
+ newChat(s,'After work',[a,b]);
+ const old=structuredClone(s);old.id='roomB';old.scene.title='Different evening';old.savedAt-=5000;
+ const box=p.locator('#input'),sms=p.locator('#smsInput');
+ const room='*I hesitate.* (Wait for me at home.)',dm='Private note for one friend',group='Snacks for the club?',line='Are you still on the line?';
+ const state=()=>p.evaluate(async()=>{const db=await import('./store.js');return db.loadStory(await db.getPref('active'));});
+ const idle=()=>p.locator('#app:not([aria-busy])').waitFor();
+ let last='';
+ const tap=async k=>{last=k;await p.locator('[data-act="'+k+'"]:visible').last().click();};
+ const again=async()=>{await p.reload();await selectLatest(p);};
+ const change=async id=>{await tap('worlds');await tap('selectScene');await tap('load:'+id);await p.locator('#panel').waitFor({state:'hidden'});};
+ const thread=async k=>{await tap('phone');await tap('sms:'+k);};
+ const chat=async()=>{await tap('phone');await tap('mobile:groups');await tap('mobile:chat:g1');};
+ const mode=async value=>assert.equal(await p.locator('[data-act="mode:'+value+'"]').getAttribute('aria-pressed'),'true');
+ const contains=async(where,phrase)=>p.evaluate(([where,word])=>Object.keys(window[where]).some(k=>k.startsWith('emberfall.writing/')&&window[where].getItem(k).includes(word)),[where,phrase]);
+ try{
+   p.setDefaultTimeout(35000);
+   await p.evaluate(async rows=>{const db=await import('./store.js');for(const row of rows)await db.save(row);},[old,s]);
+   await again();
+   await tap('mode:think');await box.fill(room);
+   await tap('player');await tap('playerEdit');await tap('mk:gender:Male');await tap('mk:savePlayer');
+   await p.locator('#panel').waitFor({state:'hidden'});await idle();
+   await mode('think');assert.equal(await box.inputValue(),room);
+   await thread(a);await sms.fill(dm);await tap('attachText:'+a);
+   await chat();await sms.fill(group);await tap('close');
+   assert.equal(await contains('localStorage',room),false);assert.equal(await contains('sessionStorage',room),true);
+   await again();await mode('think');assert.equal(await box.inputValue(),room);
+   assert.equal(await p.locator('#attached button').count(),0);
+   await thread(b);assert.equal(await sms.inputValue(),'');await tap('close');
+   await thread(a);assert.equal(await sms.inputValue(),dm);await tap('close');
+   await chat();assert.equal(await sms.inputValue(),group);await tap('close');
+   await change('roomB');assert.equal(await box.inputValue(),'');
+   await thread(a);assert.equal(await sms.inputValue(),'');await tap('close');
+   await box.fill('Only for the second evening');
+   await change('roomA');assert.equal(await box.inputValue(),room);
+   await thread(b);await tap('dial:'+b);await p.locator('#app.onCall').waitFor();
+   assert.equal(await box.inputValue(),'');await mode('say');await box.fill(line);
+   await again();await p.locator('#app.onCall').waitFor();assert.equal(await box.inputValue(),line);
+   await tap('hangup');await p.locator('#app:not(.onCall)').waitFor();
+   assert.equal(await box.inputValue(),room);await mode('think');assert.equal(await contains('sessionStorage',line),false);
+   const backup=await p.evaluate(async()=>{
+     const db=await import('./store.js'),id=await db.getPref('active');
+     return JSON.stringify([await db.loadStory(id),await db.checkpoints(id)]);
+   });
+   for(const text of [room,dm,group,line])assert.ok(!backup.includes(text));
+   await tap('settings');await tap('writing');await tap('writing:toggle');await shot(p,'DraftOptions');await tap('close');
+   assert.ok(await contains('localStorage',room));assert.equal(await contains('sessionStorage',room),false);
+   // An Android WebView restart has a fresh session storage area.
+   await p.evaluate(()=>sessionStorage.clear());await again();await mode('think');assert.equal(await box.inputValue(),room);
+   await thread(a);assert.equal(await sms.inputValue(),dm);
+   await tap('mobile:drop:'+a);await sms.waitFor();assert.equal(await sms.inputValue(),'');await tap('close');
+   await chat();assert.equal(await sms.inputValue(),group);await tap('mobile:post:g1');await sms.waitFor();
+   assert.equal(await sms.inputValue(),'');await tap('close');assert.equal(await box.inputValue(),room);
+   await again();await mode('think');assert.equal(await box.inputValue(),room);
+   await p.locator('#send').click();await idle();
+   await again();assert.equal(await box.inputValue(),'');
+   await thread(a);assert.equal(await sms.inputValue(),'');await tap('close');
+   await chat();assert.equal(await sms.inputValue(),'');await tap('close');
+   const played=await state();
+   assert.equal(played.log.filter(m=>m.who==='thought'&&m.text.includes('Wait for me')).length,1);
+   assert.equal(played.phone.book.filter(m=>m.text===dm).length,1);
+   assert.equal(played.phone.groups[0].messages.filter(m=>m.text===group).length,1);
+   await box.fill('Remove me');await tap('settings');await tap('writing');
+   await tap('writing:scene');await tap('writing:confirmScene');await tap('close');
+   assert.equal(await box.inputValue(),'');
+   assert.ok(await contains('localStorage','Only for the second evening'));
+   await tap('settings');await tap('writing');await tap('writing:toggle');
+   assert.equal(await contains('localStorage','Only for the second evening'),false);
+   assert.ok(await contains('sessionStorage','Only for the second evening'));
+   await tap('writing:all');await tap('writing:confirmAll');await tap('close');
+   await change('roomB');assert.equal(await box.inputValue(),'');
+   await box.fill('Draft deleted with the scene');await change('roomA');
+   await tap('worlds');await tap('selectScene');await tap('remove:roomB');await tap('delete:roomB');
+   await p.locator('.sceneChoice.selected').waitFor();
+   assert.equal(await contains('sessionStorage','Draft deleted with the scene'),false);
+   assert.deepEqual(errors,[]);console.log('Private drafts across two scenes, phone calls, direct and group texts, opted-in restart recovery, explicit attachment and clearing verified.');
+ }catch(e){console.error('After',last,errors,(await p.locator('body').innerText()).slice(-260));throw e;}
+ finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1);});

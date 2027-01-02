@@ -15,27 +15,18 @@ import {hasPhone,connected,canUsePhone,thread,messageByKey,unreadCount,canShow,o
 import {portrait} from './screen.js';
 import {replyChoices} from './topics-ui.js';
 
-// Unsent drafts live only in this app session, outside exports, checkpoints,
-// character memories and AI prompts. Attaching a text takes an explicit tap.
-const writing=new Map();
-function edits(s){
- if(!writing.has(s.id))writing.set(s.id,{drafts:new Map()});
- return writing.get(s.id);
-}
-export const attached=s=>canUsePhone(s)?writing.get(s.id)?.queued:null;
-export function detach(s,clear=false){
- const state=edits(s);
- if(clear&&state.queued)state.drafts.delete(state.queued.id);
- delete state.queued;
-}
-export function clearDraft(s,id){
- const state=edits(s);
- state.drafts.delete(id);
- if(state.queued?.id===id)detach(s);
+import {writing,directKey} from './drafts.js';
+// A message being attached is an explicit action in this visit only.
+let envelope=null;
+const queued=s=>envelope?.scene===s.id?envelope.message:null;
+export const attached=s=>canUsePhone(s)?queued(s):null;
+export function detach(s,id){
+ if(queued(s)&&(!id||envelope.message.id===id))envelope=null;
 }
 export function attach(s,id,text){
  if(!canUsePhone(s)||!hasNumber(s,id)||!text.trim()||text.length>1800)return false;
- const state=edits(s);state.queued={id,text:text.trim()};state.drafts.set(id,text);
+ envelope={scene:s.id,message:{id,text:text.trim()}};
+ writing.put(directKey(s,id),text);
  return true;
 }
 export function queuedNote(s,ai){
@@ -90,7 +81,7 @@ export function phoneHome(s,tab='messages',ai=false){
  const order=[...ids].sort((a,b)=>(newest.get(b)?.key||0)-(newest.get(a)?.key||0)||labelFor(s,a).localeCompare(labelFor(s,b)));
  const history=(s.phone?.book||[]).filter(r=>r.tag==='call').reverse();
  const entry=id=>{
-   const last=newest.get(id),draft=edits(s).drafts.get(id);
+   const last=newest.get(id),draft=writing.read(directKey(s,id))?.text;
    return personRow(s,id,last,draft?.trim()?'Draft · '+draft:(last?(last.who==='you'?'You · ':'')+last.text:cast[id].role||'Start a conversation'));
  };
  const records=calls?history.map(row=>personRow(s,row.id,row,row.text)).join(''):
@@ -124,14 +115,14 @@ function bubble(s,row,highlight){
 }
 export function openMessages(s,id,key=0,ai=false){
  if(!hasNumber(s,id))return;
- const c=cast[id],state=edits(s),rows=thread(s,id);
+ const c=cast[id],address=directKey(s,id),rows=thread(s,id);
  let priorDay=0;
  const messages=rows.map(row=>{
    let date='';
    if(day(row.time)!==priorDay){priorDay=day(row.time);date='<div class="smsDay">Day '+priorDay+'</div>';}
    return date+bubble(s,row,row.key===key);
  }).join('');
- const draft=state.drafts.get(id)||'',other=state.queued&&state.queued.id!==id;
+ const draft=writing.read(address)?.text||'',other=queued(s)&&queued(s).id!==id;
  const compose=canUsePhone(s),replies=compose&&replyChoices(s,id,'text');
  const relation=contactTitle(s,id);
  const invite=compose&&!present(s).includes(id)&&!key&&!meetingAt(s.people[id],s.time)?.visit?btn('inviteHere:text','Invite here','pin','pill'):'';
@@ -157,8 +148,8 @@ export function openMessages(s,id,key=0,ai=false){
      $('[data-act="mobile:drop:'+id+'"]').disabled=!input.value.trim();
    };
    input.oninput=()=>{
-     state.drafts.set(id,input.value);
-     if(state.queued?.id===id&&state.queued.text!==input.value.trim()){
+     writing.put(address,input.value);
+     if(queued(s)?.id===id&&queued(s).text!==input.value.trim()){
        detach(s);$('#attached').replaceChildren();
      }
      refresh();

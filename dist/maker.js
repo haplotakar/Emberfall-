@@ -27,7 +27,7 @@ import {portrait,pic} from './screen.js';
 import {portraitGallery} from './gallery.js';
 import {setPref,uid} from './store.js';
 import {openFit,fitAction} from './fit-ui.js';
-import {eyeColors,applyFit,switchLook,appearanceQuestions,completeLook,applyLook,clearHeritage} from './appearance.js';
+import {eyeColors,applyFit,switchLook,lookAnswers,appearanceQuestions,completeLook,applyLook,clearHeritage} from './appearance.js';
 import {sexOf,genders,setGender,nameStyles,nameIdeas} from './names.js';
 import {lookupNames,formatMoney,countryInfo} from './regions.js';
 import {fundsPanel,fundsDraft,fundsLabel,readFunds} from './funds-ui.js';
@@ -204,16 +204,17 @@ function character(){
   const mana=cfg.magic?(restricted?toggle('caster','Can use magic',c.caster===true,'This character meets the world’s conditions for casting.'):'')+columns(num('maxMana','Maximum MP',c.maxMana),num('mana',updating?'Current MP':'Starting MP',c.mana))+desc('Species sets a starting suggestion. You can change both values.'):'';
   const profile='<button data-act="mk:portraits" class="portrait-edit">'+portrait(c,'large')+'<span><b>'+(c.portrait?'Change portrait':'Choose a portrait')+'</b><small>Gallery, upload or generate</small></span>'+icon('edit',17)+'</button>';
 
-  const appearance=choice('mk:design','Design appearance',c.look?Object.keys(c.look).length+' details · review or change':'Form, face, hair, build, clothes and '+speciesOf(c)+' traits','eye',icon('chev',18))+
+  const human=c.species==='Human';
+  const appearance=choice('mk:design','Design appearance',c.look?Object.keys(lookAnswers(c,c.look)).length+' details · review or change':human?'Face, hair, build, clothes and personal details':'Form, face, hair, build, clothes and '+speciesOf(c)+' traits','eye',icon('chev',18))+
       choice('mk:fit','Proportions & clothes',(sexOf(c)?sexOf(c)+' · ':'')+'Build, proportions, grooming and everyday outfit','bag',icon('chev',18))+
       area('appearance','Everyday appearance',c.appearance,'Answer the questions above or describe the visible details…',5000)+
       choice('mk:wardrobe','Wardrobe','Add outfits, pictures and a daily change limit.','bag',icon('chev',18));
-  const formFields=toggle('hidden',player?'Keep my true nature secret':'Disguised in everyday life',c.hidden,player?'Only people who know or see you change will know.':'The everyday portrait uses the visible form.')+
+  const formFields=human?'':toggle('hidden',player?'Keep my true nature secret':'Disguised in everyday life',c.hidden,player?'Only people who know or see you change will know.':'The everyday portrait uses the visible form.')+
     (c.hidden?field('form',player?'What do you pass as?':'What do people see?',c.form,'maxlength=60')+
        sel('awareness',player?'Do you know your true nature?':'Do they know what they are?',awarenessModes,c.awareness||'aware')+
        sel('knows','Who else knows?',arr(witnesses),c.knows||'Nobody')+
        desc('A character who doesn’t know can discover clues in play. Other people may know before they do.'):'');
-  const lineage=c.species!=='Human'||c.hidden?choice('mk:lineage','Origins & upbringing',c.roots?[c.roots.beginnings,c.roots.guardians].filter(Boolean).join(' · ')||'Edit childhood details':'Adoption, family secrets, memories and clues','journal',icon('chev',18)):'';
+  const lineage=!human?choice('mk:lineage','Origins & upbringing',c.roots?[c.roots.beginnings,c.roots.guardians].filter(Boolean).join(' · ')||'Edit childhood details':'Adoption, family secrets, memories and clues','journal',icon('chev',18)):'';
   const routine=cfg.atlas?
     sel('livingAt','Home address',{'':'Off the map',...Object.fromEntries(placeKeys(cfg).filter(k=>isAddress(cfg,k)).map(k=>[k,(k===playerHome(cfg)?'Shares your home · ':'')+titleBy(k)]))},homeOf(cfg,editing)||'')+
     desc('Add a home or apartment in Places & scenery. This is where they go between commitments.')+
@@ -234,7 +235,9 @@ function character(){
     body+=cashLine;
     const skillList={...skills};if(!cfg.magic)delete skillList.magic;
     body+=go('askSpecies','Explore my background','secondary','journal')+lineage+formFields+
-      appearance+sections('formdata','True form & powers',area('trueLook','Describe your true form',c.trueLook,'Black scales, silver horns, enormous wings…',3000)+area('abilities','Abilities and limits',c.abilities,'An extraordinary sense of smell…'))+
+      appearance+sections('formdata',human?'Talents & skills':'True form & powers',
+        (human?'':area('trueLook','Describe your true form',c.trueLook,'Black scales, silver horns, enormous wings…',3000))+
+        area('abilities','Abilities and limits',c.abilities,human?'Plays by ear, cooks for a crowd…':'An extraordinary sense of smell…'))+
       (mana?sections('pools','Mana pool · '+c.mana.toLocaleString()+' / '+c.maxMana.toLocaleString()+' MP',mana,c.species!=='Human'):'')+
       sel('skill','What are you good at? (+3)',skillList,c.skill)+
       area('bio','What shaped you?',c.bio,'A former guard, a student transported from Earth…')+
@@ -246,7 +249,7 @@ function character(){
         linkButton('mk:links',editableCards(cfg),worldKey(editing,c))+circleButton('mk:circleSelf'):'')+cashLine+
       (hasPhone(cfg)?toggle('sharedNumber','Already exchanged numbers',!!c.sharedNumber,'Add this person to your phone from the start. Otherwise you can exchange numbers in the story.'):'')+
       toggle('mainCharacter','Main character',!!c.mainCharacter,'Remember 500 recent and 2,000 important moments, plus 20 pins and a longer searchable history.')+go('askCast','Explore their background','secondary','journal')+lineage+formFields+appearance+
-      (c.species!=='Human'||c.hidden?area('trueLook','True form',c.trueLook,'Their natural features…',3000):'')+
+      (!human?area('trueLook','True form',c.trueLook,'Their natural features…',3000):'')+
       sel('relation','How do you know each other?',getChoices(relations),c.relation)+desc(c.playerFamily?'Your '+c.playerFamily.toLowerCase():relations[c.relation][3])+
       (c.relation==='partner'?sel('commitment','Starting relationship',Object.fromEntries(Object.entries(startingCommitments).map(([key,stage])=>[key,sexOf(c)?titleAndStage(stage,c):stage])),c.commitment||'dating'):'')+
       (pc.roots&&c.relation==='family'?toggle('guardian','Helped raise you',!!c.guardian,'Uses your childhood answers about what your caregivers knew.'):'')+
@@ -412,14 +415,14 @@ async function refreshImageModels(){
     status.textContent=models.length+' image models available. '+(models.some(m=>m.id===model)?'Your selection is listed.':'Your current model ID is not listed. Pick an available model.');
   }catch{if(root.isConnected)status.textContent='Could not load the catalog. Your selection has not changed.';}
 }
-const suggested=()=>portraitPrompt(cfg,who(),framing==='full',formArt,artStyle);
+const suggested=()=>portraitPrompt(cfg,who(),framing==='full',formArt&&who().species!=='Human'&&who().hidden,artStyle);
 const providers={chatgpt:'ChatGPT account · copy prompt',gemini:'Gemini · Nano Banana 2',openai:'OpenAI Images API',openrouter:'OpenRouter Images'};
 function genPanel(){
   pageId='generate';const c=who(),gpt=generator==='chatgpt';
   const imageModel=savedModel(generator);
   panel('Create portrait',
     sel('provider','How should it be made?',providers,generator)+
-    (c.hidden?sel('formArt','Which appearance?',{everyday:'Everyday · '+c.form,true:'True form · '+speciesOf(c)},formArt?'true':'everyday'):'')+
+    (c.species!=='Human'&&c.hidden?sel('formArt','Which appearance?',{everyday:'Everyday · '+c.form,true:'True form · '+speciesOf(c)},formArt?'true':'everyday'):'')+
     sel('framing','Framing',{head:'Square portrait',full:'Full body · taller image'},framing)+
     styleControls('portraitStyle',artStyle)+
     area('prompt','Portrait prompt',portraitDraft??suggested(),'Describe one adult character.',4000)+
@@ -670,7 +673,7 @@ async function executeAction(key,session,forgetKey){
         if(pageId==='character')saveCharacter();
         rules();break;
       case 'hero':captureRules();if(!cfg.title)return err('Give your world a name.');if(new Set(Object.values(cfg.locations).map(x=>x.toLowerCase())).size!==placeKeys(cfg).length)return err('Give each location a distinct name.');editing='player';character();break;
-      case 'heroBack':editing='player';portraitDraft=null;character();break;
+      case 'heroBack':editing='player';portraitDraft=null;formArt=false;character();break;
       case 'goal':saveCharacter();pc.goal=v;keep(character);break;
       case 'cast':saveCharacter();if(validChar())castPage();break;
       case 'savePlayer':saveCharacter();if(validChar())await callback(null,cfg);break;
@@ -910,11 +913,11 @@ document.addEventListener('change',e=>{
   if(pageId==='character'&&['species','hidden','relation'].includes(key)){
     const c=who();saveCharacter();
     if(key==='species'){
-      clearHeritage(c);delete c.background;delete c.knows;delete c.awareness;delete c.roots;delete c.guardian;
-      if(editing==='player'){c.trueLook='';c.abilities='';}
+      clearHeritage(c);delete c.knows;delete c.awareness;delete c.roots;delete c.guardian;
+      if(editing==='player')c.abilities='';
       if(c.species!=='Custom')c.customSpecies='';
       c.mana=c.maxMana=pools[c.species];
-      c.hidden=c.species!=='Human';c.form='Human';formArt=false;delete c.features;
+      c.hidden=c.species!=='Human';c.form='Human';formArt=false;portraitDraft=null;
     }
     if(key==='species'&&c.species!=='Custom')return withGender(()=>editing==='player'?askSpecies(c,true):askCast(true));
     if(key==='relation'){delete c.historyAnswers;return askHistory();}
@@ -1048,8 +1051,8 @@ function askLineage(design=false,initial=''){
 }
 function askLook(auto=false){
   const c=who(),qs=appearanceQuestions(cfg,c);
-  const answers={...(c.look||{})};
-  if(c.knows)answers.knows=c.knows;
+  const answers=lookAnswers(c,c.look);
+  if(c.species!=='Human'&&c.knows)answers.knows=c.knows;
   ask(speciesOf(c)+' appearance',qs,answers,o=>{
     applyLook(c,o);portraitDraft=null;character();
   },character,'look');
@@ -1071,12 +1074,14 @@ function askSpecies(c,design=false){
   ask(speciesOf(c),qs,c.background,o=>{
     c.background=o;
     if(o.origin)c.bio=[o.origin,o.upbringing,o.training,o.promise].filter(Boolean).join('. ');
-    if(o.trueLook)c.trueLook=o.trueLook;
-    if(o.form){c.hidden=o.form!=='My true form';c.form=c.hidden?o.form:speciesOf(c);}
-    if(o.knows)c.knows=o.knows;
+    if(c.species!=='Human'){
+      if(o.trueLook)c.trueLook=o.trueLook;
+      if(o.form){c.hidden=o.form!=='My true form';c.form=c.hidden?o.form:speciesOf(c);}
+      if(o.knows)c.knows=o.knows;
+    }
     if(o.abilities)c.abilities=o.abilities;
     if(o.goal)c.goal=o.goal;
-    if(hiddenOrigins.includes(o.origin))return askLineage(design,o.origin);
+    if(c.species!=='Human'&&hiddenOrigins.includes(o.origin))return askLineage(design,o.origin);
     if(design)askLook(true);else character();
   },character,design?'speciesDesign':'species');
 }
@@ -1100,7 +1105,7 @@ function askCast(design=false){
     const goal=Object.keys(aims).find(k=>aims[k]===o.priority);
     if(goal)c.goal=goal;
     c.custom=true;
-    if(hiddenOrigins.includes(o.origin))return askLineage(design,o.origin);
+    if(c.species!=='Human'&&hiddenOrigins.includes(o.origin))return askLineage(design,o.origin);
     if(design)askLook(true);else character();
   },character,design?'speciesDesign':'species');
 }
@@ -1173,8 +1178,13 @@ function resumeSetup(d){
   if(editing!=='player'&&!cfg.cast[editing])editing='player';
   if(d.step==='funds'&&d.funds)return openFunds(d.funds.from,d.funds.form);
   if(d.quiz){
-    const start={land:askWorld,country:askWorld,earth:askWorld,vessel:()=>askLook(true),source:askMagic,beginnings:()=>askLineage(d.quiz.kind==='lineageDesign'),origin:()=>editing==='player'?askSpecies(pc,d.quiz.kind==='speciesDesign'):askCast(d.quiz.kind==='speciesDesign'),trigger:askPersonality,past:askHistory,shared:askArc,setup:askStory}[d.quiz.key];
-    if(start){start();quiz.n=Math.min(d.quiz.n,quiz.questions.length-1);quiz.answers=d.quiz.answers;return d.quiz.review?quizReview():showQuestion();}
+    if(d.quiz.key==='beginnings'&&who().species==='Human')return character();
+    const start={land:askWorld,country:askWorld,earth:askWorld,vessel:()=>askLook(true),brows:()=>askLook(true),source:askMagic,beginnings:()=>askLineage(d.quiz.kind==='lineageDesign'),origin:()=>editing==='player'?askSpecies(pc,d.quiz.kind==='speciesDesign'):askCast(d.quiz.kind==='speciesDesign'),trigger:askPersonality,past:askHistory,shared:askArc,setup:askStory}[d.quiz.key];
+    if(start){
+      start();quiz.n=Math.min(d.quiz.n,quiz.questions.length-1);
+      quiz.answers=quiz.kind==='look'?lookAnswers(who(),d.quiz.answers,d.quiz.key==='vessel'):d.quiz.answers;
+      return d.quiz.review?quizReview():showQuestion();
+    }
   }
   if(d.step==='browse')return browse(d.selector);
   if(d.step==='settings')return settings();

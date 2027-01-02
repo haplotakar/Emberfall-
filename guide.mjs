@@ -476,6 +476,8 @@ Tap your character or a companion’s portrait to investigate unusual signs. Fol
 
 ## Build, proportions and clothing
 
+Select **Human** on the character card for everyday details. **Design appearance** starts with brows, nose and smile. **Generate rest** fills blanks, and **Review** lets you change one answer. An unfinished setup from an earlier build keeps your place. To design a dragon passing as human, choose **Dragon** as the race and **Human** as the everyday form.
+
 Choose **Male** or **Female** on your card or another character’s. Open **Proportions & clothes**. Every race gets both tabs. In **Proportions** you can set the shoulders and chest or bust, overall build, waist, hips, legs and grooming. In **Clothes**, choose an everyday outfit, how it fits, colors, layers, socks or legwear, shoes and accessories.
 
 Choose **Write my own** on any list or leave the field unspecified. **Fill blanks** only fills the open tab. Use **Use details** to review the description, then save the character. The choices work on older cards. Switching gender clears presets exclusive to the previous set. Check the description and portrait before saving.

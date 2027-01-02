@@ -4,8 +4,8 @@
 
 | Installed app | Update path | What happens to the world |
 | --- | --- | --- |
-| Regular Emberfall (`app.fableweave`) up to 0.3.19 | Regular 0.3.49 | Same private database and signing identity on the supplied test builds |
-| Regular Emberfall 0.3.20 to 0.3.48 | Regular 0.3.49 | Choose Automatic or Standard only at any time |
+| Regular Emberfall (`app.fableweave`) up to 0.3.19 | Regular 0.3.50 | Same private database and signing identity on the supplied test builds |
+| Regular Emberfall 0.3.20 to 0.3.49 | Regular 0.3.50 | Choose Automatic or Standard only at any time |
 | Emberfall Blood (`app.emberfall.blood`) | Experimental Blood 0.3.20-blood.1 | Separate app and private database |
 
 The [original 0.3.20 source](https://github.com/haplotakar/Emberfall-/tree/7492547ef1cf533f3291cf09018abcf043f92da4) and its APK contain only the standard town engine. Every regular APK starting with 0.3.21 bundles both town engines. The Hybrid play mode for campaigns is independent of this setting. The Blood experiment also compiles individual character rules and has a separate native comparison lab. Choose **Standard only** in the regular app if you prefer the original simulation. Android generally blocks installing an older build over a newer one.

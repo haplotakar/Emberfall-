@@ -61,7 +61,7 @@ export function magicQuestions(){
    q('limits','What can magic never do?','Change someone’s feelings','Bring back the dead','Alter time','Break a sworn oath','No known limits')];
 }
 const talents={
- Human:['A sharp memory','Reading people','A knack for languages','Athletics','Craftsmanship'],
+ Human:['A sharp memory','Reading people','A knack for languages','Athletics','Craftsmanship','Playing music by ear','Drawing from memory','Cooking for a crowd','First aid','Negotiating','Finding a way through unfamiliar places','Solving puzzles','Making people laugh'],
  Dragon:['Fire breath','Storm calling','Healing scales','Shapeshifting','Guarding a hoard'],
  Elf:['Archery','Plant lore','Keen hearing','Rune reading','Long memory'],
  'Half-elf':['Diplomacy','Archery','Light magic','Rapid learning','Finding hidden paths'],
@@ -83,17 +83,17 @@ function originOptions(species){
  if(species==='Dragon')return ['An ancient mountain clutch','The last of a royal line','A guardian sworn to a city','Raised among humans','An egg found in the ruins'];
  if(species==='Kitsune')return ['A mountain shrine','A family of wandering foxes','A human household','A spirit court','A city hidden in plain sight'];
  if(species==='Android')return ['An independent workshop','A corporate lab','A forgotten factory','A family project','A distant future'];
- if(species==='Human')return ['Born locally','A different country','A rural community','A large city','Always on the move'];
+ if(species==='Human')return ['Born locally','A different country','A rural community','A large city','Always on the move','A seaside town','Above the family shop','A quiet suburb','A mountain village','A boarding school','Between two households'];
  return ['A family of my own kind','A human community','A hidden realm','A mixed household','A forgotten age','My past is a mystery'];
 }
 export function speciesQuestions(species){
  return [
  q('origin',species==='Human'?'Where did you grow up?':'How did your story begin?',...originOptions(species),...(species==='Human'?[]:hiddenOrigins)),
- q('upbringing','Who shaped your early life?','My family','A mentor','A close friend','An entire community','I raised myself','I remember very little','A human foster family','My adoptive parents','The people at a sanctuary'),
+ q('upbringing','Who shaped your early life?','My family','A mentor','A close friend','An entire community','I raised myself','I remember very little',...(species==='Human'?['My foster family','My grandparents','An older sibling','A coach','A neighbor who took me in']:['A human foster family']),'My adoptive parents','The people at a sanctuary'),
  q('training','How did you learn your skills?','Formal training','Trial and error','An apprenticeship','On the road','By necessity','An inherited gift'),
- q('promise','What do you carry from your past?','An unfinished promise','A debt','A treasured friendship','An unanswered question','A clean slate'),
+ q('promise','What do you carry from your past?','An unfinished promise','A debt','A treasured friendship','An unanswered question','A clean slate','A family recipe','A second chance','A rivalry','An unsent letter'),
  q('abilities','What talent sets you apart?',...(talents[species]||['Unusual strength','A sharp memory','Healing','Reading people','Stealth'])),
- q('goal','What do you want most?','Find a home','Protect a friend','Build a new life','Discover the truth','Become powerful','Understand myself')];
+ q('goal','What do you want most?','Find a home','Protect a friend','Build a new life','Discover the truth','Become powerful','Understand myself','Make the team','Reunite with an old friend','Open a shop','See the world','Find someone to love')];
 }
 export function personalityQuestions(type){
  const specific={
@@ -132,12 +132,12 @@ export const canon=(qs,answers)=>qs.filter(item=>answers[item.key]).map(item=>re
 export function castQuestions(species,name){
  const qname=name||'this character';
  return [
-   q('origin','What shaped '+qname+' growing up?',...(species==='Dragon'?['A remote mountain home','Ancient guardianship','Exile from the clan','Living among humans']:['A tight-knit community','An isolated childhood','Years on the road','A life of privilege','A new life in this world']),...(species==='Human'?[]:hiddenOrigins)),
-   q('feature','What makes this '+species.toLowerCase()+' recognizable?',...(species==='Half-elf'?['Fine pointed ears','Bright eyes and a red ribbon','A leaf-shaped pendant','An unusual accent']:species==='Dragon'?['Curved horns','Scales like gemstones','A long shadow with wings','Glowing eyes']:['A distinctive voice','A well-worn pendant','A bright smile','A careful, formal manner'])),
+   q('origin','What shaped '+qname+' growing up?',...(species==='Dragon'?['A remote mountain home','Ancient guardianship','Exile from the clan','Living among humans']:['A tight-knit community','An isolated childhood','Years on the road','A life of privilege','A new life in this world']),...(species==='Human'?['A family business','Moving between schools','A big extended family','Life in a coastal town','Being raised by grandparents','A childhood friend who moved away']:hiddenOrigins)),
+   q('feature',species==='Human'?'How would you recognize '+qname+' in a crowd?':'What makes this '+species.toLowerCase()+' recognizable?',...(species==='Half-elf'?['Fine pointed ears','Bright eyes and a red ribbon','A leaf-shaped pendant','An unusual accent']:species==='Dragon'?['Curved horns','Scales like gemstones','A long shadow with wings','Glowing eyes']:['A distinctive voice','A well-worn pendant','A bright smile','A careful, formal manner','A quick wave','A contagious laugh','A favorite scarf','A sketchbook always in hand'])),
    q('priority','What drives '+qname+' today?','Earn money','Build friendships','Finish work','Recover energy'),
    q('training','How did they learn their skills?','Formal training','Trial and error','An apprenticeship','On the road','An inherited gift'),
    q('abilities','What talent makes them stand out?',...(talents[species]||['Strength','Memory','Healing','Empathy','Stealth'])),
-   q('weakness','What makes life difficult?','A broken promise','Someone counting on them','A shortage of money','A forbidden talent','No pressing problem')
+   q('weakness','What makes life difficult?','A broken promise','Someone counting on them','A shortage of money','A forbidden talent','No pressing problem','Fear of disappointing family','A new job','A friendship on the rocks','Too many commitments')
  ];
 }
 const setups={

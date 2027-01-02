@@ -6,7 +6,7 @@ import {awarenessModes} from './identity.js';
 import {origins,pools,speciesOf} from './magic.js';
 import {styles,portraitKeys} from './settings.js';
 import {fitKeys} from './design-options.js';
-import {appearanceQuestions} from './appearance.js';
+import {appearanceQuestions,clearSpeciesHistory} from './appearance.js';
 import {dere} from './romance.js';
 import {setGender,sexOf,genders} from './names.js';
 
@@ -96,6 +96,7 @@ export async function openCharacter(file,decode){
 }
 export function useCharacter(target,card,player){
  const c=design(card);
+ if(target.species!==c.species||target.species==='Custom'&&target.customSpecies!==c.customSpecies)clearSpeciesHistory(target);
  // Copy only portable fields. World-specific behavior and relationships are
  // chosen in the destination editor, never supplied by the imported file.
  for(const k of ['look','generatedAppearance','generatedTrue','knows','awareness','roots','interest','mannerisms','textStyle','callStyle','care','answers','temperament'])delete target[k];

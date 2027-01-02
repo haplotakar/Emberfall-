@@ -145,31 +145,54 @@ export const eyeColors={
  Crimson:'#b82447','Ruby red':'#ed334f',Copper:'#ba6644','Two different colors':'linear-gradient(90deg,#129a98 50%,#efaf40 50%)'
 };
 const entries=(section,rows)=>rows.map(([key,title,...options])=>({...q(key,title,...options),section}));
+// Keep the three opening slots even on old drafts. Their remaining
+// questions use numeric positions, and eye color has always been at 9.
+const humanDetails=entries('Facial details',[
+ ['brows','How are their eyebrows shaped?','Softly arched brows','Straight brows','Bold angled brows','Fine curved brows','Thick brows','An eyebrow with a small gap'],
+ ['nose','What shape is their nose?','A straight nose','A softly rounded nose','A small upturned nose','A broad nose','A strong nose bridge','A gently curved nose'],
+ ['smile','What stands out when they smile?','An easy grin','A shy smile','A smile that reaches the eyes','A crooked grin','A dimple on one cheek','A small gap between their front teeth','A reserved smile']
+]);
+const formKeys=['vessel','publicTrait','knows'];
+const otherworldly=['Cool gray','Pale blue','Lavender','Otherworldly glow'];
+const marks=['A streak of scales','A dusting of gold'];
+export function lookAnswers(c,answers,legacy=false){
+ const a={...answers};
+ // Older Human drafts could have a form answer. Never promote it to a
+ // disguise when finishing a draft or changing an unrelated detail.
+ if(c.species==='Human'){
+   for(const key of formKeys)delete a[key];
+   if(legacy){
+     if(otherworldly.includes(a.skin))delete a.skin;
+     if(marks.includes(a.mark))delete a.mark;
+     if(a.eyeShape==='Glowing irises')delete a.eyeShape;
+   }
+ }else for(const {key} of humanDetails)delete a[key];
+ return a;
+}
 export function appearanceQuestions(cfg,c){
  const human=c.species==='Human',custom=c.species==='Custom',female=sexOf(c)==='Female',options=designOptions(cfg,c);
  const kind=speciesOf(c);
- const forms=human?['My usual appearance','A disguised identity','An illusion','A second form']:['Human','My true form','Human with a few visible traits','An illusion','An animal form'];
- const start=entries('Everyday form',[
-   ['vessel',human?'How do they usually appear?':'What does this '+kind+' look like in daily life?',...forms],
-   ['publicTrait',human?'What stands out at first glance?':'Which heritage traits are visible in daily life?','None','Just the eyes',...(human?['Their smile','Their posture','An unusual voice']:['Just the ears','A tail','Small horns','A distinctive marking','All natural traits'])],
-   ['knows',human?'Who knows their full background?':'Who knows their true nature?','Nobody','My closest friends','My family','Everyone'],
+ const start=human?humanDetails:entries('Everyday form',[
+   ['vessel','What does this '+kind+' look like in daily life?','Human','My true form','Human with a few visible traits','An illusion','An animal form'],
+   ['publicTrait','Which heritage traits are visible in daily life?','None','Just the eyes','Just the ears','A tail','Small horns','A distinctive marking','All natural traits'],
+   ['knows','Who knows their true nature?','Nobody','My closest friends','My family','Everyone'],
  ]);
  const shape=entries('Height & figure',[
    ['height','How tall are they in everyday life?','150 cm · 4′11″','155 cm · 5′1″','160 cm · 5′3″','165 cm · 5′5″','170 cm · 5′7″','175 cm · 5′9″','180 cm · 5′11″','185 cm · 6′1″','190 cm · 6′3″','200 cm · 6′7″'],
    ['build','What is their build like?',...options.build],
    female?['bust','How would you describe their bust?','Flat','Small','Medium','Full','Large','Very large']:['shoulders','How are their shoulders and chest built?','Narrow shoulders','Slender chest','Average proportions','Broad shoulders','Defined chest','Heavily muscled'],
    ['posture','How do they carry themselves?','Upright and composed','Relaxed','Poised and graceful','Light on their feet','Broad, confident stance','A slight slouch','Deliberate movements'],
-   ['skin','What is their complexion?','Porcelain','Fair','Warm beige','Olive','Sun-kissed','Caramel','Brown','Deep brown','Ebony','Cool gray','Pale blue','Lavender','Otherworldly glow']
+   ['skin','What is their complexion?','Porcelain','Fair','Warm beige','Olive','Sun-kissed','Caramel','Brown','Deep brown','Ebony',...(human?['Warm tan','Golden brown','Light brown','Deep umber']:otherworldly)]
  ]);
  const face=entries('Face & eyes',[
    ['face','What shape is their face?','Oval','Heart-shaped','Round','Angular','Square jaw','High cheekbones','Soft and delicate','Long and narrow'],
    ['eyes','What color are their eyes?',...Object.keys(eyeColors)],
-   ['eyeShape','What shape or quality do their eyes have?','Large and expressive','Almond-shaped','Sharp and upturned','Soft and downturned','Narrow and intense','Hooded','Round','Long lashes','Glowing irises'],
+   ['eyeShape','What shape or quality do their eyes have?','Large and expressive','Almond-shaped','Sharp and upturned','Soft and downturned','Narrow and intense','Hooded','Round','Long lashes',human?'Deep-set eyes':'Glowing irises'],
    ['expression','What is their usual expression?','A warm smile','Quietly curious','A subtle smirk','Calm and unreadable','Serious','Sleepy','Bright and eager','A guarded look'],
-   ['mark','Any distinctive details?','None','Light freckles','Beauty mark below one eye','An eyebrow scar','Dimples','A tattoo','A birthmark','A streak of scales','A dusting of gold']
+   ['mark','Any distinctive details?','None','Light freckles','Beauty mark below one eye','An eyebrow scar','Dimples','A tattoo','A birthmark',...(human?['Sun freckles across the nose','A small scar on the chin','A mole on the cheek','A dimple on the chin']:marks)]
  ]);
  const hair=entries('Hair',[
-   ['hair','What color is their hair?','Black','Dark brown','Chestnut','Blonde','Platinum blonde','Auburn','Copper red','Silver','White','Pink','Midnight blue','Purple','Mint green','Two-tone'],
+   ['hair','What color is their hair?','Black','Dark brown','Chestnut','Blonde','Platinum blonde','Auburn','Copper red','Silver','White','Pink','Midnight blue','Purple','Mint green','Two-tone','Ash brown','Strawberry blonde','Dark auburn','Indigo','Teal tips'],
    ['length','How long is their hair?','Cropped','Ear-length','Chin-length','Shoulder-length','Mid-back','Waist-length','Hip-length','Floor-length','Shaved head'],
    ['texture','What is its texture?','Silky straight','Gently wavy','Curly','Coily','Fluffy','Tousled','Thick and layered','Fine and wispy'],
    ['style','How do they usually style it?',...options.style],
@@ -185,18 +208,18 @@ export function appearanceQuestions(cfg,c){
  ]);
  const traits=(heritage[c.species]||heritage.Custom).map((line,i)=>{
    const [title,...choices]=line.split('|');
-   return {...q('trait'+i,title,...choices),section:(custom?kind:c.species)+' traits'};
+   return {...q('trait'+i,title,...choices),section:human?'Personal details':(custom?kind:c.species)+' traits'};
  });
  return [...start,...shape,...face,...hair,...details,...traits];
 }
 export function completeLook(cfg,c,answers={},random=Math.random){
- const a={...answers};
+ const a=lookAnswers(c,answers);
  for(const question of appearanceQuestions(cfg,c)){
    const k=question.key;if(a[k])continue;
    const items=resolveChoices(question,a);
    const pick=list=>list[Math.floor(random()*list.length)];
-   const ordinary=['My usual appearance','Human'].includes(a.vessel);
-   if(k==='vessel')a[k]=c.species==='Human'?'My usual appearance':c.hidden?'Human':'My true form';
+   const ordinary=c.species==='Human'||a.vessel==='Human';
+   if(k==='vessel')a[k]=c.hidden?'Human':'My true form';
    else if(k==='knows')a[k]=c.knows||'Nobody';
    else if(k==='publicTrait')a[k]=ordinary?'None':a.vessel==='My true form'?'All natural traits':'None';
    else if(k==='hair'&&c.species==='Human'&&!cfg.magic)a[k]=pick(items.slice(0,8));
@@ -230,7 +253,8 @@ export function describeLook(c,a=c.look||{}){
  const hair=a.length==='Shaved head'?a.length:list([withNoun(list([a.length,a.texture,a.hair],' '),'hair'),a.style,descriptive(a.hairDetail)]);
  const physique=list([a.height,a.build,sexOf(c)==='Female'?withNoun(a.bust,'bust'):a.shoulders,
      a.proportions,a.waist,a.hips,a.legs,a.muscle,a.posture]);
- const face=list([withNoun(a.skin,'skin'),withNoun(a.face,'face'),withNoun(a.eyes,'eyes'),a.eyeShape,a.expression,descriptive(a.mark),descriptive(a.grooming)]);
+ const features=human?humanDetails.map(({key})=>descriptive(a[key])):[];
+ const face=list([withNoun(a.skin,'skin'),withNoun(a.face,'face'),withNoun(a.eyes,'eyes'),a.eyeShape,...features,a.expression,descriptive(a.mark),descriptive(a.grooming)]);
  const costume=list([a.palette,a.outfit,a.cut,descriptive(a.layer),descriptive(a.legwear),a.shoes,descriptive(a.accessory),descriptive(a.extra)]);
  // A card can have been put in disguise after the full appearance quiz.
  const stale=!human&&c.hidden&&a.vessel==='My true form';
@@ -240,17 +264,17 @@ export function describeLook(c,a=c.look||{}){
  if(!natural&&a.publicTrait==='A tail')observable=traits.find(x=>/tails?\b/i.test(x))||'A visible tail';
  const sentence=parts=>{const s=list(parts,'. ');return s?s.replace(/[. ]+$/,'')+'.':'';};
  return {visible:sentence([face,hair,physique,costume,observable,withNoun(a.voice,'voice')]),traits:heritageLine,
-   portrait:sentence([withNoun(a.eyes,'eyes'),hair,physique,costume,observable,face&&!a.eyes?face:list([a.skin,a.face,a.eyeShape,a.expression,descriptive(a.mark),descriptive(a.grooming)])])};
+   portrait:sentence([withNoun(a.eyes,'eyes'),hair,physique,costume,observable,face&&!a.eyes?face:list([a.skin,a.face,a.eyeShape,...features,a.expression,descriptive(a.mark),descriptive(a.grooming)])])};
 }
 export function applyLook(c,answers,replace=false){
  const old=c.generatedAppearance||'',oldTrue=c.generatedTrue||'';
  const residue=replace?'':(c.appearance||'').replace(old,'').trim();
  const other=(c.trueLook||'').replace(oldTrue,'').trim();
- const a=c.look={...answers};
+ const a=c.look=lookAnswers(c,answers);
  if(sexOf(c)==='Female')delete a.shoulders;else delete a.bust;
  const person=c.species==='Human';
  if(a.vessel){
-   const natural=person?a.vessel==='My usual appearance':a.vessel==='My true form';
+   const natural=a.vessel==='My true form';
    c.hidden=!natural;c.form=natural?speciesOf(c):a.vessel==='Human with a few visible traits'?'Human':a.vessel;
  }
  if(a.knows)c.knows=a.knows;
@@ -275,11 +299,23 @@ export function applyFit(c,answers){
  c.appearance=next.appearance;
  c.generatedAppearance=next.generatedAppearance;
 }
+// A race change or card import can retire a generated biography. Keep
+// handwritten history even when the old quiz has since been completed.
+export function clearSpeciesHistory(c){
+ const b=c.background;
+ if(b){
+   if(c.bio===[b.origin,b.upbringing,b.training,b.promise].filter(Boolean).join('. '))c.bio='';
+   if(c.abilities&&c.abilities===b.abilities)c.abilities='';
+ }
+ delete c.background;delete c.features;
+}
 export function clearHeritage(c){
+ clearSpeciesHistory(c);
+ c.trueLook='';delete c.generatedTrue;
  if(!c.look)return;
- const a={...c.look};
- for(const k of Object.keys(a))if(/^trait[0-9]+$|^vessel$|^publicTrait$|^knows$/.test(k))delete a[k];
- c.trueLook='';applyLook(c,a);
+ const a=lookAnswers(c,c.look,true);
+ for(const k of Object.keys(a))if(/^trait[0-9]+$/.test(k)||formKeys.includes(k))delete a[k];
+ applyLook(c,a);
 }
 export function pictureLook(c,trueForm=false){
  const v=c.appearance||'',authored=c.generatedAppearance&&v.includes(c.generatedAppearance)?v.replace(c.generatedAppearance,'').trim():v;

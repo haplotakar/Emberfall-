@@ -19,6 +19,23 @@ The Android shell hosts the bundled modules on an app-private WebView origin. Ja
 | 7 | A 442-message scene repeatedly rebuilt 4,098 descendant nodes, even on a routine refresh. | Screen, transcript and keyboard | Bound the initial visible history, keep old rows searchable by speaker and phrase, and preserve the reader’s place through keyboard movement, search and replies. Keep private messages and other scenes separate. |
 | 8 | Opening Rewind read every version of every part in a scene, then read the current story again. Selecting a point repeated that work. | Frame index, scene store and Rewind | Opening the picker does not load image, resident or character records. Restore the exact point selected with intact artwork and no writes to the original scene. |
 
+### Conversation and movement review after 0.3.49
+
+| Priority | Friction in the starting build | Focus | Check |
+| --- | --- | --- | --- |
+| 1 | “Faye, can you talk to Kaede?” went to Kaede. “Jin texted me” got no reply because Jin was away. | Dialogue, speaker matching, room turns | Distinguish the addressee from a person being discussed. Keep explicit private targets. |
+| 2 | “I said goodbye to him earlier” dismissed a listener. After a real goodbye, a question to the remaining friend got a no-one-here message. | Farewells, listener selection, room controls | Keep reported speech and future plans intact. A clear new question can reach a remaining friend. |
+| 3 | “Yuna called” followed by “Yuna is my sister” left Yuna with a generic awareness link. | Mentioned cast and family links | Allow one unambiguous, unedited card to acquire a confirmed connection without a duplicate or rewritten past. |
+| 4 | Heard about offered no introduction through the mutual friend on the card. | Cast, introductions and invitations | Offer a clear request through a real connection. Respect schedules, refusals and phone-number ownership. |
+| 5 | “Kaede heads into the kitchen” left Kaede in the living room. A narrated exit did the same. | Character motion and presence | Follow completed visible movement. Exclude plans and phone dialogue. Check restoration and replacement. |
+| 6 | Dialogue before a doorway and words spoken after crossing were both sent to the first room. | Speech and movement order | Keep each side with its own witnesses. Avoid extra unapproved requests. |
+| 7 | “Faye and I walk to the kitchen” took the player alone. The room picker allowed only one companion. | Group movement | Make the destination and companions explicit. Leave the rest behind. |
+| 8 | Adding someone during play meant leaving the conversation for the full character designer. | Scene cast and character editor | Provide a short in-scene path with collision checks and a choice of where the person starts. |
+
+The player also requested a creation fix during this review. Human players and cast could choose illusions and second forms and see scales in the appearance quiz. Address this first while preserving all 30 positions and the separate hidden-origin path for other races.
+
+The signed 0.3.49 baseline passed all 69 unit files, 100 phone scenarios, 14 other checks, and 8 uncached Blood tests. No pre-existing test failures were found.
+
 ### Additional player requests during the audit
 
 The following feature checks follow the same build, test and release process. Each has its own upgrade coverage. They fit between the event work and the remaining interface and storage work.
@@ -74,3 +91,4 @@ Each row also passed the signed package, asset, static and eight Blood checks. T
 | 0.3.47 | Show the latest 12 turns using the scene index. A 442-entry save went from 40 history and scene-part requests to zero when opening the list. Tested a 0.3.45 upgrade, four towns, deleted and replaced artwork, a missing record, refreshed selections, a double tap, a failed write and a background interruption during a held save. The campaign test now waits for the saved play mode, checks the checkpoint and reopens both timelines. | 67 | 98 | 14 |
 | 0.3.48 | Ordinary speech can draw distinct responses from the room. Verified named invitations, an interested stranger, household privacy, a public market, independent reply limits, one Rewind point, stop, retry and reopening with an unfinished turn. The 0.3.47 baseline passed all 67 unit files, 98 interface scenarios, 14 additional checks and 8 Blood tests. | 68 | 99 | 14 |
 | 0.3.49 | Generate lasting character cards from spoken names and asserted family roles. Covered 0.3.48 saves, name clarifications, a narrow screen, private calls and texts, a second speaker, cast capacity, regeneration, edits and a Rewind point. | 69 | 100 | 14 |
+| 0.3.50 | Human cards get facial details and more everyday choices. Checked two phone widths, an interrupted 0.3.49 setup with an obsolete illusion choice, a new cast draft, changing race, all four settings, old lineage drafts, cross-race imports, small portraits and portrait text. | 70 | 101 | 14 |

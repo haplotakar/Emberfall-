@@ -7,6 +7,9 @@ import {modernWorld} from './regions.js';
 
 const skinTones={'Porcelain':'#ffe4d5',Fair:'#f7d1b9','Warm beige':'#eab794',Olive:'#d9a57d','Sun-kissed':'#ce926d',Caramel:'#be805e',Brown:'#a96c53','Deep brown':'#8a5345',Ebony:'#69403a'};
 const hairTones={Black:'#29283a','Dark brown':'#493337',Chestnut:'#83504a',Blonde:'#e3b46e','Platinum blonde':'#ead6b1',Auburn:'#934238','Copper red':'#c1603d',Silver:'#a0a7bd',White:'#e2e5f0',Pink:'#d4869c','Midnight blue':'#373f67',Purple:'#775f9e','Mint green':'#6bafa5'};
+// Additional editor colors must not reorder the seeded palettes above.
+const renderSkin={...skinTones,'Warm tan':'#cc906c','Golden brown':'#b57947','Light brown':'#b67454','Deep umber':'#54362e'};
+const renderHair={...hairTones,'Ash brown':'#776764','Strawberry blonde':'#dfa577','Dark auburn':'#6b342e',Indigo:'#474183','Teal tips':'#297e88'};
 const fabric={'Navy and silver':'#344463','Forest green and brown':'#32635d','Teal and copper':'#166175','Black and red':'#763849','White and gold':'#edcf91','Midnight black':'#272339','Soft pastels':'#c28fa7','Cream and lavender':'#877bb1','Earth tones':'#8d6350'};
 const heights=['150 cm · 4′11″','155 cm · 5′1″','160 cm · 5′3″','165 cm · 5′5″','170 cm · 5′7″','175 cm · 5′9″','180 cm · 5′11″','185 cm · 6′1″','190 cm · 6′3″'];
 export function residentLook(cfg,info,bits=info.bits){
@@ -55,7 +58,7 @@ const dot=(x,y,r,ink)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+ink+'"/>
 const mirror=fragment=>'<g transform="translate(100 0) scale(-1 1)">'+fragment+'</g>';
 const pair=shape=>shape+mirror(shape);
 export function residentFace(c){
- const a=c.look||{},hair=color(hairTones,a.hair,hairTones.Black),skin=color(skinTones,a.skin,skinTones['Warm beige']);
+ const a=c.look||{},hair=color(renderHair,a.hair,hairTones.Black),skin=color(renderSkin,a.skin,skinTones['Warm beige']);
  const coat=color(fabric,a.palette,fabric['Navy and silver']),iris=color(eyeColors,a.eyes,'#73524a');
  const female=c.gender==='Female',mature=Number(c.age)>=43;
  const line='#242034',shadow='#341b37',light='#fffbf2';

@@ -115,7 +115,9 @@ export function wizard(action,s,finish,draft=null,options={}){
 function settings(){
   pageId='settings';
   const lines={fantasy:'Choose a realm, settlement, peoples and powers.',modern:'Pick a country, town, neighborhood and home.',arcane:'Create a city with a hidden supernatural side.',isekai:'Start on Earth and build the world beyond it.'};
-  panel('Create a world',stage(1,4)+'<h3>Where does your anime story begin?</h3><div class="cards">'+Object.entries(presets).map(([k,p])=>'<button class="card '+(!cfg.undecided&&k===cfg.preset?'selected':'')+'" data-act="mk:preset:'+k+'">'+'<img class="land" alt="" src="./art/bg-'+({modern:'sakura',arcane:'mirrors',fantasy:'oldtown',isekai:'sky'})[k]+'.webp">'+(!cfg.undecided&&k===cfg.preset?'<span class="tick">'+icon('check',18)+'</span>':'')+'<strong>'+esc(p.title)+'</strong><small>'+esc(lines[k])+'</small></button>').join('')+'</div>'+desc('Choose your own answers or let Emberfall fill in the details. Start alone or create any characters you want.'),'','',true);
+  panel('Create a world',stage(1,4)+
+    '<label class="field">Character ages<select id="castAges"><option value="adults">Adults · 18+</option><option value="teens">Teens · 13–17 · Offline choices</option></select></label>'+
+    '<h3>Where does your anime story begin?</h3><div class="cards">'+Object.entries(presets).map(([k,p])=>'<button class="card '+(!cfg.undecided&&k===cfg.preset?'selected':'')+'" data-act="mk:preset:'+k+'">'+'<img class="land" alt="" src="./art/bg-'+({modern:'sakura',arcane:'mirrors',fantasy:'oldtown',isekai:'sky'})[k]+'.webp">'+(!cfg.undecided&&k===cfg.preset?'<span class="tick">'+icon('check',18)+'</span>':'')+'<strong>'+esc(p.title)+'</strong><small>'+esc(lines[k])+'</small></button>').join('')+'</div>'+desc('Choose your own answers or let Emberfall fill in the details. Start alone or create any characters you want.'),'','',true);
 }
 function worldCard(){
   if(!cfg.atlas)return '';
@@ -1132,7 +1134,7 @@ function queueDraft(){
 }
 function saveSetup(fromConnections=false){
   clearTimeout(draftTimer);
-  if(!drafting||!$('#panel').open||!fromConnections&&!$('#panel [data-act^="mk:"]'))return;
+  if(!drafting||$('#castAges')?.value==='teens'||!$('#panel').open||!fromConnections&&!$('#panel [data-act^="mk:"]'))return;
   if(pageId==='rules')captureRules();
   if(pageId==='character'&&$('[data-field=name]'))saveCharacter();
   if(pageId==='scene'||pageId==='romance')read(sc);

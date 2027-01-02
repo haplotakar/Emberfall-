@@ -20,6 +20,18 @@ Starting with 0.3.21, open **Settings → World engine**. **Automatic (hybrid)**
 
 If the scene predates towns, open it and choose **Settings → World engine → Add residents to this scene**. Choose a population and tap **Add residents**. The town starts at your current time with your original places. Your cast and memories carry over. **Rewind → Before adding town residents** opens a separate copy of the earlier scene.
 
+## Play as a teen character
+
+Choose **New world → Character ages → Teens · 13–17**. Start with the world, a home base and the kinds of scenes you want. Choose any mix of genres. Use a fictional name, pick a portrait and set your age, personality, interests and class. You can start alone, write a cast one character at a time or tap **Suggest a group** and edit the result. Tap the bookmark to save setup for later.
+
+Play one character. Tap **Say**, **Do** or **Think** and pick the line or action you want. Everyone responds through offline story choices. Nobody sees a private thought. Make plans in person or exchange numbers before opening a message thread. Plans appear in the journal. Visit the right room before the meeting ends. In school, classes, lunch and clubs continue as you play.
+
+**Friends only** keeps the focus on friendships. A romance needs two willing peers within a year of each other. Siblings cannot date. The story can include a crush, becoming a couple, holding hands and a first kiss. The main app also offers a quiet conversation about boundaries for established partners.
+
+**Journal → Adventure** offers an optional challenge in Hybrid and Adventure RPG worlds. Pick a move and roll a d20. Bring a friend for help. **Travel** lets you choose a place, see who is there and walk together. Use your back arrow for **Rewind one turn**, **Change scenery** or **Exit world**.
+
+The main shelf marks these worlds **Teen cast · Offline**. They're kept in a separate library on this device. They use their own choices and saves, with no AI connection, adult settings, save import or export. The separate **Emberfall Stories** Android installation also has its own data. It cannot see worlds saved in Emberfall. Uninstalling an app removes its local saves.
+
 ## Give a story its own feel
 
 In **New world → World rules → Genres & tropes**, pick any mix. For example, try **School life**, **Mystery** and **Romantic comedy** with **Transfer student**, **Club life** and **One umbrella**. Choose **Feel → Shōjo** if you like quiet gestures and small moments. An adventure can mix **High fantasy**, **Guild requests**, **Friendly rivals** and **Shōnen** with your usual RPG rules.

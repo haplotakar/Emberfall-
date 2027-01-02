@@ -31,18 +31,22 @@ function coverArt(e){
 function card(saves){
  const e=saves[0],cover=coverArt(e);
  const stamp=task(e);
- const tag=stamp||presets[e.preset]?.title||'';
+ const tag=e.guided?'Teen cast · Offline':stamp||presets[e.preset]?.title||'';
  const title=e.title||'Untitled world';
  const meta=[e.player,when(e)].filter(Boolean).join(' · ');
- const count=' · '+saves.length+(saves.length===1?' scene':' scenes');
+ const count=e.guided?'':' · '+saves.length+(saves.length===1?' scene':' scenes');
  return '<article class="worldRow">'+
-   '<button class="enterWorld" data-act="saves:'+esc(e.id)+'" type="button">'+
+   '<button class="enterWorld" data-act="'+(e.guided?'teenStory:':'saves:')+esc(e.id)+'" type="button">'+
     '<img src="'+esc(cover)+'" alt="" loading="lazy"><span class="worldCopy">'+
     '<span class="worldTag'+(stamp?' waiting':'')+'">'+esc(tag+count)+'</span><strong>'+esc(title)+'</strong>'+
     '<span class="worldScene">'+esc(e.scene)+'</span><small>'+esc(meta)+'</small></span>'+icon('chev',18)+'</button></article>';
 }
-export function paintHome(entries,draft,error=false){
+export function paintHome(entries,draft,error=false,young){
  const groups=groupWorlds(entries);
+ if(young?.records.length){
+   for(const story of young.records)groups.push([story]);
+   groups.sort((a,b)=>b[0].updated-a[0].updated);
+ }
  const create=draft?'replaceDraft':'create';
  const empty=!groups.length;
  const draftRow=draft?'<div class="linepair draftLine">'+choice('resumeSetup','Continue creating',draft.cfg.title||presets[draft.cfg.preset]?.title||'Draft','edit',icon('chev',16))+ib('discardDraft','close','Discard setup draft')+'</div>':'';
@@ -52,9 +56,10 @@ export function paintHome(entries,draft,error=false){
  const root=$('#welcome');
  root.innerHTML=hero+'<div class="welcomeBody">'+
     '<div class="worldHeading"><h2>Select world</h2>'+(empty?'':btn(create,'New world','plus','primary'))+'</div>'+
-    draftRow+search+(empty?fallback:('<div class="shelf">'+groups.map(card).join('')+'</div><small id="noWorlds" hidden>No worlds match your search.</small>'))+
+    draftRow+(young?.draft?choice('teenDraft','Continue creating',young.draft,'bookmark',icon('chev',16)):'')+
+    (young?.error?choice('retryHome','Couldn’t read teen stories','Tap to try again. Other worlds are available.','refresh'):'')+search+(empty?fallback:('<div class="shelf">'+groups.map(card).join('')+'</div><small id="noWorlds" hidden>No worlds match your search.</small>'))+
     (empty&&!error?btn(create,'New world','plus','primary'):'')+
-    (empty?'':btn('scanStories','Scan relationships','heart','secondary'))+btn('import','Import a save','bag',empty?'secondary':'light')+'</div>';
+    (!entries.length?'':btn('scanStories','Scan relationships','heart','secondary'))+btn('import','Import a save','bag',empty?'secondary':'light')+'</div>';
  if(search){
    const rows=[...root.querySelectorAll('.worldRow')];
    const words=groups.map(group=>group.map(e=>[e.title,e.player,e.scene,presets[e.preset]?.title].join(' ')).join(' ').toLowerCase());

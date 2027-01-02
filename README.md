@@ -10,6 +10,14 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Teen cast in 0.3.41
+
+Under **New world → Character ages**, choose a peer cast aged 13–17. These stories share the main app’s library screen. Their IndexedDB database, choices, cast validation, dialogue and rewind records are separate. Existing adult worlds do not change. Teen stories use an authored offline dialogue book and have no external model path. No moderation of arbitrary user text is claimed. Use fictional names.
+
+The standalone **Emberfall Stories** Android project lives on the **astra/emberfall-stories** branch. It has a different package ID, a fixed offline asset list and separate data. It excludes the main app’s private conversation module, native bridge, accounts, external providers and all adult play controls.
+
+Exercise the shared story engine with `node test/stories.test.mjs`. Run `node test/stories.cjs` against the Android assets for interrupted saves, stale writers, rewind, plans, messaging, dice and the character creator at three mobile widths.
+
 ## Building a story in 0.3.40
 
 Mix 38 genres and 42 recurring tropes in the world or a single scene. They guide the opening, conversations and rotating daily activities in all three play styles. **Journal → Story ideas** also offers 31 optional events with branches and a place to pick up where you left off. No event ends the world. Existing saves can set their own influences at any time.

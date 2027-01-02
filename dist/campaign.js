@@ -1,3 +1,5 @@
+import {degree,degrees} from './degrees.js';
+export {degree,degrees};
 import {campaigns,paths,playStyles,difficulties,campaignSite,act,atSite,opening} from './campaign-book.js';
 export {campaignSite};
 import {add,advance,adjust,grant,moveRoom,memory,note,observe,present,spots,travel,openChapter} from './world.js';
@@ -88,13 +90,6 @@ export function campaignView(s){
    partnerHere:!!partnerHere(s),last:q.decisions.length?entry(q).acts[q.decisions.length-1].choices[q.decisions.at(-1)][1]:''};
 }
 
-// Outcomes from worst to best. A natural result moves just one degree.
-export const degrees=['Critical failure','Failure','Success','Critical success'];
-export function degree(die,bonus,dc){
- const by=die+bonus-dc;
- const base=by>=10?3:by>=0?2:by<=-10?0:1;
- return Math.max(0,Math.min(3,base+(die===20?1:die===1?-1:0)));
-}
 const modifier=n=>n<0?'−'+(-n):'+'+n;
 const rating=(s,skill)=>{
  const q=s.campaign;

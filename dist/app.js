@@ -165,12 +165,42 @@ async function saveAgain(){
     navigating=false;button.disabled=false;button.textContent='Save again';
   }
 }
-let welcomeRevision=0,navigating=false;
+let welcomeRevision=0,navigating=false,reader;
+async function youngerWorlds(){
+  try{
+    const db=await import('./anime-store.js');
+    const [saved,records]=await Promise.all([db.draft(),db.listStories()]);
+    const {sets}=await import('./anime-stories.js');
+    const {sceneryFile}=await import('./scenery.js');
+    return {draft:saved?(saved.d?.title||'Teen cast')+' · Setup draft':'',
+      records:records.map(r=>({...r,guided:true,art:sceneryFile(r.art),scene:sets[r.set]?.[0]||'Story',updated:r.date}))};
+  }catch{return {records:[],error:true};}
+}
+async function readYounger(story,fresh=false){
+  if(busy||navigating||reader||unsavedTurn)return;
+  close();
+  if(s){await goHome();if(s)return;}
+  navigating=true;
+  const host=document.createElement('section');
+  host.id='reader';host.setAttribute('aria-label','Teen story');
+  const cleanup=()=>{
+    host.remove();reader=null;$('#welcome').inert=false;
+  };
+  try{
+    const [{openReader},{mainTurn,quietMoment}]=await Promise.all([import('./stories-ui.js'),import('./anime-main.js')]);
+    $('#welcome').inert=true;document.body.append(host);
+    reader=await openReader(host,{story,fresh,extra:{turn:mainTurn,available:quietMoment},exit:()=>{cleanup();return welcome();}});
+  }catch(e){cleanup();toast('The story screen could not open. Please try again.');}
+  finally{navigating=false;}
+}
+$('#panel').addEventListener('change',e=>{
+  if(e.target.id==='castAges'&&e.target.value==='teens')readYounger('',true).catch(err=>toast(err.message));
+});
 async function welcome(){
   const token=++welcomeRevision;
   try{
-    const [entries,draft]=await Promise.all([list(),getPref('setupDraft')]);
-    if(!s&&token===welcomeRevision)paintHome(entries,draft);
+    const [entries,draft,young]=await Promise.all([list(),getPref('setupDraft'),youngerWorlds()]);
+    if(!s&&token===welcomeRevision)paintHome(entries,draft,false,young);
   }catch{
     if(!s&&token===welcomeRevision)paintHome([],null,true);
   }
@@ -812,7 +842,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.40')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.41')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
@@ -1011,6 +1041,8 @@ async function route(key){
     case 'trial':return trialAction(k,sessionAI,forgetKey,s?.config);
     case 'home':return goHome();
     case 'retryHome':return welcome();
+    case 'teenStory':return readYounger(k);
+    case 'teenDraft':return readYounger('',false);
     case 'editWorld':return openWorldEditor(k);
     case 'wc':return worldAction(key);
     case 'cl':return linkAction(key);
@@ -1432,7 +1464,7 @@ window.onModelChange=(ok,info)=>{
   else panel('Local model',minor(info),foot('ai','Back'));
 };
 window.nativeNote=msg=>toast(msg);
-window.tryBack=()=>{const roll=document.querySelector('.diceStage');if(roll){roll.click();return true;}if($('#panel').open){const back=$('#panel .phead button[aria-label=Back]');if(back)back.click();else close();return true;}if(s&&connected(s)){route(connected(s).mode==='ring'?'decline':'hangup');return true;}if(s&&!busy){goHome();return true;}return false;};
+window.tryBack=()=>{if(reader)return reader.tryBack();const roll=document.querySelector('.diceStage');if(roll){roll.click();return true;}if($('#panel').open){const back=$('#panel .phead button[aria-label=Back]');if(back)back.click();else close();return true;}if(s&&connected(s)){route(connected(s).mode==='ring'?'decline':'hangup');return true;}if(s&&!busy){goHome();return true;}return false;};
 let lastHidden;
 const cursor={};
 let ticking=false;

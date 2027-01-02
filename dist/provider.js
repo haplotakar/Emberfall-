@@ -13,6 +13,7 @@ import {replyIntent} from './plans.js';
 import {notePlace} from './journey.js';
 import {phoneOpening,refreshText,phoneLine,markPhone} from './phone.js';
 import {openingNarration} from './scenes.js';
+import {writingStyle} from './anime-direction.js';
 import {cardPortrait,kreaPayload,directionText,defaultStyle} from './portrait-card.js';
 import {pictureLook} from './appearance.js';
 import {presets,avatarFile,portraitKeys} from './settings.js';
@@ -233,7 +234,7 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,deliv
 export async function storyDraft(session,cfg,sc){
   const seed=openingNarration(cfg,sc);
   if(!session)return seed;
-  return (await call(session,[{role:'system',content:'Write an atmospheric opening paragraph for an interactive anime RPG. No headings. Never decide the player’s actions, words, thoughts or feelings. Use only the supplied cast. Under 95 words.'},{role:'user',content:JSON.stringify({seed,lore:cfg.lore,setting:cfg.title,guests:sc.guests.filter(id=>!phoneOpening(cfg,sc)||sc.contactId!==id).map(id=>cfg.cast[id].name),placeDetails:cfg.atlas?.descriptions?.[sc.place]?.slice(0,460),location:cfg.locations?.[sc.place]||presets[cfg.preset].names[['tavern','market','docks'].indexOf(sc.place)]})}])).trim().slice(0,1200);
+  return (await call(session,[{role:'system',content:'Write an atmospheric opening paragraph for an interactive anime RPG. No headings. Never decide the player’s actions, words, thoughts or feelings. Use only the supplied cast. Under 95 words.'},{role:'user',content:JSON.stringify({seed,anime:writingStyle(cfg,sc,sc.since||0),lore:cfg.lore,setting:cfg.title,guests:sc.guests.filter(id=>!phoneOpening(cfg,sc)||sc.contactId!==id).map(id=>cfg.cast[id].name),placeDetails:cfg.atlas?.descriptions?.[sc.place]?.slice(0,460),location:cfg.locations?.[sc.place]||presets[cfg.preset].names[['tavern','market','docks'].indexOf(sc.place)]})}])).trim().slice(0,1200);
 }
 export function imagePayload(o){
   const body=/^krea\/krea-2-medium(?:-turbo)?$/.test(o.model)?kreaPayload(o.model,o.prompt,o.framing):{model:o.model,prompt:o.prompt,aspect_ratio:o.framing==='full'?'2:3':'1:1',response_format:'b64_json'};

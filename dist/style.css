@@ -1071,3 +1071,29 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .galleryPager{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;font-size:.93rem}
 .galleryPager .light{padding:6px;gap:3px;min-height:44px}
 .galleryPager button:last-child{flex-direction:row-reverse}
+
+/* A story inherits the world blend unless this scene has its own choices. */
+.mixBanner{display:grid;gap:5px;isolation:isolate;position:relative;background:linear-gradient(87deg,#211535ed,#211535b8 58%,#21153533),url('./art/stories.webp') center 39%/cover;border:1px solid #ffffff24;border-radius:17px;padding:18px;text-shadow:0 1px 6px #101322}
+.mixBanner strong{font-family:Lora,serif;color:#ffe0b4;font-size:1.2rem}
+.mixBanner span{font-size:.94rem;line-height:1.4;max-width:72%;color:#fff}
+.mixTabs,.mixChoices{display:flex;flex-wrap:wrap;gap:8px}
+.mixTabs{background:#111723;padding:4px;border-radius:14px;gap:3px;position:sticky;top:0;z-index:1;border:1px solid #fff1}
+.mixTabs button{flex:1 1 24%;background:transparent;border:none;padding:6px;font-size:.94rem;gap:4px;min-height:45px;min-width:0}
+.mixTabs button[aria-pressed=true]{background:#41405a;color:#ffdfb6}
+#mixPicks h3{margin:17px 0 10px}
+#mixPicks h3:first-child{margin-top:0}
+.mixChoices button{display:flex;gap:7px;padding:11px 14px;min-height:45px;min-width:0;max-width:100%;border:1px solid #ffffff26;border-radius:22px;color:#e8e8f0;text-align:left;background:#202535}
+.mixChoices button span{min-width:0}
+.mixChoices button b{font-size:.94rem;font-weight:550}
+.mixChoices button small{line-height:1.4;margin-top:4px}
+.mixChoices button[aria-pressed=true]{color:var(--gold);background:#493b33;border-color:#f8c77cbe}
+.mixChoices:not(.genres) button{flex:1 0 min(100%,280px);border-radius:15px;justify-content:space-between}
+.mixChoices button svg,.mixLink>svg{flex-shrink:0}
+.mixLink>span{min-width:0}
+.mixLink small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#openingArea:empty{display:none}
+.bell{display:flex;align-items:center;gap:8px;padding:5px 9px;border-radius:12px;border:1px solid #ffffff20}
+.bell.current{border-color:#ffdc9c90;background:#c5954d18}
+.bell>small{width:75px}
+.bell .row,.bell>span{flex:1;min-width:0;padding:7px 0;border:none;background:none;text-align:left}
+.bell>span{display:grid;gap:4px}

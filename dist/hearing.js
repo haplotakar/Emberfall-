@@ -1,4 +1,5 @@
 import {activity,add,advance,memory,present} from './world.js';
+import {hasSchool} from './school.js';
 import {isAddress} from './map.js';
 import {addressMatch} from './addressing.js';
 import {knownToPlayer,labelFor} from './connections.js';
@@ -13,7 +14,7 @@ import {heardName} from './memory-names.js';
 const low=/\b(?:whisper\w*|murmur\w*|quietly|privately|softly|aside|under (?:my|his|her|their) breath|lowers? (?:my|his|her|their) voice|in (?:a )?low voice)\b/i;
 const raises=/\b(?:call(?:s|ing)? out|shout\w*|yell\w*|holler\w*|raise(?:s)? my voice)\b/i;
 const personal=words=>low.test(words)||confidential(words);
-const indoor=s=>!s.trip&&!s.phone?.active&&isAddress(s.config,s.place);
+const indoor=s=>!s.trip&&!s.phone?.active&&(isAddress(s.config,s.place)||hasSchool(s.config,s.place));
 const sleeping=task=>/sleep|resting at home/i.test(task);
 function listeners(s,loud){
  if(!indoor(s))return [];

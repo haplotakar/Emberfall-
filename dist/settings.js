@@ -15,6 +15,7 @@ import {placeAliases,placeKeys,placeScene,placeArt} from './geography.js';
 import {formatMoney} from './regions.js';
 import {fundWorld,startingMoney} from './finance.js';
 import {setGender,seedOf} from './names.js';
+import {classSchedule,hasSchool,schoolStudent} from './school.js';
 import {campusAt} from './rooms.js';
 const originals=structuredClone(cast),baseSpots=structuredClone(spots);
 export const core=Object.keys(originals);
@@ -127,6 +128,7 @@ export function dailyRoute(c,id='',cfg=null){
   // Stagger ordinary breaks and commutes. A stable id keeps the timing
   // unchanged when someone edits a portrait, name or voice.
   const seed=seedOf(id),shift=5*(seed%5-2);
+  if(hasSchool(cfg,base)&&schoolStudent(c))return classSchedule(c,base,home,docks);
   const campus=campusAt(cfg,base),student=campus&&/student|classmate|pupil|scholar/i.test(c.role);
   const teaching=campus&&/teacher|professor|lecturer|instructor/i.test(c.role);
   const evening=seed%3;

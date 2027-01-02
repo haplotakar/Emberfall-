@@ -1,4 +1,5 @@
 import {areas,areaKey,roomDefaults,editRoom,roomLimit,extraArea} from './rooms.js';
+import {hasSchool} from './school.js';
 import {sceneFile} from './settings.js';
 import {isAddress} from './map.js';
 import {assignRooms,sleepers,sleepingPlan} from './bedrooms.js';
@@ -53,6 +54,7 @@ function form(view,id){
  view.room=id;
  const base=roomDefaults(view.cfg,view.key).find(([k])=>k===id);
  const home=isAddress(view.cfg,view.key)&&!outside(view.cfg,view.key,id);
+ const school=hasSchool(view.cfg,view.key);
  const options=roomOptions(view.cfg,view.key,id);
  const reset=base&&view.cfg.atlas.roomEdits?.[view.key]?.[id];
  const tag=id==='main'?'Arrival area · Always available':base?'Original role · '+base[1]:'Custom area';
@@ -60,7 +62,7 @@ function form(view,id){
    field('roomName','Area name',entry?.[1]||'','maxlength=48 placeholder="Reading nook"')+
    area('roomDetail','What can you see or hear?',entry?.[2]||'','A low window seat looks out over the garden.',460)+
    hint('Characters in this area can see this description. Renaming keeps existing visits and plans.')+
-   (home?sel('roomUse','How residents use it',{...roomUses,auto:'Default · '+useLabel(view.cfg,view.key,id,true)},options.use)+
+   (home||school?(home?sel('roomUse','How residents use it',{...roomUses,auto:'Default · '+useLabel(view.cfg,view.key,id,true)},options.use):'')+
       sel('roomSound','Sound between rooms',{...roomSounds,auto:'Default · '+roomSounds[defaultSound(view.cfg,view.key,id||'area1',true)]},options.sound)+
       hint('People can hear normal voices in adjoining rooms. Call out to reach farther. Whispers stay in the room.'):'')+
    (reset?button('roomRestore:'+id,'Restore original','refresh','light'):'')+
@@ -98,7 +100,7 @@ export async function roomEditor(view,action,id,save){
    if(action==='roomSave'){
      readFields($('.pbody'),o);
      change={title:o.roomName,description:o.roomDetail};
-     if(o.roomUse)change.options={use:o.roomUse,sound:o.roomSound};
+     if(o.roomSound)change.options={use:o.roomUse||'auto',sound:o.roomSound};
    }else if(action==='roomDelete')change=null;
    else if(action==='roomRestore'){room=id;change='restore';}
    else return;

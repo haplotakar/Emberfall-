@@ -1,4 +1,5 @@
 import {setScenery} from './scenery-pick.js';
+import {hasSchool,schoolStudent,labelForSchool,period} from './school.js';
 import {participating} from './pastimes.js';
 import {townAt,local} from './locality.js';
 import {placeKind,isAddress,playerHome} from './map.js';
@@ -25,6 +26,22 @@ const campus=[
  ['office','Faculty office','A sheet of office hours is pinned beside the staff mailboxes.','faculty room|staffroom|staff room|teachers lounge|professor s office'],
  court
 ];
+const classrooms=[
+ ['classB','Homeroom B','The desks are arranged in pairs. A hand-drawn class calendar is pinned by the door.','class b|room b|homeroom b'],
+ ['music','Music room','A guitar rests on a stand next to the old upright piano.','band room|music club|practice room'],
+ ['studio','Art studio','A half-finished landscape faces the window. Sketches dry on a rack.','art club|art room|art class'],
+ ['roof','Roof garden','Planters and benches sit behind a tall safety fence. A breeze carries distant cheers from the field.','roof|rooftop|school rooftop']
+];
+function schoolRooms(cfg){
+ return campus.concat(classrooms).map(([id,name,detail,alias])=>[
+    id,labelForSchool(id,cfg.magic)||name,
+    id==='lecture'?'Sunlight falls across the rows of desks. Two notes are folded up on the window sill.':
+    id==='main'?'A path runs from the gates to the shoe lockers. Beyond it, a hall leads to the classrooms.':
+    id==='office'?'A row of committee folders shares a table with festival posters.':
+    id==='lab'&&cfg.magic?'Small charms trace bright shapes beneath the tall windows.':detail,
+    [alias,name,...(id==='lecture'?['class a','room a','homeroom']:[])].filter(Boolean).join('|')]
+ );
+}
 const indoors={
  home:[['main','Living room','The familiar sounds of home settle around you.','lounge|front room|entrance'],
   ['bedroom','Bedroom','The door closes quietly behind you. This is your own space.','room|my room|my bedroom'],
@@ -86,6 +103,7 @@ export function roomDefaults(cfg,key){
      return [...row.slice(0,3),[row[3],...aliases].filter(Boolean).join('|')];
    });
  }
+ if(hasSchool(cfg,key))return schoolRooms(cfg);
  if(campusAt(cfg,key))return campus;
  if(/\b(library|archives)\b/i.test(name))type='library';
  else if(type==='work'&&(!modernWorld(cfg.preset)||/\bguild\b/i.test(name)))type='guild';
@@ -95,7 +113,7 @@ export function roomDefaults(cfg,key){
 }
 export const roomLimit=24;
 export const extraArea=id=>/^area[1-9]\d?$/.test(id)&&Number(id.slice(4))<=roomLimit;
-const templates=new Set([main,...campus,...Object.values(indoors).flat(),...frontDoor,balcony,yard].map(([id])=>id));
+const templates=new Set([main,...campus,...classrooms,...Object.values(indoors).flat(),...frontDoor,balcony,yard].map(([id])=>id));
 export const templateId=id=>templates.has(id)||bedSlot(id);
 // Old scenes hold their extra areas on the scene itself. On the first edit,
 // fold them into the map so an independent new scene also gets the rooms.
@@ -217,10 +235,12 @@ function preferredRoom(s,id,t,place){
  const v=p.visit;
  if(v&&t>=v.since&&t<v.until&&v.place===place)return v.room||'main';
  const sc=s.scene;
- if(sc&&t>=sc.since&&t<sc.until&&sc.guests.includes(id)&&sc.place===place)return 'main';
+ if(sc&&t>=sc.since&&t<sc.until&&sc.guests.includes(id)&&sc.place===place)return sc.startRoom||'main';
  if(p.life?.meeting&&p.life.meeting.time<=t&&t<p.life.meeting.time+30)return 'main';
  const routine=homeRoutine(s.config,id,t,place);
  if(routine)return routine.room;
+ const student=s.config.cast[id];
+ if(hasSchool(s.config,place)&&schoolStudent(student))return period(student,t)?.[0]||'main';
  if(campusAt(s.config,place)&&/student|classmate|lecturer|teacher|professor|scholar|pupil/i.test(s.config.cast[id]?.role)){
    const m=t%1440;
    if(m>=720&&m<785)return 'cafe';

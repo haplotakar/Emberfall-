@@ -1,3 +1,6 @@
+import {openingColor} from './anime-direction.js';
+import {hasSchool} from './school.js';
+import {areas} from './rooms.js';
 import {endIncident} from './incidents.js';
 import {snapshot} from './snapshot.js';
 import {linksOf,editableCards,seedConnections} from './cast-links.js';
@@ -35,7 +38,10 @@ export function openingNarration(cfg,sc){
   if(phoneOpening(cfg,sc)&&sc.contactFirst){
     return [sc.premise?.trim(),sc.contactMode==='text'?'Your phone lights up with a new message.':'Your phone rings.'].filter(Boolean).join(' ');
   }
-  return [sc.kind==='local'?localOpening(cfg,sc):openers[sc.kind][2],sc.premise?.trim(),sc.kind==='local'?'':toneLine[sc.tone]].filter(Boolean).join(' ');
+  const detail=sc.startRoom&&hasSchool(cfg,sc.place)?areas({config:cfg},sc.place).find(([key])=>key===sc.startRoom)?.[2]:'';
+  const setting=sc.kind==='local'?localOpening(cfg,sc,detail):openers[sc.kind][2];
+  const color=openingColor(cfg,sc);
+  return [setting,sc.premise?.trim(),color||(sc.kind==='local'?'':toneLine[sc.tone])].filter(Boolean).join(color?'\n\n':' ');
 }
 export function sceneDefaults(cfg,follow=false){
   const guests=cfg.atlas?[]:['elara','marcus'].filter(k=>cfg.cast[k]),focus=Object.keys(cfg.cast).filter(id=>cfg.cast[id].relation!=='family');
@@ -87,6 +93,9 @@ export function buildScene(cfg,options,prev=null,viaModel=false){
   }
   sc.since=s.time;sc.until=s.time+(letter?0:90);
   s.scene=sc;s.place=sc.place;s.hereSince=s.time;delete s.outreach;delete s.room;delete s.awaitAddress;
+  if(hasSchool(config,s.place)&&areas(s).some(([id])=>id===sc.startRoom)){
+    if(sc.startRoom!=='main')s.room=sc.startRoom;
+  }else delete sc.startRoom;
   if(config.atlas)activePopulation(s);
   if(!linked){
     seedConnections(s,linksOf(editableCards(s.config)));

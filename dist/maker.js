@@ -39,6 +39,10 @@ import {origins,sources,costs,visibility,pools,speciesOf} from './magic.js';
 import {aims} from './life.js';
 import {dynamics,routes,dere} from './romance.js';
 import {sceneDefaults,buildScene,openers,tones,toneLine} from './scenes.js';
+import {mixLink,editDirection} from './anime-ui.js';
+import {direction} from './anime-direction.js';
+import {hasSchool,clubs} from './school.js';
+import {areas as startingAreas} from './rooms.js';
 import {playStyles} from './campaign-book.js';
 import {eventFields,readEvents} from './event-options.js';
 import {missions,findMission} from './adventure.js';
@@ -111,7 +115,7 @@ export function wizard(action,s,finish,draft=null,options={}){
 function settings(){
   pageId='settings';
   const lines={fantasy:'Choose a realm, settlement, peoples and powers.',modern:'Pick a country, town, neighborhood and home.',arcane:'Create a city with a hidden supernatural side.',isekai:'Start on Earth and build the world beyond it.'};
-  panel('Create a world',stage(1,4)+'<h3>Where does your story begin?</h3><div class="cards">'+Object.entries(presets).map(([k,p])=>'<button class="card '+(!cfg.undecided&&k===cfg.preset?'selected':'')+'" data-act="mk:preset:'+k+'">'+pic({preset:k},'tavern')+(!cfg.undecided&&k===cfg.preset?'<span class="tick">'+icon('check',18)+'</span>':'')+'<strong>'+esc(p.title)+'</strong><small>'+esc(lines[k])+'</small></button>').join('')+'</div>'+desc('Choose your own answers or let Emberfall fill in the details. Start alone or create any characters you want.'),'','',true);
+  panel('Create a world',stage(1,4)+'<h3>Where does your anime story begin?</h3><div class="cards">'+Object.entries(presets).map(([k,p])=>'<button class="card '+(!cfg.undecided&&k===cfg.preset?'selected':'')+'" data-act="mk:preset:'+k+'">'+'<img class="land" alt="" src="./art/bg-'+({modern:'sakura',arcane:'mirrors',fantasy:'oldtown',isekai:'sky'})[k]+'.webp">'+(!cfg.undecided&&k===cfg.preset?'<span class="tick">'+icon('check',18)+'</span>':'')+'<strong>'+esc(p.title)+'</strong><small>'+esc(lines[k])+'</small></button>').join('')+'</div>'+desc('Choose your own answers or let Emberfall fill in the details. Start alone or create any characters you want.'),'','',true);
 }
 function worldCard(){
   if(!cfg.atlas)return '';
@@ -122,6 +126,7 @@ function worldCard(){
 function rules(){
   pageId='rules';const l=cfg.laws;
   main('World rules',stage(2,4)+worldCard()+field('title','World name',cfg.title,'maxlength="42" placeholder="Name your world"')+go('askWorld','Review world questions','secondary','world')+
+    mixLink('mk:worldMix',cfg.anime)+
     sel('playStyle','Play mode',playStyles,cfg.playStyle||'life')+
     desc('Life & Romance keeps everyday scenes in focus. Adventure RPG adds a campaign and tactical turns. Hybrid lets you dip into both. You can switch later.')+
     choice('mk:funds','Your starting money',fundsLabel(cfg,pc,true,null),'coins',icon('chev',18))+
@@ -210,9 +215,14 @@ function character(){
     sel('routine','Routine',{day:'Day shift',late:'Night shift',traveler:'Traveling',home:'At home'},c.routine||'day')+
     sel('week','Regular days off',weeks,c.week||'daily')+
     desc('Day 1 is Monday. Appointments take priority over ordinary routines.'):'';
+  const school=placeKeys(cfg).some(k=>hasSchool(cfg,k));
+  const enrollment=school?sections('schoolLife','School life',sel('club','Club or team',{'':'Use role and routine',...Object.fromEntries(Object.entries(clubs).filter(([k])=>k!=='magic'||cfg.magic).map(([k,v])=>[k,v[0]]))},c.club||'')+
+    columns(sel('section','Homeroom',{A:'Class A',B:'Class B'},c.section||'A'),sel('lunch','Lunch break',{cafe:'Cafeteria',courtyard:'Courtyard'},c.lunch||'cafe'))+
+    desc(player?'Your timetable is in the journal. You decide when to follow it.':'Choose the school under Daily routine. Students attend class and club on school days unless you make other plans.')):'';
   let body=(player&&!lock?stage(3,4):'')+profile+go('cardFiles','Import or save a character card','light','journal')+'<div class="gender" role="group" aria-label="Gender">'+genders.map(g=>go('gender:'+g,g,sexOf(c)===g?'selected':'')).join('')+'</div>'+
     field('name',player?'What should people call you?':'Name',c.name,'maxlength=42')+go('names','Generate names','secondary','dice')+
     columns(num('age','Age',c.age,18,99999),sel('species','Race',arr(origins),c.species))+(c.species==='Custom'?field('customSpecies','Custom race',c.customSpecies,'maxlength=48'):'');
+  body+=enrollment;
   const cashLine=choice('mk:funds',updating?'Current money':'Starting money',fundsLabel(cfg,c,player,currentCash()),'coins',icon('chev',18));
   if(player){
     body+=cashLine;
@@ -482,18 +492,30 @@ function scenes(){
   const intro=standalone?'Start by phone, or choose a story and add a text or call to it.':sc.kind==='local'?cfg.atlas.lead.message:openers[sc.kind][1];
   const inRoom=list.filter(([id])=>!remote||sc.contactId!==id);
   main('New scene',stage(1,2)+'<h3>'+esc(cfg.title)+'</h3>'+(castWarning?noteText(castWarning):'')+choice('mk:stories',label,intro,standalone?sc.contactMode==='call'?'phone':'message':mission?'do':'journal',icon('chev'))+
+    mixLink('mk:sceneMix',direction(cfg,sc),sc.anime?'Genres & tropes · This scene':cfg.anime?'Genres & tropes · From world':'Genres & tropes')+
     go('askStory','Shape this story','light','feather')+
     sel('playStyle','Play mode',playStyles,sc.playStyle||cfg.playStyle||'life')+
     field('title','Scene title',sc.title,'maxlength=58 placeholder="'+esc(label)+'"')+
     (story?desc('The mystery begins in the evening with the keeper and guard. Choose another story to set the location, time and guests.'):
-    columns(sel('place','Starting location',Object.fromEntries(placeKeys(cfg).map(k=>[k,titleBy(k)])),sc.place),sel('time','Start time',{...(sc.follow?{same:'Continue now'}:{}),'07:00':'Morning','12:00':'Noon','16:00':'Afternoon','19:42':'Evening','22:00':'Night','00:00':'Midnight'},sc.time))+
+    columns(sel('place','Starting location',Object.fromEntries(placeKeys(cfg).map(k=>[k,titleBy(k)])),sc.place),sel('time','Start time',{...(sc.follow?{same:'Continue now'}:{}),'07:00':'Morning',...(placeKeys(cfg).some(k=>hasSchool(cfg,k))?{'08:30':'Homeroom','10:15':'Class break'}:{}),'12:00':'Noon','16:00':'Afternoon','19:42':'Evening','22:00':'Night','00:00':'Midnight'},sc.time))+
+    '<div id="openingArea"></div>'+
     openingPicker(cfg,sc,Object.keys(cfg.cast).length<64)+
     (inRoom.length?'<div><b>'+(remote?'Who’s physically here?':'Who’s here?')+'</b><small>Guests stay for 90 game minutes, then return to their routines.</small></div><div class="pills castchips">'+inRoom.map(([id,c])=>'<button data-act="mk:guest:'+id+'" class="'+(sc.guests.includes(id)?'active':'')+'">'+portrait(c)+esc(c.name)+'</button>').join('')+'</div>'+
     toggle('closed','Only invited characters',sc.closed,'Keep others out for the opening 90 minutes.'):remote?desc('Nobody else is invited to join you in person.'):noteText('You’ll start alone. '+(cfg.encounters==='off'?'Create characters in Nearby when you’re ready.':'Meet people as you explore or use Nearby to introduce someone.')))+
-    sel('tone','Tone',tones,sc.tone)+
+    (direction(cfg,sc)?'':sel('tone','Tone',tones,sc.tone))+
     area('premise','Scene notes',sc.premise,'The storm has cut us off. There’s a rumor about a stranger…',1200)+
     sections('opening','Write or generate an opening',area('opening','Opening narration',sc.opening,'Leave blank to generate from your selections.',1200)+go('draft','Generate opening','secondary','spark')+desc('Uses the built-in storyteller unless you have connected an AI.')))+
     desc(sc.follow?'Keeps this timeline’s people and memories. New default characters begin with their own routines.':'Starts with your world’s default characters and starting relationships.'),'romance','Story preferences',context==='create'||context==='clone'?'castBack':'',go('playDefault','Play now','secondary'));
+  const place=$('[data-field=place]');
+  if(place&&cfg.atlas){
+    const rooms=()=>{
+      const id=place.value;
+      const list=startingAreas({config:cfg,place:id});
+      $('#openingArea').innerHTML=hasSchool(cfg,id)?sel('startRoom','Start in',Object.fromEntries(list.map(([k,n])=>[k,n])),sc.startRoom||'main'):'';
+    };
+    place.addEventListener('change',()=>{delete sc.startRoom;rooms();});
+    rooms();
+  }
 }
 function browse(type,filter='',restore=false){
   pageId='browse';selector=type;
@@ -610,6 +632,20 @@ async function executeAction(key,session,forgetKey){
       case 'askSpecies':saveCharacter();withGender(()=>askSpecies(pc));break;
       case 'askHistory':saveCharacter();askHistory();break;
       case 'askCast':saveCharacter();withGender(()=>askCast());break;
+      case 'worldMix':case 'sceneMix':{
+        const world=a==='worldMix';
+        if(world)captureRules();else read(sc);
+        saveSetup();pageId=world?'blendWorld':'blendScene';
+        const apply=value=>{
+          const owner=world?cfg:sc;
+          if(value)owner.anime=value;else delete owner.anime;
+          if(world)rules();else scenes();
+          saveSetup();
+        };
+        return editDirection(world?cfg.anime:direction(cfg,sc),{
+          where:world?'Your world':'This scene',back:world?'mk:rules':'mk:sceneBack',save:apply,
+          inherit:!world&&sc.anime?()=>apply(null):null});
+      }
       case 'askStory':read(sc);askStory();break;
       case 'settings':captureRules();settings();break;
       case 'rules':
@@ -1124,9 +1160,9 @@ function resumeSetup(d){
   }
   if(d.step==='browse')return browse(d.selector);
   if(d.step==='settings')return settings();
-  if(d.step==='rules')return rules();
+  if(d.step==='rules'||d.step==='blendWorld')return rules();
   if(d.step==='cast')return castPage();
-  if(d.step==='scene')return scenes();
+  if(d.step==='scene'||d.step==='blendScene')return scenes();
   if(d.step==='romance')return romance();
   if(d.step==='portraits'||d.step==='generate')return portraits();
   if(d.pendingPicture&&who().illustration){

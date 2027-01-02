@@ -42,6 +42,9 @@ const seasons={
  Spring:'New leaves catch the light. The air still carries a little chill.',Summer:'A fan hums somewhere nearby. Warm air rises from the ground.',Autumn:'Loose leaves scrape against the paths in the breeze.',Winter:'The air is cool and still. A cup of tea would be welcome.','Rainy season':'Rain patters along the edges of the roofs.','Dry season':'Dust lifts from the sunlit road.','Eternal twilight':'A band of violet barely moves above the horizon.','A second spring':'A second crop of flowers opens between fallen leaves.'
 };
 const businesses={
+ 'Final year of high school (18+)':['High School','Notices about club recruitment hang beside the shoe lockers. A bell marks the start of homeroom.','Classmate'],
+ 'Magic academy student (18+)':['Magic Academy','A constellation moves across a glass ceiling. Class lists and club posters share a noticeboard.','Academy student'],
+ 'Adventurer academy student (18+)':['Adventurer Academy','The practice grounds face a row of classrooms. Training partners gather by the gate.','Academy student'],
  'Office work':['Offices','A calendar full of deadlines hangs beside a half-erased whiteboard.','Coworker'],
  'University studies as an adult':['University','Notes and coffee cups cover a study table outside the lecture room.','Classmate'],
  'Freelance work':['Coworking Studio','A printer clicks in a corner. Someone has booked the desk beside yours.','Fellow freelancer'],
@@ -229,7 +232,7 @@ export function generateWorld(cfg,answers={}){
  }
  return cfg;
 }
-export function localOpening(cfg,scene){
+export function localOpening(cfg,scene,detail=''){
  const t=cfg.atlas;
  if(!t)return '';
  const key=scene.place;
@@ -238,7 +241,10 @@ export function localOpening(cfg,scene){
  const clue=lead.at===key?'There’s something here to investigate.':
     townAt(cfg,lead.at)===town?'You could start at '+cfg.locations[lead.at]+'.':
     'The trail leads to '+cfg.locations[lead.at]+' in '+townInfo(cfg,townAt(cfg,lead.at)).city+'.';
- return [combine(cfg.locations[key],at.city),at.weather||t.weather,t.descriptions[key],lead.message,clue].filter(Boolean).join('\n\n');
+ const story=scene.anime||cfg.anime;
+ const localLead=lead.at===key||!detail?[lead.message,clue]:[clue];
+ return [combine(cfg.locations[key],at.city),at.weather||t.weather,detail||t.descriptions[key],
+   ...(story?[]:localLead)].filter(Boolean).join('\n\n');
 }
 export function localNotes(s){
  const {atlas,locations}=s.config;

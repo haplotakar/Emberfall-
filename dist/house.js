@@ -1,5 +1,6 @@
 // A room's identity survives a rename. Optional home details go on the
 // room edit so the layout also works when starting a second scene.
+import {hasSchool,throughSchool,schoolSound} from './school.js';
 import {bedroomOf,bedRoom} from './bedrooms.js';
 import {homeOf,residence} from './residences.js';
 import {isAddress,placeKind} from './map.js';
@@ -30,6 +31,10 @@ export function useLabel(cfg,key,id,original=false){
  return use==='auto'?(id==='bath'?'Washing up':'As needed'):roomUses[use];
 }
 export function defaultSound(cfg,key,id,original=false){
+ if(id&&hasSchool(cfg,key)){
+   const sound=original?'auto':roomOptions(cfg,key,id).sound;
+   return sound==='auto'?schoolSound(id):sound;
+ }
  if(!id||!isAddress(cfg,key)||outside(cfg,key,id))return 'silent';
  const {sound,use}=original?{sound:'auto',use:'auto'}:roomOptions(cfg,key,id);
  if(sound!=='auto')return sound;
@@ -46,7 +51,9 @@ export function roomSound(s,key,id){
 // carries farther. Two closed doors always block words.
 const distance={open:0,near:1,closed:2};
 export function earshot(s,from,to,loud=false){
- if(!to||from===to||!isAddress(s.config,s.place))return;
+ if(!to||from===to)return;
+ if(hasSchool(s.config,s.place))return throughSchool(from,to,loud,id=>roomSound(s,s.place,id));
+ if(!isAddress(s.config,s.place))return;
  const cost=distance[roomSound(s,s.place,from)]+distance[roomSound(s,s.place,to)];
  if(cost<=(loud?3:1))return 'clear';
  if(cost<=3)return 'muffled';

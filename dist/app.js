@@ -72,6 +72,8 @@ import {travelMode,encounterModes} from './geography.js';
 import {canMeet,sharesHome} from './encounters.js';
 import {closet,closetAction} from './closet-ui.js';
 import {garment,dressed,atShop,inCostume} from './wardrobe.js';
+import {directionLink,timetableLink,episodesAction,mixAction} from './anime-ui.js';
+import {hasSchool} from './school.js';
 import {locationsPanel,sitesAction} from './environment.js';
 import {drawingAction,outfitTrial} from './illustrate.js';
 import {roadAction} from './travel-ui.js';
@@ -683,7 +685,7 @@ function magic(){
 }
 function journal(){
   panel('Journal','<h3>'+esc(s.scene.title)+'</h3>'+hintLine(currentAim(s))+planLink(s)+promiseLink(s)+
-    btn('scene','Start another scene','spark','secondary')+choice('player','Your character',s.name+' · '+speciesOf(s.config.player),'user',arrow)+
+    directionLink(s)+timetableLink(s)+btn('scene','Start another scene','spark','secondary')+choice('player','Your character',s.name+' · '+speciesOf(s.config.player),'user',arrow)+
     choice('characters','Characters','View and edit your whole cast.','group',arrow)+
     choice('network','Relationship map','See who knows whom.','network',arrow)+
     incidentLink(s)+leadLink(s)+societyLink(s)+choice('living','Independent life','What can happen as time passes.','hourglass',arrow)+
@@ -744,16 +746,17 @@ function areaPanel(id=null){
   const here=areaKey(s),title=spots[s.place].name;
   const together=present(s).map(other=>choice('rooms:'+other,labelFor(s,other),'Invite to walk with you','',portrait(dressed(s,other)))).join('');
   const home=isAddress(s.config,s.place);
-  const sound=home&&roomSound(s,s.place,here);
+  const indoor=home||hasSchool(s.config,s.place);
+  const sound=indoor&&roomSound(s,s.place,here);
   const canOpen=sound==='closed';
   const control=!id&&sound&&sound!=='silent'?choice('roomDoor:'+(canOpen?'open':'closed'),canOpen?'Open the door':'Close the door',
     'At '+roomTitle(s)+' · '+(canOpen?'Ordinary speech is muffled.':'Whispers stay here.'),'pin',arrow):'';
   const assigned=home?sleepingPlan(s.config,s.place).assigned:{};
   const destinations=areas(s).map(([key,name,description])=>{
     const occupants=Object.keys(assigned).filter(k=>assigned[k]===key&&(k==='player'||knownToPlayer(s.people[k]))).map(k=>k==='player'?'You':labelFor(s,k));
-    const link=home&&key!==here&&earshot(s,here,key);
-    const soundNote=!home||key===here?'':link==='clear'?'Within earshot':link?'Call out to be heard':'Out of earshot';
-    const sub=home?[useLabel(s.config,s.place,key),occupants.join(', '),soundNote].filter(Boolean).join(' · '):description;
+    const link=indoor&&key!==here&&earshot(s,here,key);
+    const soundNote=!indoor||key===here?'':link==='clear'?'Within earshot':link?'Call out to be heard':'Out of earshot';
+    const sub=home?[useLabel(s.config,s.place,key),occupants.join(', '),soundNote].filter(Boolean).join(' · '):[description,soundNote].filter(Boolean).join(' · ');
     return key===here?'<div class="currentRoom">'+icon('pin',17)+'<span><b>'+esc(name)+'</b><small>You are here'+(home?' · '+esc(sub):'')+'</small></span></div>':
        choice(id?'road:inside:'+id+':'+key:'walkRoom:'+key,name,sub,'',arrow);
   }).join('');
@@ -809,7 +812,7 @@ function waitPanel(){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.39')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.40')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('townEngine','World engine',engineLabel(),'world',arrow)+
@@ -874,6 +877,7 @@ async function worlds(){
   panel('World menu','<h3>'+esc(s.config.title)+'</h3>'+minor(s.scene.title+' · '+s.name)+
     choice('selectScene','Select scene','Resume a saved scene or create a new one.','journal',arrow)+
     choice('editWorld','Edit world','Edit default characters and connections.','edit',arrow)+
+    choice('episodes:open','Genres & tropes','Change story influences or follow an event.','spark',arrow)+
     choice('home','Exit world','Save your progress and return to Select world.','home',arrow)+
     choice('characters','Characters','Edit your character and everyone in this story.','group',arrow)+
     modeLink(s)+choice('facts','World details',s.config.atlas?.region||s.config.title,'map',arrow)+
@@ -1125,6 +1129,8 @@ async function route(key){
         else {nextModel='';newState.world=uid();newState.id=uid();s=newState;$('#input').value='';$('#input').style.height='';lastHidden=null;}
         target=null;mode='say';undo=null;close();draw();await commit(null,cfg?null:{initialCast:initialCards(s.config)});
       },a==='resumeSetup'?await getPref('setupDraft'):null);break;
+    case 'weave':return mixAction(key);
+    case 'episodes':if(s)return episodesAction(s,key,storyChoice);break;
     case 'mk':await makeAction(key,sessionAI,forgetKey);break;
     case 'close':close();break;
     case 'mode':mode=k;setMode(s,mode,target,sessionAI?.type,connected(s));routePreview();break;

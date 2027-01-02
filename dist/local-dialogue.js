@@ -50,6 +50,7 @@ export function localDialogue(ctx,limit){
    limit,'All participants are adults.'].filter(Boolean).join(' ');
  const record={
    acquaintance:ctx.acquaintance,campaign:ctx.campaign,
+   anime:ctx.anime?join([ctx.anime.tone,ctx.anime.genres.join(', '),ctx.anime.tropes.join(', '),'Style only. Follow the conversation.'],210):undefined,
    you:join([c.name,c.age,c.role,c.gender,c.species,c.hidden&&'secret, normally '+c.everydayForm],240),
    character:join([c.personality,c.style,!ctx.incident?.presentGoal&&c.interest,c.archetype==='Tsundere'?'Downplays how much you care. Kindness under a dry surface.':c.traits||c.archetype],400),
    voice:trim(ctx.voice,420),

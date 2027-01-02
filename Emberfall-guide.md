@@ -14,6 +14,18 @@ Starting with 0.3.21, open **Settings → World engine**. **Automatic (hybrid)**
 
 If the scene predates towns, open it and choose **Settings → World engine → Add residents to this scene**. Choose a population and tap **Add residents**. The town starts at your current time with your original places. Your cast and memories carry over. **Rewind → Before adding town residents** opens a separate copy of the earlier scene.
 
+## Give a story its own feel
+
+In **New world → World rules → Genres & tropes**, pick any mix. For example, try **School life**, **Mystery** and **Romantic comedy** with **Transfer student**, **Club life** and **One umbrella**. Choose **Feel → Shōjo** if you like quiet gestures and small moments. An adventure can mix **High fantasy**, **Guild requests**, **Friendly rivals** and **Shōnen** with your usual RPG rules.
+
+A new scene uses your world choices. To do something different for a while, adjust the scene’s **Genres & tropes**. In an older save open **Journal → Story ideas** to change **World defaults** or **This scene**. **Use world choices** removes a scene override. No existing character or memory needs replacing.
+
+**Journal → Story ideas** offers a different activity each game day. **Find an event** lets you read an opening before adding it. Choose where to go, then open the event at that location to act. Only characters there can remember what happened. You can keep three events open, leave one, or ignore all of them and play through chat. Completing an event leaves the rest of your world running.
+
+### Life at school
+
+For a modern setting, choose **Final year of high school (18+)** for weekdays. An existing place named **High School** or **Magic Academy** can also use the timetable. Give a classmate a student role and the school for their daily routine. Choose their class, lunch spot and club in the character editor. Start a scene at the school and choose a room. Open **Journal → School life** to find a class or head to a club after the bell. Planned meetings take priority over the usual schedule.
+
 ## Choose how you play
 
 Use **Play mode** during world or scene creation, or tap **Globe → Play mode** in a saved story. You can switch without starting over. Your friends, romance settings and current campaign stay in this timeline. This choice is separate from **Settings → World engine**.

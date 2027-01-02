@@ -1,3 +1,4 @@
+import {hasSchool,schoolStudent} from './school.js';
 import {workDone} from './community.js';
 import {freeDay} from './weekly.js';
 import {townOf} from './locality.js';
@@ -56,6 +57,8 @@ export function planDay(s,cast,only=null){
     const classEnd=/student|classmate|teacher|professor|lecturer|scholar|pupil/i.test(c.role)?900:0;
     const window=s.config?.atlas?[Math.max(classEnd,starts[(index+(best[0]==='rest'?1:0))%4]),ends[(index*3+dayIndex)%4]]:
        id==='nia'&&urgent?[1230,1320]:[900,1020];
+    const enrolled=s.config?.atlas&&schoolStudent(c)&&c.routine==='day'&&!freeDay(c,start)&&hasSchool(s.config,workKey(s.config,c.base,townOf(s.config,c)));
+    if(enrolled){window[0]=1060;window[1]=1100;}
     life.plans=[{from:start+window[0],to:start+window[1],goal:best[0],loc:best[2],task:best[3],reason:best[4]}];
     if(id==='marcus'&&s.quest.resolved&&!s.quest.free)life.plans.push({from:start+1200,to:start+1215,goal:'duty',loc:roleKey(s.config,'docks'),task:'Starting patrol early',reason:'The dispute is settled. There is no need to stay.'});
     if(id==='darius'&&s.quest.resolved&&!s.quest.free)life.plans.push({from:start+1200,to:start+1260,goal:'income',loc:roleKey(s.config,'market'),task:'Keeping accounts',reason:'The debt has been settled.'});

@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Building a story in 0.3.40
+
+Mix 38 genres and 42 recurring tropes in the world or a single scene. They guide the opening, conversations and rotating daily activities in all three play styles. **Journal → Story ideas** also offers 31 optional events with branches and a place to pick up where you left off. No event ends the world. Existing saves can set their own influences at any time.
+
+High schools and academies have a timetable, 14 rooms, clubs, two homerooms, lunch choices and different sound levels between rooms. Run `node test/anime.test.mjs` and `node test/anime.cjs /path/to/0.3.39/assets` to check the full creator and an upgraded save.
+
 ## Offline scenery in 0.3.39
 
 The APK contains 256 original anime backgrounds in 16 collections. New places and existing mapped worlds can use them immediately. The game matches the setting, region, kind of place, name and room. No network or image generation is required. A custom image always takes precedence over automatic matching.

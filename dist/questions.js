@@ -33,8 +33,8 @@ export function worldQuestions(type){
  return [
    ...geography,
    q('household','Who shares your home?','I live alone','A roommate','A childhood friend','A sibling','A parent','My partner','A trusted companion','A new acquaintance'),
-   modern?q('job','How do you spend most weekdays?','Office work','University studies as an adult','Freelance work','Running a small shop','Working at a café','Making art or music','Night shifts','Looking for work','Taking time off'):
-    q('job','How do you make a living?','An adventurer at the guild','A student of the archives','An artisan','A merchant','A healer','A guard','A farmer','A wandering scholar','Between jobs'),
+   modern?q('job','How do you spend most weekdays?','Office work','University studies as an adult','Freelance work','Running a small shop','Working at a café','Making art or music','Night shifts','Looking for work','Taking time off','Final year of high school (18+)',...(arcane?['Magic academy student (18+)']:[])):
+    q('job','How do you make a living?','An adventurer at the guild','A student of the archives','An artisan','A merchant','A healer','A guard','A farmer','A wandering scholar','Between jobs','Adventurer academy student (18+)','Magic academy student (18+)'),
    q('people','Who do you know around here?','A circle of old friends','Coworkers','New neighbors','A creative community','A friendly rival','A teacher or mentor','Nobody yet'),
    ...(modern&&!arcane?[]:[arcane?
      q('folk','Who walks among ordinary people?','Spirits','Shapeshifters','Vampire families','Kitsune and other yokai','People with inherited powers','Dragons in human form','A mixture of magical peoples','Only humans'):

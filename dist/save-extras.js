@@ -26,6 +26,8 @@ import {evidence,factLimit} from './knowledge.js';
 import {promiseKinds,promiseStates,promiseLimit} from './commitments.js';
 import {planLimit} from './agenda.js';
 import {residence} from './residences.js';
+import {validBook,validDirection} from './anime-direction.js';
+import {clubs,hasSchool} from './school.js';
 import {sceneryId} from './scenery.js';
 import {validBedrooms} from './bedrooms.js';
 import {defaultSound,validRoomOptions} from './house.js';
@@ -46,6 +48,14 @@ export function validateExtras(s,valid,defaults=[]){
  const actor=id=>member(c.cast,id)&&member(s.people,id),person=id=>id==='player'||actor(id);
  const sc=s.scene,phone=s.phone;
  validatePersonal(s,valid,actor);
+ valid(c.anime==null||validDirection(c.anime));
+ valid(sc.anime==null||validDirection(sc.anime));
+ valid(validBook(s));
+ for(const v of [c.player,...Object.values(c.cast)]){
+   if(v.club)valid(member(clubs,v.club));
+   if(v.section)valid(['A','B'].includes(v.section));
+   if(v.lunch)valid(['cafe','courtyard'].includes(v.lunch));
+ }
  valid(validPairs(s,actor));
  if(s.lifeOptions!=null)valid(map(s.lifeOptions)&&['gifts','society','changes','townGrowth'].every(k=>s.lifeOptions[k]==null||typeof s.lifeOptions[k]==='boolean'));
  valid(validCampaign(s,actor));
@@ -95,7 +105,7 @@ export function validateExtras(s,valid,defaults=[]){
  if(s.houseDoors!=null){
    valid(map(s.houseDoors)&&Object.keys(s.houseDoors).length<=places.length);
    for(const [key,doors] of Object.entries(s.houseDoors)){
-     valid(stage(key)&&isAddress(c,key)&&map(doors));
+     valid(stage(key)&&(isAddress(c,key)||hasSchool(c,key))&&map(doors));
      const rooms=areas(s,key);
      for(const [id,state] of Object.entries(doors))
        valid(['open','closed'].includes(state)&&rooms.some(([k])=>k===id)&&defaultSound(c,key,id)!=='silent');

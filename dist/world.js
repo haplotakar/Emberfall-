@@ -89,6 +89,8 @@ export function activity(id,t,s){
   }
   const outing=s&&gatheringAt(s,id,t);
   if(outing)return [outing.at,outing.place,outing.title,'Meeting a group of friends.'];
+  if(usual[1]&&hasSchool(s?.config,usual[1])&&schoolStudent(cast[id])&&!freeDay(cast[id],t)&&period(cast[id],t))
+    return [usual[0],usual[1],period(cast[id],t)[1],'Following the school timetable.'];
   if(plan)return [0,plan.loc,plan.task,plan.reason];
   const atHome=usual[1]&&s?.config&&homeRoutine(s.config,id,t,usual[1],false);
   if(atHome)return [usual[0],usual[1],atHome.task,atHome.reason];
@@ -107,6 +109,7 @@ export function useModel(s,enabled){
   if(s)Object.defineProperty(s,'usingModel',{value:!!enabled,configurable:true,enumerable:false});
   return s;
 }
+import {hasSchool,schoolStudent,period} from './school.js';
 export function add(s,who,text,extra={}) {
   const person=who==='you'||who==='thought'?'player':who;
   const outfit=s.config&&(person==='player'?s.config.player:s.config.cast[person])?.outfits?wornKey(s,person):null;

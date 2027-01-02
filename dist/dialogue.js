@@ -410,6 +410,8 @@ export function talk(s,id,raw,requests,action=false){
   if(!requests.at(-1)?.quiet&&!requests.viaModel&&!farewell(raw))groupReaction(s,id,raw);
 }
 import {actorFocus} from './continuity.js';
+import {clubs} from './school.js';
+import {writingStyle} from './anime-direction.js';
 export function dialoguePrompt(s,r){
   const hiddenCouple=!r.quiet&&r.witnesses.length>1&&discreet(s,r.id);
   const c=shieldBackground(s,r.id,inCostume(cast[r.id],garment(s,r.id))),p=s.people[r.id],romantic=!hiddenCouple&&eligible(s,r.id);
@@ -418,12 +420,14 @@ export function dialoguePrompt(s,r){
   const identity={
     name:c.name,age:c.age,role:c.role,gender:c.gender,pronouns:c.pronouns,
     personality:c.voice,style:c.style,archetype:c.dere,traits:vibeOf(s,r.id)[0],
+    schoolClub:c.club?clubs[c.club]?.[0]:undefined,homeroom:c.club?c.section:undefined,
     voiceNotes:c.answers,exampleLine:c.sample,priority:c.goal,interest:c.interest,
     ownFunds:formatMoney(s.config,p.life.money),partner:peerContext(s,r.id,r.quiet||r.witnesses.length===1),
     ...selfDescription(s,r.id,c),currentOutfit:c.outfits&&s.trip?.flyer!==r.id?garment(s,r.id).name:undefined,childhood:knownRoots(s,r.id),appearance:s.trip?.flyer===r.id?c.trueLook||'In dragon form':c.appearance,background:c.background
   };
   // Only effects of this action witnessed in the speaker's current location.
   // Never put a whole transcript, thoughts or another character's records here.
+  const anime=writingStyle(s.config,s.scene,s.time);
   const outcomes=[],remote=r.channel;
   const location=activity(r.id,s.time,s);
   const onReturn=remote&&!location[1]&&location[2]?.startsWith('Traveling back to ');
@@ -459,7 +463,7 @@ export function dialoguePrompt(s,r){
       nearbyPhone,visiblePlayer:remote&&!nearbyPhone?undefined:{...seenForm(s,r.id,privateNature),pronouns:s.config.player.pronouns,age:s.config.player.age},
       sharedHistory:hiddenCouple?undefined:c.history,
       caregiving:c.guardian&&p.relation==='family'?{raisedThePlayer:true,whatYouKnow:p.knowsForm&&!privateNature?s.config.player.roots?.beginnings:undefined}:undefined,
-      initialRelation:hiddenCouple?'Friend':p.dating||p.loveDeclaredAt!=null?undefined:relations[p.relation][0],mood:s.scene?.tone,
+      initialRelation:hiddenCouple?'Friend':p.dating||p.loveDeclaredAt!=null?undefined:relations[p.relation][0],mood:anime?.tone||s.scene?.tone,anime,
       scenePremise:!remote&&s.scene?.guests.includes(r.id)?s.scene.premise:undefined,
       romance:romantic?{pace:s.config.romance,stage:romanceStage(s,r.id),arc:arcOf(s,r.id).desc,arcDetails:s.scene?.arcNotes?.[r.id],dynamic:dynamics[s.scene?.dynamic||'organic'][1]}:'Platonic',
       day:day(s.time),time:clock(s.time),place:onReturn?'In transit':remote?(spots[location[1]]?.name||'Elsewhere'):s.trip?'In transit to '+spots[s.trip.to].name:spots[s.place].name,

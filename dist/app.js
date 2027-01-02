@@ -79,6 +79,7 @@ import {locationsPanel,sitesAction} from './environment.js';
 import {drawingAction,outfitTrial} from './illustrate.js';
 import {roadAction} from './travel-ui.js';
 import {bindKeyboard} from './keyboard.js';
+import {limits,caps,saveLimits} from './completion.js';
 import {planDay} from './life.js';
 import {preservePins,renameVoice} from './memory.js';
 import {preferredArt,artChoices,stylePanel} from './art-direction.js';
@@ -558,6 +559,14 @@ function watchModel(activeModel){
   modelNote(activeModel);
   $('[data-field=model]').addEventListener('input',e=>modelNote(e.target.value));
 }
+function tokenControls(){
+  const {opening,reply}=limits();
+  const choices=Object.fromEntries(caps.map(n=>[n,n.toLocaleString()+' tokens']));
+  return '<details id="tokenLimits"><summary>Output limits'+icon('down')+'</summary><div class="detailbody">'+
+    sel('openingCap','Scene openings',choices,opening)+sel('replyCap','Character replies',choices,reply)+
+    minor('Applies to each OpenRouter request, including both dialogue models. Larger limits allow longer answers and may cost more. DeepSeek V4.1 Flash uses direct answers so the limit goes toward visible text.')+
+    '<small id="limitStatus" role="status">Changes save on this device.</small></div></details>';
+}
 function ai(){
   const installed=native()?.hasModel(),model=installed?native().modelName():'';
   const activeModel=sessionAI?.model||localStorage.getItem('openrouter.model')||'openrouter/free';
@@ -569,12 +578,21 @@ function ai(){
       (!installed?btn('chatDownload','Download Stheno · 4.92 GB','drop','secondary'):'')+
       (installed?btn('pickmodel','Replace model','','secondary')+btn('removeModel','Remove model from app','','light'):'')+minor('Use a trusted, single-file GGUF. Try a 4-bit Llama 3 model. Model data stays on this device.',''):'')+
     '<hr><h3>OpenRouter</h3>'+minor('Shares the speaker’s character card, relevant memories and visible events. Requests may cost credits. A saved OpenRouter key also works for portraits.')+
-    modelFields(activeModel)+
+    modelFields(activeModel)+tokenControls()+
     keyControls('openrouter')+
     (sessionAI?.type==='cloud'?'':minor('Connect OpenRouter first to add an optional second model.'))+
     toggle('memoryCheck','Let the model ask for older memories',sessionAI?.type==='cloud'?!!sessionAI.memoryCheck:localStorage.getItem('dialogue.memoryCheck')!=='0','One extra OpenRouter call may be billed if a character asks to look something up. The initial search on your phone is always free.')+
     minor('Scene thoughts stay on this device. Texts and calls use the selected speaker’s context. Speaking and texting together can generate two separately billed replies.'),foot('cloud','Connect OpenRouter','spark'),'settings');
   watchModel(activeModel);
+  $('#tokenLimits').onchange=()=>{
+    const ok=saveLimits(+$('#tokenLimits [data-field=replyCap]').value,+$('#tokenLimits [data-field=openingCap]').value);
+    $('#limitStatus').textContent=ok?'Saved for the next request.':'Could not save the change. Check device storage.';
+    if(!ok){
+      const current=limits();
+      $('#tokenLimits [data-field=replyCap]').value=current.reply;
+      $('#tokenLimits [data-field=openingCap]').value=current.opening;
+    }
+  };
 }
 function modelNote(id){
  const preset=chatModels.find(m=>m.id===id);
@@ -912,7 +930,7 @@ function manageWriting(action){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.44')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.45')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('writing','Unsent messages',writing.persistent?'Keep drafts on this device':'Keep drafts during this session','bookmark',arrow)+
@@ -1028,7 +1046,7 @@ async function createScene(id,fresh){
   wizard(fresh?'fresh':'scene',base,async next=>{
     next.world=base.world||base.id;next.id=uid();next.savedAt=Date.now();
     await load(next);
-  },null,setup);
+  },null,{...setup,openingModel:modeLabel()});
 }
 function checkpointLabel(point){
   if(point.beforeAction)return point.beforeAction;
@@ -1243,7 +1261,7 @@ async function route(key){
         // turn that draft into spoken dialogue.
         if(!$('#input').value){target=null;mode='say';}
         undo=null;close();await recordLocal(null,cfg?null:{initialCast:initialCards(s.config)});
-      },a==='resumeSetup'?await getPref('setupDraft'):null);break;
+      },a==='resumeSetup'?await getPref('setupDraft'):null,{openingModel:modeLabel()});break;
     case 'weave':return mixAction(key);
     case 'episodes':if(s)return episodesAction(s,key,storyChoice);break;
     case 'mk':await makeAction(key,sessionAI,forgetKey);break;

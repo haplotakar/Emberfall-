@@ -7,6 +7,7 @@ import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {chatMessages} from '../dist/conversation.js';
+import {completion} from '../dist/completion.js';
 import {localIndex} from '../dist/recall.js';
 import {incidentRequests} from './incident-wire.mjs';
 import {localDialogue} from '../dist/local-dialogue.js';
@@ -55,6 +56,10 @@ try{
     })});
  }
  tests.push({system:'Draft a scene.',event:'A few words, no JSON.'});
+ const flash='deepseek/deepseek-v4.1-flash';
+ for(const [model,limit] of [[flash,2048],[flash+':free',4096],[flash+'-20260910',1024],['another/creative',350],[flash,0]]){
+    tests.push({system:'Write the first scene.',event:JSON.stringify({seed:'A light across the street.',guests:['Kaede']}),jobId:'opening-example',model,limit});
+ }
  const incidents=incidentRequests();
  tests.push(...incidents);
  const remotes=tests.length;
@@ -84,7 +89,7 @@ try{
     return post;
  };
  assert.equal(captures.length,tests.length);
- for(const [i,{system,event,localIncident}] of tests.entries()){
+ for(const [i,{system,event,localIncident,jobId,model='test/selected',limit=1024}] of tests.entries()){
    const messages=chatMessages([{role:'system',content:system},user(event)]);
    assert.equal(messages.filter(m=>m.role==='system').length,1);
    if(localIncident){
@@ -96,11 +101,16 @@ try{
       }else assert.equal(captures[i].messages[0].content,system);
       assert.deepEqual(unpack(captures[i]),unpack({messages}),String(i));continue;
    }
-   if(event.startsWith('{')){
+   if(jobId){
+      assert.equal(captures[i].messages.at(-1).content,event);
+      assert.equal(captures[i].model,model);
+      assert.equal(captures[i].max_tokens,limit||2048);
+      assert.equal(captures[i].reasoning?.effort,model.startsWith(flash)?'none':undefined);
+   }else if(event.startsWith('{')){
       const current=JSON.parse(event);
       assert.equal(captures[i].messages.at(-1).content,current.event||'[Your turn. No new player input.]');
    }
-   assert.deepEqual(unpack(captures[i]),unpack({model:'test/selected',messages,temperature:.82,max_tokens:350}),String(i));
+   assert.deepEqual(unpack(captures[i]),unpack(completion(model,messages,limit||2048)),String(i));
  }
  console.log('Android and JS match on '+remotes+' remote requests and '+(tests.length-remotes)+' compact local turns, including memory lookup and literal player questions.');
  const rows=Array.from({length:1400},(_,i)=>({time:i,place:'studio',kind:'private',text:'decoy '+i}));

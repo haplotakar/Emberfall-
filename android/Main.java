@@ -27,6 +27,7 @@ public class Main extends Activity {
 
     static final class ProviderFailure extends java.io.IOException{
         ProviderFailure(int status){super(message(status));}
+        ProviderFailure(String reason){super(reason);}
         static String message(int status){
             switch(status){
                 case 400:case 422:return "The provider could not use that request. Check the model and description.";
@@ -249,19 +250,19 @@ public class Main extends Activity {
         @JavascriptInterface public boolean hasApiKey(String provider){return KeyVault.has(Main.this,provider);}
         @JavascriptInterface public boolean saveApiKey(String provider,String key){return KeyVault.save(Main.this,provider,key);}
         @JavascriptInterface public boolean forgetApiKey(String provider){return KeyVault.forget(Main.this,provider);}
-        @JavascriptInterface public String startReply(String id,String sys,String event,String model,String key){
-            return startCharacterReply(id,sys,event,model,key,"");
+        @JavascriptInterface public String startReply(String id,String sys,String event,String model,String key,int limit){
+            return startCharacterReply(id,sys,event,model,key,"",limit);
         }
-        @JavascriptInterface public String startCharacterReply(String id,String sys,String event,String model,String key,String memories){
-            return enqueueDialogue(id,sys,event,model,key,memories,"openrouter");
+        @JavascriptInterface public String startCharacterReply(String id,String sys,String event,String model,String key,String memories,int limit){
+            return enqueueDialogue(id,sys,event,model,key,memories,"openrouter",limit);
         }
         // No provider name is accepted from the WebView. Portraits and
         // regular dialogue always use their original credential slot.
-        @JavascriptInterface public String startAlternateReply(String id,String sys,String event,String model,String memories){
+        @JavascriptInterface public String startAlternateReply(String id,String sys,String event,String model,String memories,int limit){
             if(model==null||model.isEmpty())return "Choose a second OpenRouter model.";
-            return enqueueDialogue(id,sys,event,model,"",memories,"openrouter2");
+            return enqueueDialogue(id,sys,event,model,"",memories,"openrouter2",limit);
         }
-        private String enqueueDialogue(String id,String sys,String event,String model,String key,String memories,String provider){
+        private String enqueueDialogue(String id,String sys,String event,String model,String key,String memories,String provider,int limit){
             if(memories==null||memories.length()>9000000)return "Character memory is too large for this request.";
             if(model==null||key==null)return "Missing dialogue settings.";
             if(!model.isEmpty()&&key.isEmpty()){
@@ -269,7 +270,7 @@ public class Main extends Activity {
                 if(key.isEmpty())return "openrouter2".equals(provider)?
                     "Enter your second key again in Character dialogue.":"Enter your OpenRouter key again in Character dialogue.";
             }
-            ReplyService.enqueue(Main.this,id,sys,event,model,key,memories);
+            ReplyService.enqueue(Main.this,id,sys,event,model,key,memories,limit);
             return "";
         }
         @JavascriptInterface public String readReply(String id){return ReplyService.poll(Main.this,id);}

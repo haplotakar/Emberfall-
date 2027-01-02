@@ -1099,3 +1099,14 @@ button[data-act^="replyChoice:"]{border-color:#aa875e;color:var(--gold)}
 .bell>small{width:75px}
 .bell .row,.bell>span{flex:1;min-width:0;padding:7px 0;border:none;background:none;text-align:left}
 .bell>span{display:grid;gap:4px}
+
+/* The scene writer identifies the selected model before a paid request. */
+#draftActions{display:flex;flex-direction:column;gap:10px;min-width:0;overflow-wrap:anywhere}
+.openingSource{display:flex;align-items:center;gap:11px;color:var(--gold);background:#23252c;padding:12px;border:1px solid #514335;border-radius:13px}
+.openingSource svg{flex:none}.openingSource b{font-size:.94rem}
+.openingSource small{display:block;margin-top:4px;color:#c9c6c1}
+.openingWriting,.openingIssue,.openingPreview{font-size:.94rem;line-height:1.45;border-radius:12px;padding:12px;background:#202836;color:#bcddf3}
+.openingIssue{background:#37272d;color:#ffc6bb}
+#draftActions .openingReceipt{color:#a7ddc9}
+.openingPreview p{white-space:pre-wrap;margin-top:6px;font:1rem/1.6 var(--text)}
+#opening textarea{min-height:140px}

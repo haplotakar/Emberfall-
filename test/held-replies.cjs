@@ -14,7 +14,7 @@ function bridge(){
  window.EmberNative={
    hasModel:()=>false,hasApiKey:p=>p==='openrouter',
    saveApiKey:()=>false,forgetApiKey:()=>false,
-   startReply:start,startCharacterReply:start,readReply:id=>sessionStorage[id]||'pending',
+   startReply:(id,sys,event,model,key)=>start(id,sys,event,model,key),startCharacterReply:start,readReply:id=>sessionStorage[id]||'pending',
    ackReply(id){record('ack',id);sessionStorage.removeItem(id);},
    abortReply(id){record('aborted',id);sessionStorage.removeItem(id);}
  };

@@ -10,6 +10,14 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## OpenRouter openings in 0.3.45
+
+Generate opening uses the connected primary dialogue model. Character routing stays independent. The wizard shows the requested model before sending, then the served ID and usage when OpenRouter includes them. Saving a scene with an empty opening uses built-in narration. A failed request leaves any handwritten text intact and offers an explicit offline option. There is no automatic retry.
+
+The default output ceiling is 2,048 tokens for a scene and 1,024 per character request. Device settings allow 350, 1,024, 2,048 or 4,096. DeepSeek V4.1 Flash normally uses high reasoning effort, which can exhaust a short completion with zero visible text. For that family the app asks for effort none. Other models retain their default. See [OpenRouter model metadata](https://openrouter.ai/api/v1/models) and [reasoning and output limits](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens).
+
+Run `node test/opening.test.mjs` and `node test/opening.cjs` to exercise scene privacy, saved credentials, interrupted writes and provider errors. Run `node test/opening-upgrade.cjs PATH` with the extracted regular 0.3.40 assets to check a saved model and credential reference after a simulated opening error. The native request capture also compares the selected ID and token ceiling with the browser body. These checks use fixtures and make no paid requests.
+
 ## Unsent messages in 0.3.44
 
 Scene and active call drafts keep their action mode and addressee through a reload. Text and group drafts stay with that conversation. A text still needs **Add to turn** or **Text only** after reopening. Under **Settings → Unsent messages** choose whether drafts survive the end of this session. The default uses session storage. Device retention uses local storage and can be turned off. The game does not separately encrypt these drafts.

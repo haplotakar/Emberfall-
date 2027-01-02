@@ -11,9 +11,11 @@ import {relayReply} from './visit-calls.js';
 import {useAddressNames} from './addressing.js';
 import {replyIntent} from './plans.js';
 import {notePlace} from './journey.js';
-import {phoneOpening,refreshText,phoneLine,markPhone} from './phone.js';
+import {refreshText,phoneLine,markPhone} from './phone.js';
 import {openingNarration} from './scenes.js';
-import {writingStyle} from './anime-direction.js';
+import {openingPrompt,openingProse} from './opening.js';
+import {completion,answer,limits,providerError} from './completion.js';
+export {providerError};
 import {cardPortrait,kreaPayload,directionText,defaultStyle} from './portrait-card.js';
 import {pictureLook} from './appearance.js';
 import {presets,avatarFile,portraitKeys} from './settings.js';
@@ -26,18 +28,6 @@ import {adultAllowed,isSecond} from './dialogue-routing.js';
 import {splitPhoneReply,applyPhoneReaction} from './phone-reactions.js';
 
 export const native=()=>globalThis.EmberNative;
-export function providerError(status){
-  const messages={
-    400:'The provider rejected this request. Check the model and prompt.',
-    401:'The provider rejected the API key. Replace the saved key and try again.',
-    402:'The provider reported insufficient credits. Check the account balance.',
-    403:'The provider declined this request. Check its account settings and content rules.',
-    404:'Model not found. Check the model ID or choose another model.',
-    422:'This request does not match the selected model. Check its options.',
-    429:'The provider is rate limiting requests. Wait before trying again.'
-  };
-  return new Error((messages[status]||'Check recent activity before trying again.')+' (HTTP '+status+')');
-}
 let resolver;
 export function localCall(messages,signal){
   if(!native()?.hasModel())throw new Error('Choose a local GGUF model first.');
@@ -54,13 +44,14 @@ export function localCall(messages,signal){
   });
 }
 if(typeof window!=='undefined')window.onEmberReply=(id,text,error)=>resolver?.(id,text,error);
-async function call(session,messages,signal,report){
+async function call(session,messages,signal,report,opening=false){
   if(session.type==='local')return localCall(messages,signal);
-  if(session.saved&&native()?.startReply){
+  const limit=opening?limits().opening:limits().reply;
+  if(opening&&native()?.startReply){
     // Opening drafts use the native provider as well. The saved key never
     // needs to be passed back to the WebView or copied into a story object.
     const id='opening-'+crypto.randomUUID();
-    const error=native().startReply(id,messages[0].content,messages[1].content,session.model,'');
+    const error=native().startReply(id,messages[0].content,messages[1].content,session.model,session.saved?'':session.key,limit);
     if(error)throw Error(error);
     try{return await waitForReply(id,signal,null,report);}
     finally{native().ackReply(id);}
@@ -71,14 +62,16 @@ async function call(session,messages,signal,report){
     const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
       method:'POST',signal:timeout.signal,credentials:'omit',redirect:'error',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.key},
-      body:JSON.stringify({model:session.model,messages:chatMessages(messages),temperature:.82,max_tokens:350})
+      body:JSON.stringify(completion(session.model,chatMessages(messages),limit))
     });
     if(!response.ok)throw providerError(response.status);
     const data=await response.json();report?.(data);
-    const msg=data?.choices?.[0]?.message;
-    const result=msg?.content;
-    if(typeof result!=='string'||!result.trim())throw new Error('The model did not return a usable reply.');
-    return result;
+    return answer(data);
+  }catch(error){
+    if(timeout.signal.aborted)throw Error(signal?.aborted?'Stopped':'OpenRouter timed out. Check its activity before trying again.');
+    if(error instanceof SyntaxError)throw Error('OpenRouter returned an unreadable reply. Check its activity before trying again.');
+    if(error instanceof TypeError)throw Error('Could not reach OpenRouter. Check your connection and its activity before trying again.');
+    throw error;
   }finally{clearTimeout(timer);}
 }
 async function waitForReply(key,signal,lookup,report){
@@ -135,8 +128,9 @@ export async function respond(session,s,r,signal,key,resuming=false){
       const args=[key,messages[0].content,messages[1].content,session.type==='cloud'?session.model:'',session.key||''];
       const separate=session.alternateKey&&session.saved;
       if(separate&&!bridge.startAlternateReply)throw Error('Update Emberfall to use a separate saved key. No request was sent.');
-      const error=separate?bridge.startAlternateReply(key,args[1],args[2],session.model,remaining.length?localIndex(remaining):''):
-        remaining.length?bridge.startCharacterReply(...args,localIndex(remaining)):bridge.startReply(...args);
+      const limit=limits().reply;
+      const error=separate?bridge.startAlternateReply(key,args[1],args[2],session.model,remaining.length?localIndex(remaining):'',limit):
+        remaining.length?bridge.startCharacterReply(...args,localIndex(remaining),limit):bridge.startReply(...args,limit);
       if(error)throw Error(error);
       raw=await waitForReply(key,signal,n=>{matches=n;},report);
     }else{
@@ -231,10 +225,16 @@ export function replaceLine(s,r,text,source={backend:'builtin'},beats=null,deliv
     }
   }
 }
-export async function storyDraft(session,cfg,sc){
-  const seed=openingNarration(cfg,sc);
-  if(!session)return seed;
-  return (await call(session,[{role:'system',content:'Write an atmospheric opening paragraph for an interactive anime RPG. No headings. Never decide the player’s actions, words, thoughts or feelings. Use only the supplied cast. Under 95 words.'},{role:'user',content:JSON.stringify({seed,anime:writingStyle(cfg,sc,sc.since||0),lore:cfg.lore,setting:cfg.title,guests:sc.guests.filter(id=>!phoneOpening(cfg,sc)||sc.contactId!==id).map(id=>cfg.cast[id].name),placeDetails:cfg.atlas?.descriptions?.[sc.place]?.slice(0,460),location:cfg.locations?.[sc.place]||presets[cfg.preset].names[['tavern','market','docks'].indexOf(sc.place)]})}])).trim().slice(0,1200);
+export async function storyDraft(session,cfg,sc,previous,report,signal){
+  if(!session)return openingNarration(cfg,sc);
+  const messages=openingPrompt(cfg,sc,previous);
+  let metadata;
+  const raw=await call(session,messages,signal,result=>{metadata=result;},true);
+  const prose=openingProse(raw);
+  // Missing model ID means unconfirmed. Never pass off the requested ID
+  // as the served ID or display provider payloads in the wizard.
+  if(session.type==='cloud')report?.(receipt('cloud','',metadata));
+  return prose;
 }
 export function imagePayload(o){
   const body=/^krea\/krea-2-medium(?:-turbo)?$/.test(o.model)?kreaPayload(o.model,o.prompt,o.framing):{model:o.model,prompt:o.prompt,aspect_ratio:o.framing==='full'?'2:3':'1:1',response_format:'b64_json'};

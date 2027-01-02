@@ -17,18 +17,22 @@ public final class ReplyService extends Service {
     private static final int WORK=11,READY=12;
     private static final class Job {
         final String id,sys,event,model,key,memories;
+        final int limit;
         int matches=-1;
         String actualModel,generationId;
         int totalTokens;
         volatile boolean cancelled;
         volatile HttpURLConnection request;
-        Job(String i,String s,String e,String m,String k,String records){id=i;sys=s;event=e;model=m;key=k;memories=records;}
+        Job(String i,String s,String e,String m,String k,String records,int tokens){
+            id=i;sys=s;event=e;model=m;key=k;memories=records;
+            limit=tokens==350||tokens==1024||tokens==2048||tokens==4096?tokens:i.startsWith("opening-")?2048:1024;
+        }
     }
     private static final ConcurrentHashMap<String,Job> jobs=new ConcurrentHashMap<>();
     static boolean active(){return !jobs.isEmpty();}
-    static void enqueue(Context c,String id,String sys,String event,String model,String key,String memories){
+    static void enqueue(Context c,String id,String sys,String event,String model,String key,String memories,int limit){
         if(!id.matches("[a-zA-Z0-9_-]{1,80}"))return;
-        Job j=new Job(id,sys,event,model,key,memories);
+        Job j=new Job(id,sys,event,model,key,memories,limit);
         if(jobs.putIfAbsent(id,j)!=null)return;
         try{
             c.startForegroundService(new Intent(c,ReplyService.class).putExtra("jobId",id));
@@ -111,7 +115,7 @@ public final class ReplyService extends Service {
                     if(text.trim().isEmpty())throw new IOException("Empty reply.");
                 }
             }catch(Main.ProviderFailure e){err=e.getMessage();}
-            catch(Throwable e){err=j.model.isEmpty()?"The local model couldn’t finish. Check free memory or the GGUF file.":"No cloud reply. Check your connection, model and API key.";}
+            catch(Throwable e){err=j.model.isEmpty()?"The local model couldn’t finish. Check free memory or the GGUF file.":connectionFailure(e);}
             finally { if(lock.isHeld())lock.release(); }
             finish(this,j,text,err);
             if(!j.cancelled&&!Main.visible){
@@ -217,6 +221,54 @@ public final class ReplyService extends Service {
         last.put("content",line.isEmpty()?"[Your turn. No new player input.]":line);
         return messages;
     }
+    // Report the class of failure, never exception messages or provider
+    // bodies. Either could contain a URL, credentials or a private scene.
+    static String connectionFailure(Throwable e){
+        if(e instanceof SocketTimeoutException)return "OpenRouter timed out. Check its activity before trying again.";
+        if(e instanceof UnknownHostException||e instanceof ConnectException)return "Could not reach OpenRouter. Check your internet connection.";
+        if(e instanceof javax.net.ssl.SSLException)return "Could not establish a secure connection to OpenRouter.";
+        if(e instanceof JSONException)return "OpenRouter returned an unreadable reply. Check its activity before trying again.";
+        return "The OpenRouter connection was interrupted. Check its activity before trying again.";
+    }
+    static JSONObject options(String model,JSONArray messages,int limit)throws JSONException{
+        JSONObject data=new JSONObject().put("model",model).put("messages",messages).put("temperature",.82).put("max_tokens",limit);
+        // Flash starts at high effort. Reasoning can consume a whole short
+        // completion with no visible prose. Keep this scoped to known IDs.
+        if(model.matches("deepseek/deepseek-v4\\.1-flash(?:-[0-9]{8})?(?::(?:free|nitro|floor|exacto))?"))
+            data.put("reasoning",new JSONObject().put("effort","none"));
+        return data;
+    }
+    static String answer(JSONObject reply)throws Main.ProviderFailure{
+        JSONArray choices=reply.optJSONArray("choices");
+        JSONObject first=choices==null?null:choices.optJSONObject(0);
+        JSONObject error=reply.optJSONObject("error");
+        if(error==null&&first!=null)error=first.optJSONObject("error");
+        if(error!=null){
+            int code=error.optInt("code",0);
+            if(code>=400&&code<=599)throw new Main.ProviderFailure(code);
+            throw new Main.ProviderFailure("OpenRouter reported a provider error. Check its activity before trying again.");
+        }
+        String reason=first==null?"":first.optString("finish_reason","");
+        if("content_filter".equals(reason))throw new Main.ProviderFailure("The provider declined this request under its content rules.");
+        if("error".equals(reason))throw new Main.ProviderFailure("The model stopped with a provider error. Check OpenRouter activity.");
+        JSONObject message=first==null?null:first.optJSONObject("message");
+        Object body=message==null?null:message.opt("content");
+        String text=body instanceof String?(String)body:"";
+        if(body instanceof JSONArray){
+            JSONArray parts=(JSONArray)body;
+            StringBuilder prose=new StringBuilder();
+            for(int i=0;i<parts.length();i++){
+                JSONObject p=parts.optJSONObject(i);
+                if(p!=null&&"text".equals(p.optString("type"))&&p.opt("text") instanceof String)prose.append(p.optString("text"));
+            }
+            text=prose.toString();
+        }
+        if(!text.trim().isEmpty())return text;
+        if("length".equals(reason))throw new Main.ProviderFailure("The model reached its output limit before writing a reply. Check OpenRouter activity.");
+        if(message!=null&&message.opt("refusal") instanceof String&&!message.optString("refusal").trim().isEmpty())
+            throw new Main.ProviderFailure("The model declined this request.");
+        throw new Main.ProviderFailure("OpenRouter returned no visible text. Check its activity before trying again.");
+    }
     static String remote(Job j,String sys,String event)throws Exception{
         HttpURLConnection conn=(HttpURLConnection)new URL("https://openrouter.ai/api/v1/chat/completions").openConnection();
         j.request=conn;
@@ -226,7 +278,7 @@ public final class ReplyService extends Service {
             conn.setRequestProperty("Content-Type","application/json");
             conn.setRequestProperty("Authorization","Bearer "+j.key);
             JSONArray messages=dialogueMessages(sys,event,false);
-            JSONObject data=new JSONObject().put("model",j.model).put("messages",messages).put("temperature",.82).put("max_tokens",350);
+            JSONObject data=options(j.model,messages,j.limit);
             byte[] payload=bytes(data.toString());
             conn.setFixedLengthStreamingMode(payload.length);
             if(j.cancelled)throw new InterruptedIOException();
@@ -242,9 +294,7 @@ public final class ReplyService extends Service {
                 j.actualModel=model.matches("[A-Za-z0-9_./:+-]{1,190}")&&!model.contains("sk-or-")?model:null;
                 JSONObject usage=reply.optJSONObject("usage");
                 if(usage!=null)j.totalTokens=usage.optInt("total_tokens",0);
-                Object content=reply.getJSONArray("choices").getJSONObject(0).getJSONObject("message").opt("content");
-                if(!(content instanceof String))throw new IOException("Missing model reply");
-                return (String)content;
+                return answer(reply);
             }
         }finally{conn.disconnect();}
     }

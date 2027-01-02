@@ -49,8 +49,10 @@ import {eventFields,readEvents} from './event-options.js';
 import {missions,findMission} from './adventure.js';
 import {keyControls,hasKey,chooseKey} from './credentials.js';
 import {portraitModels,checkCatalog,defaultImage,validModel,supportsReference,checkImagePrice,imageHint} from './router.js';
-import {apiPortrait,imageReference,native,applyPicture,illustration,portraitPrompt,receivePic,storyDraft,portraitFromFile} from './provider.js';
+import {apiPortrait,imageReference,native,applyPicture,illustration,portraitPrompt,receivePic,portraitFromFile} from './provider.js';
 
+import {openingFields,draftAction,guardOpening} from './opening-ui.js';
+let openingModel;
 let cfg,pc,sc,original,context,callback,pageId,editing,routeEditor,genre,selector,portraitDraft,formArt=false;
 let castWarning='',pendingLinks=[];
 let nameStyle='world',nameFormat='given',suggestedNames=[],afterGender,sourcePicture='';
@@ -86,6 +88,7 @@ function err(message){
   el.textContent=message;el.scrollIntoView({block:'nearest'});
 }
 export function wizard(action,s,finish,draft=null,options={}){
+  openingModel=options.openingModel||'Built-in responses';
   gallery=null;cashDraft=null;balanceEdit=null;original=s;incomingCard=null;artStyle=preferredArt();context=draft?.context||action;editing='player';portraitDraft=null;formArt=false;sourcePicture='';nameStyle='world';nameFormat='given';
   drafting=['create','clone'].includes(context);
   pendingLinks=options.connections||[];
@@ -517,8 +520,9 @@ function scenes(){
     toggle('closed','Only invited characters',sc.closed,'Keep others out for the opening 90 minutes.'):remote?desc('Nobody else is invited to join you in person.'):noteText('You’ll start alone. '+(cfg.encounters==='off'?'Create characters in Nearby when you’re ready.':'Meet people as you explore or use Nearby to introduce someone.')))+
     (direction(cfg,sc)?'':sel('tone','Tone',tones,sc.tone))+
     area('premise','Scene notes',sc.premise,'The storm has cut us off. There’s a rumor about a stranger…',1200)+
-    sections('opening','Write or generate an opening',area('opening','Opening narration',sc.opening,'Leave blank to generate from your selections.',1200)+go('draft','Generate opening','secondary','spark')+desc('Uses the built-in storyteller unless you have connected an AI.')))+
+    sections('opening','Write or generate an opening',openingFields(sc,openingModel)))+
     desc(sc.follow?'Keeps this timeline’s people and memories. New default characters begin with their own routines.':'Starts with your world’s default characters and starting relationships.'),'romance','Story preferences',context==='create'||context==='clone'?'castBack':'',go('playDefault','Play now','secondary'));
+  guardOpening(sc);
   const place=$('[data-field=place]');
   if(place&&cfg.atlas){
     const rooms=()=>{
@@ -787,12 +791,11 @@ async function executeAction(key,session,forgetKey){
       case 'guest':read(sc);sc.guests=sc.guests.includes(v)?sc.guests.filter(i=>i!==v):[...sc.guests,v];keep(scenes);break;
       case 'romance':read(sc);if(missingContact())return err('Choose a cast member to start by phone.');trimFocus();romance();break;
       case 'romanceBack':romance();break;
-      case 'draft':{
-        read(sc);const b=$('[data-act="mk:draft"]');b.disabled=true;b.textContent='Writing…';
-        try{
-          const out=await storyDraft(session,cfg,sc);
-          if(pageId==='scene'){sc.opening=out;$('.pbody [data-field=opening]').value=out;}
-        }finally{b.disabled=false;b.textContent='Generate opening';}break;
+      case 'draft':case 'offlineDraft':case 'takeDraft':case 'keepDraft':case 'stopDraft':{
+        read(sc);
+        if((a==='draft'||a==='offlineDraft')&&missingContact())return err('Choose a cast member to start by phone.');
+        const owner=sc;
+        return draftAction(a,owner,cfg,openingModel,session,original?.time,()=>sc===owner&&pageId==='scene');
       }
       case 'playDefault':
       case 'play':{

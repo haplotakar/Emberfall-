@@ -32,7 +32,29 @@ public final class DialogueWire {
         f.setAccessible(true);
         if(!expected.equals(f.get(job)))throw new AssertionError("Receipt field "+key);
     }
+    static void rejected(String body,String label)throws Exception{
+        try{
+            ReplyService.answer(new JSONObject(body));
+            throw new AssertionError("Expected a safe failure");
+        }catch(Main.ProviderFailure e){
+            String text=e.getMessage();
+            if(!text.contains(label)||text.contains("private"))throw new AssertionError("Unexpected diagnostics");
+        }
+    }
+    static void replies()throws Exception{
+        String parts="{\"choices\":[{\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Near \"},{\"type\":\"reasoning\",\"text\":\"private\"},{\"type\":\"text\",\"text\":\"the gate.\"}]}}]}";
+        if(!"Near the gate.".equals(ReplyService.answer(new JSONObject(parts))))throw new AssertionError("Multipart text");
+        rejected("{\"choices\":[{\"message\":{\"content\":null,\"reasoning\":\"private\"},\"finish_reason\":\"length\"}]}","output limit");
+        rejected("{\"error\":{\"code\":402,\"message\":\"private\"}}","credits");
+        rejected("{\"choices\":[{\"error\":{\"code\":429,\"message\":\"private\"}}]}","rate limiting");
+        rejected("{\"choices\":[{\"finish_reason\":\"content_filter\"}]}","declined");
+        rejected("{\"choices\":[{\"message\":{\"content\":\"  \",\"reasoning\":\"private\"}}]}","no visible text");
+        rejected("{\"choices\":[]}","no visible text");
+        if(!ReplyService.connectionFailure(new SocketTimeoutException("private")).contains("timed out"))throw new AssertionError("Timeout");
+        if(!ReplyService.connectionFailure(new UnknownHostException("private")).contains("reach"))throw new AssertionError("Network");
+    }
     public static void main(String[] args) throws Exception {
+        replies();
         URL.setURLStreamHandlerFactory(protocol->new URLStreamHandler(){
             protected URLConnection openConnection(URL u) {
                 if(!u.toString().equals("https://openrouter.ai/api/v1/chat/completions"))throw new AssertionError(u);
@@ -40,7 +62,7 @@ public final class DialogueWire {
             }
         });
         Class<?> actor=Class.forName("app.fableweave.ReplyService$Job");
-        Constructor<?> create=actor.getDeclaredConstructor(String.class,String.class,String.class,String.class,String.class,String.class);
+        Constructor<?> create=actor.getDeclaredConstructor(String.class,String.class,String.class,String.class,String.class,String.class,int.class);
         create.setAccessible(true);
         Method remote=ReplyService.class.getDeclaredMethod("remote",actor,String.class,String.class);
         remote.setAccessible(true);
@@ -59,7 +81,7 @@ public final class DialogueWire {
                 actual.put(new JSONObject().put("messages",roles));continue;
             }
             if(!new String(turn.system,"UTF-8").equals(system))throw new AssertionError("Changed unrelated local header");
-            Object job=create.newInstance("test"+i,system,event,"test/selected","test","");
+            Object job=create.newInstance(row.optString("jobId","test"+i),system,event,row.optString("model","test/selected"),"test","",row.optInt("limit",1024));
             if(!"I kept the cup.".equals(remote.invoke(null,job,system,event)))throw new AssertionError("Reply content");
             check(job,"generationId","gen-ab_12");
             check(job,"actualModel","test/served");

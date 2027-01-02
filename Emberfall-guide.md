@@ -293,6 +293,16 @@ In person, tap their profile → **Ask for number** or **Give my number**. They 
 
 Text someone who is in the same room. Their response may include a visible reaction, like a smile, or they can answer aloud. Bystanders can see what happens without reading a private text. Use **Show** when you want someone else to read it.
 
+## Write the first moment
+
+Choose your model under **Settings → Character dialogue** and tap **Connect OpenRouter**. In **New scene**, choose the location, time and guests. Add a concrete detail to **Scene notes**. Open **Write or generate an opening** and check the model name before you tap **Generate opening**. This asks the regular model for one draft. A second model for specific character turns stays out of this step.
+
+When the answer arrives, you can edit it. If you already wrote something, compare both versions and choose **Use this opening** or **Keep my text**. **Play now** starts with the text in the narration box. A blank box uses the built-in opening.
+
+- A receipt shows the returned model ID and token usage when supplied. The usage can include input tokens.
+- If a request stops or times out, check your OpenRouter activity before paying for another attempt. **Try built-in for free** uses your choices on this device.
+- **Settings → Character dialogue → Output limits** saves separate limits for openings and replies. The defaults are 2,048 and 1,024 tokens. A higher limit can cost more. It allows extra room without requiring a longer answer.
+
 ## Recover an unsent message
 
 If the screen reloads, reopen the same scene. Your message comes back in **Say**, **Do** or **Think**, just as you left it. Starting a call sets aside the room draft. Hanging up discards the call draft and brings the room draft back.

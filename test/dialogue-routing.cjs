@@ -21,7 +21,7 @@ function service(){
      sessionStorage.second='yes';return true;
    },
    forgetApiKey(p){if(p==='openrouter2')delete sessionStorage.second;return true;},
-   startReply:(...args)=>submit('main',...args),
+   startReply:(id,sys,event,model,key)=>submit('main',id,sys,event,model,key),
    startCharacterReply:(...args)=>submit('main',...args),
    startAlternateReply:(id,sys,event,model,bank)=>submit('secondary',id,sys,event,model,'',bank),
    readReply:id=>sessionStorage[id]||'pending',

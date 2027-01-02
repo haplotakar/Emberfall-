@@ -15,6 +15,7 @@ const path=require('node:path'),assert=require('node:assert/strict');
  const ready=async()=>{
    await p.locator('#panel').waitFor({state:'hidden'});
    await p.locator('.diceStage').waitFor({state:'hidden'});
+   await p.locator('#app[aria-busy]').waitFor({state:'hidden'});
  };
  const manual=async face=>{
    await hit('manualRoll');await field('face').fill(String(face));await hit('enterRoll');await ready();
@@ -94,15 +95,30 @@ const path=require('node:path'),assert=require('node:assert/strict');
    const chapter2=await state();
    assert.equal(chapter2.coins,start.coins+5);assert.equal(chapter2.notes,start.notes);
    await hit('worlds');await hit('camp:style');await hit('camp:style:life');
-   await ready();await reload();
+   // Closing the chooser starts a turn. Wait for the mode and its
+   // matching checkpoint to commit before destroying this document.
+   await ready();
+   await untilSaved(p,async()=>{
+     const db=await import('./store.js');
+     return (await db.loadStory('pre-campaign')).config.playStyle==='life';
+   });
+   const [modePoint]=await p.evaluate(async()=>(await import('./store.js')).checkpointList('pre-campaign'));
+   assert.equal(modePoint.turn,chapter2.turn);
+   assert.equal(modePoint.label,'Before · Play mode');
+   await reload();
    const life=await state();
    assert.equal(life.config.playStyle,'life');assert.equal(life.people.guest0.relation,start.people.guest0.relation);
    assert.deepEqual(life.campaign,chapter2.campaign);
    assert.equal(await p.locator('.questStrip,.questChip').count(),0);
    await hit('actions');await hit('checkpoint');await hit('recover:0');
    await untilSaved(p,async()=>(await (await import('./store.js')).getPref('active'))!=='pre-campaign');
-   assert.equal((await state()).config.playStyle,'hybrid');
-   assert.deepEqual((await state()).campaign,chapter2.campaign);
+   const branch=await state();
+   assert.equal(branch.config.playStyle,'hybrid');
+   assert.equal(branch.turn,chapter2.turn);
+   assert.deepEqual(branch.campaign,chapter2.campaign);
+   const source=await p.evaluate(async()=>(await import('./store.js')).loadStory('pre-campaign'));
+   assert.equal(source.config.playStyle,'life');
+   assert.equal(source.turn,life.turn);
    assert.equal((await jobs()).length,0);assert.deepEqual(errors,[]);
    console.log('Older save, play styles, companion, manual d20, hybrid downtime, typed guard, branching, progress, reload and Rewind passed.');
  }catch(e){

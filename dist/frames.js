@@ -43,23 +43,28 @@ function joinTown(read,name,pop){
  }
  pop.pages=pages;
 }
-export function joinFrame(index,lookup){
- const read=name=>{
+function reader(index,lookup){
+ return name=>{
    const value=lookup(name,index[name]);
    if(typeof value!=='string'&&!Array.isArray(value))throw Error('Part of this save is missing. Try another rewind point or restore a backup.');
    return value;
  };
- const s=JSON.parse(read('core'));
+}
+export function joinConfig(index,lookup){
+ const read=reader(index,lookup),config=read('config');
+ // Escape the sentinel in literal text, so even an imported object with
+ // a matching property name will round-trip as ordinary JSON.
+ if(config.startsWith('v2:'))return JSON.parse(config.slice(3),(_,v)=>typeof v!=='string'||!v.startsWith('\0')?
+    v:v[1]==='\0'?v.slice(1):read(v.slice(1)));
+ return JSON.parse(config,(_,v)=>v&&typeof v==='object'&&typeof v.emberfallImage==='string'&&
+    /^image\.\d+$/.test(v.emberfallImage)&&Object.keys(v).length===1?read(v.emberfallImage):v);
+}
+export function joinFrame(index,lookup){
+ const read=reader(index,lookup),s=JSON.parse(read('core'));
  if(s.phone?.images)for(const id of Object.keys(s.phone.images)){
    if(s.phone.images[id]===null&&/^p\d+$/.test(id))s.phone.images[id]=read('photo.'+id);
  }
- const config=read('config');
- // Escape the sentinel in literal text, so even an imported object with
- // a matching property name will round-trip as ordinary JSON.
- if(config.startsWith('v2:'))s.config=JSON.parse(config.slice(3),(_,v)=>typeof v!=='string'||!v.startsWith('\0')?
-    v:v[1]==='\0'?v.slice(1):read(v.slice(1)));
- else s.config=JSON.parse(config,(_,v)=>v&&typeof v==='object'&&typeof v.emberfallImage==='string'&&
-    /^image\.\d+$/.test(v.emberfallImage)&&Object.keys(v).length===1?read(v.emberfallImage):v);
+ s.config=joinConfig(index,lookup);
  s.people={};
  for(const key of Object.keys(index))if(key.startsWith('actor.'))s.people[key.slice(6)]=JSON.parse(read(key));
  if(s.population)joinTown(read,'local',s.population);

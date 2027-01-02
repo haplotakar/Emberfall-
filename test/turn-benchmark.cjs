@@ -63,6 +63,11 @@ const assert=require('node:assert/strict');
      if(Object.keys(reload.townPopulations).length!==3)throw Error('Lost city');
      const cp=await db.checkpoints(s.id);
      if(!cp[0].townPopulations.town3||cp[8].townPopulations)throw Error('Mixed timelines');
+     const rows=await db.checkpointList(s.id);
+     for(const i of [0,8]){
+       const copy=await db.checkpointAt(s.id,rows[i]);
+       if(JSON.stringify(copy)!==JSON.stringify(cp[i]))throw Error('Lost city or resident history in turn '+i);
+     }
      await db.erase(s.id);
      if(await db.loadStory(s.id)||(await db.checkpoints(s.id)).length)throw Error('Cleanup failed');
      return {week,count,bytes,roster,play:summarize(turn),save:summarize(save),total:summarize(both),rewind,stored,fourCities:summarize(more)};

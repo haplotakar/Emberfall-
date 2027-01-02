@@ -28,7 +28,12 @@ const assert=require('node:assert/strict');
      added.cfg.placeImages={site1:recent};
      await change(added.cfg);
      const points=await db.checkpoints(s.id);
-     for(const point of points)db.readSave(JSON.stringify(point));
+     const list=await db.checkpointList(s.id);
+     for(const [i,point] of points.entries()){
+       db.readSave(JSON.stringify(point));
+       const copy=await db.checkpointAt(s.id,list[i]);
+       if(list[i].label!==point.beforeMapChange||JSON.stringify(copy)!==JSON.stringify(point))throw Error('Wrong earlier map or art at '+i);
+     }
      result.push({images:points.map(pt=>pt.config.placeImages?.site1||null),titles:points.map(pt=>pt.beforeMapChange),expected:picture});
    }
    const legacy=newStory();legacy.scene={...sceneDefaults(legacy.config),title:'The letter',since:legacy.time,until:legacy.time};

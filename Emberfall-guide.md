@@ -293,6 +293,14 @@ In person, tap their profile → **Ask for number** or **Give my number**. They 
 
 Text someone who is in the same room. Their response may include a visible reaction, like a smile, or they can answer aloud. Bystanders can see what happens without reading a private text. Use **Show** when you want someone else to read it.
 
+## Revisit an earlier turn
+
+Tap **+ → Rewind** to see the last 12 saved turns and important changes. Check the day, time and turn number. Tap a line to open it as a new scene with **Restored** in the title. Your original stays in **Select scene** with its own draft. No reply is requested.
+
+- **Refresh turns** means the list changed while it was open. Refresh and pick the turn again.
+- If a copy cannot be saved, your original stays open. Free some space before trying again.
+- Older calls and texts may appear as **Phone call** or **Text message**. The conversation is still in the saved turn.
+
 ## Find an earlier line
 
 In a scene, tap **+ → Find in scene**. Search for a phrase, pick a speaker, or combine the two. Tap a result to see it highlighted in context. **Results** returns to the same search. **Latest** brings you back to the current turn.

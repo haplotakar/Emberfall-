@@ -96,7 +96,7 @@ import {stageTurn,resolveCheck,suggestions,addressedDraft} from './engine.js';
 import {showRoll} from './dice.js';
 import {alternateTake} from './dialogue.js';
 import {portrait,stats,refresh,setMode,currentAim,pic,display} from './screen.js';
-import {checkpoints,readSave,list,save,worldCast,withWorldCast,getPref,setPref,loadStory,erase,uid,exportSave,saveLimit} from './store.js';
+import {checkpointList,checkpointAt,readSave,list,save,worldCast,withWorldCast,getPref,setPref,loadStory,erase,uid,exportSave,saveLimit} from './store.js';
 import {speciesOf,spellCost,knowsNature,mayCast} from './magic.js';
 import {wizard,makeAction,incomingImage} from './maker.js';
 import {respond,replaceLine,native,receivePic,startDownload,illustration,applyPicture} from './provider.js';
@@ -934,7 +934,7 @@ function manageWriting(action){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.46')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.47')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('writing','Unsent messages',writing.persistent?'Keep drafts on this device':'Keep drafts during this session','bookmark',arrow)+
@@ -1053,17 +1053,45 @@ async function createScene(id,fresh){
     await load(next);
   },null,{...setup,openingModel:modeLabel()});
 }
-function checkpointLabel(point){
-  if(point.beforeAction)return point.beforeAction;
-  if(point.beforeRelationship)return point.beforeRelationship;
-  if(point.beforeCastChange)return point.beforeCastChange;
-  if(point.beforeMapChange)return point.beforeMapChange;
-  const last=point.log.slice().reverse().find(e=>e.who==='you');
-  if(last?.groupId)return 'Group text · '+(point.phone?.groups?.find(g=>g.id===last.groupId)?.title||'Group');
-  if(last?.channel)return (last.channel==='text'?'Text to ':'Call with ')+(labelFor(point,last.peer));
-  return (last?.text||'Opening · '+point.scene.title).slice(0,75);
+const rewindPicks=new WeakMap();
+async function rewind(control,recover){
+  if(!s||navigating)return;
+  const source=s,detail=control?.querySelector('small'),original=detail?.textContent;
+  navigating=true;
+  control?.setAttribute('aria-busy','true');
+  if(detail)detail.textContent=recover?'Opening a copy…':'Loading earlier turns…';
+  try{
+    if(!recover){
+      const rows=await checkpointList(source.id);
+      if(s!==source||control&&!control.isConnected)return;
+      panel('Rewind',minor('Choose an earlier turn to open a separate scene. This scene stays at Turn '+source.turn+'.')+
+        (rows.map(r=>choice('recover:'+r.index,r.label,'Day '+day(r.time)+' · '+clock(r.time)+' · Turn '+r.turn,'journal',arrow)).join('')||'<p>Play a few turns first.</p>'),'','settings');
+      $('#panel').querySelectorAll('[data-act^="recover:"]').forEach((button,i)=>rewindPicks.set(button,rows[i]));
+      return;
+    }
+    const copy=await checkpointAt(source.id,rewindPicks.get(control));
+    if(s!==source||!control.isConnected)return;
+    if(copy.pending)return panelAlert('That turn was waiting for a reply. Choose another turn.');
+    delete copy.beforeMapChange;delete copy.beforeCastChange;delete copy.beforeRelationship;delete copy.beforeAction;
+    copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();
+    await load(copy,null,true);
+  }catch(error){
+    if(s!==source)return;
+    activate(source.config);
+    if(error.name==='StaleRewindError'&&$('#panel').open){
+      panel('Rewind',minor('A newer save changed the list. Refresh the turns and choose again. Your original scene is unchanged.'),
+        btn('checkpoint','Refresh turns','refresh','primary'),'settings');
+      return;
+    }
+    const message=error.name==='QuotaExceededError'?'Could not save this copy. Free some storage and try again.':error.message;
+    panelAlert(message+' Your original scene is unchanged.');
+  }finally{
+    navigating=false;
+    control?.removeAttribute('aria-busy');
+    if(detail)detail.textContent=original;
+  }
 }
-async function route(key){
+async function route(key,control){
   let [a,k]=key.split(':');
   if(savingTurn)return;
   if(a==='saveAgain')return saveAgain();
@@ -1510,13 +1538,7 @@ async function route(key){
         copy.id=uid();copy.world=uid();copy.savedAt=Date.now();await load(copy,cards);
       }catch(e){if(s)activate(s.config);panel('Unable to import','<p>Choose a valid Emberfall save file. Your current world is unchanged.</p>',foot(s?'settings':'close',s?'Back to settings':'Back'));}
     });break;
-    case 'checkpoint':{
-      const points=await checkpoints(s.id);
-      panel('Rewind',minor('Opens an earlier turn in a separate saved scene.')+(points.map((r,i)=>choice('recover:'+i,checkpointLabel(r),'Day '+day(r.time)+' · '+clock(r.time)+' · Turn '+r.turn,'journal',arrow)).join('')||'<p>Play a few turns first.</p>'),'','settings');break;
-    }
-    case 'recover':{
-      const copy=(await checkpoints(s.id))[+k];delete copy.beforeMapChange;delete copy.beforeCastChange;delete copy.beforeRelationship;delete copy.beforeAction;copy.id=uid();copy.scene.title+=' · Restored';copy.savedAt=Date.now();await load(copy);break;
-    }
+    case 'checkpoint':case 'recover':return rewind(control,a==='recover');
     case 'untarget':target=null;writeInput();draw(false);break;
   }
 }
@@ -1524,10 +1546,10 @@ document.addEventListener('click',e=>{
   const reading=e.target.closest('[data-history]');
   if(reading&&s&&!savingTurn&&!navigating&&!unsavedTurn)return historyAction(reading.dataset.history,s,busy,draw);
   const el=e.target.closest('[data-act]');
-  if(el&&(!navigating||busy))route(el.dataset.act).catch(err=>{console.error(err);toast(err.message);});
+  if(el&&(!navigating||busy))route(el.dataset.act,el).catch(err=>{console.error(err);toast(err.message);});
 });
-$('#panel').addEventListener('cancel',e=>{e.preventDefault();close();});
-$('#panel').addEventListener('click',e=>{if(e.target===$('#panel')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientY<b.top||e.clientY>b.bottom||e.clientX>b.right)close();}});
+$('#panel').addEventListener('cancel',e=>{e.preventDefault();if(!navigating)close();});
+$('#panel').addEventListener('click',e=>{if(!navigating&&e.target===$('#panel')){const b=e.target.getBoundingClientRect();if(e.clientX<b.left||e.clientY<b.top||e.clientY>b.bottom||e.clientX>b.right)close();}});
 $('#composer').onsubmit=e=>{
   e.preventDefault();
   if(savingTurn||navigating)return;
@@ -1549,25 +1571,30 @@ bindReading();
 resume().then(openPortraitLink).finally(startStudio);
 
 function doIt(text,id=null){return send({text,mode:'do',target:id});}
-async function load(copy,initialCast){
+async function load(copy,initialCast,restoring=false){
   if(!copy)return;
+  activePopulation(copy);restoreNumbers(copy);pruneStrangers(copy);activate(copy.config);
+  useModel(copy,sessionAI);
+  restoreHosts(copy);
+  const recovered=restoreTextPlans(copy),promises=restorePromises(copy);
+  if(recovered||promises)observe(copy);
+  // A restored timeline becomes active only after its independent save
+  // commits. Until then keep the original reader, phone and draft intact.
+  if(restoring){await save(copy);stored=true;}
   resetReading();
   nextModel='';
   if(s&&s.id!==copy.id&&hasPhone(s.config))detach(s);
-  activePopulation(copy);restoreNumbers(copy);pruneStrangers(copy);activate(copy.config);s=copy;undo=null;lastHidden=null;restoreInput(s);
-  useModel(s,sessionAI);
-  restoreHosts(s);
-  const recovered=restoreTextPlans(s),promises=restorePromises(s);
+  s=copy;undo=null;lastHidden=null;restoreInput(s);
   if(recovered||promises){
     const counts=[recovered&&recovered+' plan'+(recovered>1?'s':''),promises&&promises+' promise'+(promises>1?'s':'')].filter(Boolean);
-    observe(s);toast('Recovered '+counts.join(' and ')+' from texts. Review in Journal.');
+    toast('Recovered '+counts.join(' and ')+' from texts. Review in Journal.');
   }
   if(s.pending&&s.lastReply)return generate(true);
-  const n=s.pendingCheck?0:awayMinutes(s);if(n){advance(s,n,false);observe(s);add(s,'event',n+' minutes passed while you were away.');}
+  const n=restoring||s.pendingCheck?0:awayMinutes(s);if(n){advance(s,n,false);observe(s);add(s,'event',n+' minutes passed while you were away.');}
   // Selecting a saved scene locks navigation until its opening save finishes.
   // Keep the picker on screen for that interval. Once the scene appears,
   // a tap, message or Android Back gesture must work immediately.
-  const firstSave=commit(null,initialCast?{initialCast}:null);
+  const firstSave=restoring||commit(null,initialCast?{initialCast}:null);
   if(navigating)await firstSave;
   close();draw();sizeInput();
   return firstSave;
@@ -1598,8 +1625,10 @@ setInterval(tickWorld,1500);
 document.addEventListener('visibilitychange',async()=>{
   cursor.at=performance.now();
   if(!s){if(!document.hidden&&!$('#panel').open&&!$('.findWorld input')?.value)welcome();return;}
-  if(unsavedTurn||savingTurn){lastHidden=null;return;}
-  if(document.hidden){lastHidden=Date.now();if(!busy&&!navigating)await commit();}
+  // Do not let a foreground resume re-save the previous timeline behind
+  // the write that makes a different scene active.
+  if(unsavedTurn||savingTurn||navigating){lastHidden=null;return;}
+  if(document.hidden){lastHidden=Date.now();if(!busy)await commit();}
   else if(lastHidden&&!busy&&!s.pendingCheck){
     const n=awayMinutes({...s,savedAt:lastHidden});lastHidden=null;
     if(n){advance(s,n,false);observe(s);add(s,'event',n+' minutes passed while you were away.');draw();await commit();}

@@ -10,12 +10,13 @@ import {checkPopulation} from './population.js';
 import {placeKind} from './map.js';
 import {splitFrame,joinFrame,indexed,nextFrames} from './frames.js';
 import {readStack} from './rewind.js';
+import {previews,restoreArt,queueRewind,rewindResult} from './rewind-picker.js';
 import {meetingSlots} from './social.js';
 import {projectOptions} from './activities.js';
 // One transaction per save. Keep personal recollections in a separate object
 // store keyed by both timeline and individual. No credentials ever go here.
 import {validWallet,legalBalance} from './finance.js';
-import {validateExtras,stripCard,reattachArt} from './save-extras.js';
+import {validateExtras,stripCard} from './save-extras.js';
 let idbName='fableweave-worlds';
 let dbPromise;
 export const testStoreName='emberfall-device-test';
@@ -98,7 +99,8 @@ function rewindPoint(prior,s,change){
 const versions=new WeakMap();
 export async function save(s,prior=null,change=null){
   s.id||=uid();s.world||=uid();
-  const id=s.id,live=splitFrame(s),before=prior?.id===id?splitFrame(rewindPoint(prior,s,change)):null;
+  const id=s.id,live=splitFrame(s),point=prior?.id===id?rewindPoint(prior,s,change):null;
+  const before=point?splitFrame(point):null;
   const entry={id,world:s.world,title:s.config.title,scene:s.scene.title,time:s.time,place:s.place,preset:s.config.preset,player:s.name,location:s.config.locations?.[s.place]||'',art:defaultSceneFile(s.config,s.place),pending:s.pending||'',pendingCheck:!!s.pendingCheck,updated:Date.now()};
   const db=await openDB(),tr=db.transaction(['scenes','library','memories','prefs'],'readwrite');
   const scenes=tr.objectStore('scenes'),records=tr.objectStore('memories'),prefs=tr.objectStore('prefs');
@@ -106,7 +108,9 @@ export async function save(s,prior=null,change=null){
   let next,failure;
   function write(header,legacy){
     try{
-      const frame=nextFrames(header,lastFrame?.id===id?lastFrame:null,uid(),live,before,legacy?readStack(legacy):[]);
+      const old=legacy?readStack(legacy):[];
+      const frame=nextFrames(header,lastFrame?.id===id?lastFrame:null,uid(),live,before,old);
+      frame.header.previews=previews(header,point,old,frame.header.earlier.length);
       // The old head, individual memory records and rewinds are replaced
       // together only after all new parts have been prepared.
       if(!indexed(header)&&header){
@@ -267,18 +271,48 @@ import {openers} from './scenes.js';
 import {placeKeys,encounterModes} from './geography.js';
 export async function checkpoints(id){
   const points=readStack(await getPref('auto:'+id)||[]);
-  if(points.length){
-    const {config}=await loadStory(id);
-    // Follow the map one checkpoint at a time. A deletion is a boundary
-    // even if a later venue has the same name and reuses the same site key.
-    let map=config;
-    for(const p of points){
-      reattachArt(p.config,{...config,locations:map.locations,placeImages:map.placeImages},p.renamedPlace);
-      delete p.renamedPlace;
-      map=p.config;
+  return points.length?restoreArt(points,(await loadStory(id)).config):points;
+}
+export const checkpointList=id=>readRewind(id,null);
+export async function checkpointAt(id,pick){
+  if(!pick||pick.id!==id)throw Error('Reopen Rewind for this scene.');
+  return readRewind(id,pick);
+}
+async function readRewind(id,pick){
+  const db=await openDB(),tx=db.transaction(['scenes','memories','prefs']);
+  const head=tx.objectStore('scenes').get(id),records=tx.objectStore('memories'),parts=new Map();
+  let legacy,failure;
+  const keyOf=(key,version)=>key+'|'+version;
+  head.onsuccess=()=>{
+    const header=head.result;
+    if(!header)return;
+    if(!indexed(header)){
+      legacy=tx.objectStore('prefs').get('auto:'+id);
+      return;
     }
-  }
-  return points;
+    const cache=lastFrame?.id===id&&lastFrame.token===header.token?lastFrame.parts:null;
+    try{
+      queueRewind(header,pick,(key,version)=>{
+        const ref=keyOf(key,version);
+        if(parts.has(ref))return;
+        // Reuse only a matching immutable head part. A partial read must
+        // never replace the complete cache used by the next save.
+        if(cache&&header.head[key]===version)parts.set(ref,cache[key]);
+        else{
+          const row=records.get([id,key,version]);
+          parts.set(ref,undefined);
+          row.onsuccess=()=>parts.set(ref,row.result?.data);
+        }
+      });
+    }catch(e){failure=e;tx.abort();}
+  };
+  try{await done(tx);}catch(e){throw failure||e;}
+  const lookup=(key,version)=>{
+    const data=parts.get(keyOf(key,version));
+    if(data==null)throw Error('Part of this turn is missing. Try another turn or restore a backup.');
+    return data;
+  };
+  return rewindResult(id,head.result,pick,lookup,legacy?.result);
 }
 export function readSave(raw){
   const valid=x=>{if(!x)throw new Error('Invalid save');};

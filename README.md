@@ -10,6 +10,14 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Rewind in 0.3.47
+
+**+ → Rewind** reads up to 12 short labels from the scene index. Older indexed saves fall back to the individual turn records that lack labels. The picker does not read character records, resident pages, portraits or phone photos. A restore reads the selected turn and the configuration history needed to reconnect pictures across map changes. Older packed saves still work. No database reset or manual migration is needed.
+
+A selection belongs to one version of one scene. If the list changes, **Refresh turns** shows the latest choices. A separate copy becomes active after the save succeeds. A storage error leaves the source scene and its draft in place.
+
+Run `node test/rewind-picker.test.mjs` and `node test/rewind-fast.cjs PATH` with the extracted 0.3.45 assets as PATH. The latter checks an in-place upgrade, record counts, missing data, 12 exact restored turns, stale selections, write failures, a held save with a simulated background interruption, double taps and draft isolation. Also run `node test/place-backups.cjs` and `node test/turn-benchmark.cjs` for art and multi-town recovery.
+
 ## Long conversations in 0.3.46
 
 The regular story view renders a window of 40 original log entries. Paging changes only the display. The stored history still holds up to 450 entries, including multi-part turns, phone notifications and game events. The search sheet is built locally when opened. It uses public dialogue, narration, actions, calls and events in this scene, and keeps private thoughts and text threads out of the results. Current dice checks and travel decisions remain accessible.

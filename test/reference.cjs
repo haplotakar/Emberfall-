@@ -72,7 +72,7 @@ function mock(){
  if(!await input('artName').isVisible())await p.locator('.trialEdits summary').click();await input('artName').fill('Unsaved');
  await input('artCard').selectOption('0');await input('artCard').selectOption('2');assert.equal(await input('artName').inputValue(),'Elara');
  await p.locator('.trialEdits summary').click();await shot(p,'CardPortrait');await click('close');
- await click('player');await click('playerEdit');await click('mk:portraits');await click('mk:pick:ribbon');
+ await click('player');await click('playerEdit');await click('mk:portraits');await click('mk:pick:ribbon');await click('mk:useFace:ribbon');
  if(!await p.locator('[data-act="mk:generate"]').count())await click('mk:portraits');
  await click('mk:generate');await input('provider').selectOption('openrouter');
  await input('imageChoice').selectOption('krea/krea-2-medium');

@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Portrait library in 0.3.43
+
+Choose a portrait in the character editor to browse 129 offline pictures. These include 96 new adult portraits from six collections and 33 original choices. You can search, preview, favorite and filter pictures without spending credits. Built-in portraits use short local keys in saved worlds and character cards. Separate wardrobe artwork still takes priority while a pictured outfit is worn. The teen library keeps its separate 32 portraits.
+
+Run `node test/portraits.test.mjs` for key, import and search checks. Use `node test/portraits.cjs` to decode every face and exercise the Android screens, including a canceled replacement.
+
 ## Town map in 0.3.42
 
 **Travel → Town map** shows the locations in a saved town. Zoom, pan or pick a named destination to preview a route, picture and arrival time. **Travel together** opens the same map with the invitation step. Old addresses keep their coordinates. Several places can share an address. Each town has a separate view. Offline stories have a **Campus map** or **Local map**.

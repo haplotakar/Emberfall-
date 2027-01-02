@@ -1,5 +1,6 @@
 import {autoScenery,chosenScenery,roomPicture} from './scenery-pick.js';
 import {sceneryFile} from './scenery.js';
+import {newFaces} from './face-catalog.js';
 import {calendar} from './weekly.js';
 import {setStartingCommitment} from './connections.js';
 import {townOf} from './locality.js';
@@ -72,7 +73,8 @@ export const romantic=['crush','partner','ex'];
 export const styles=['Natural','Wry','Formal','Direct','Gentle','Playful','Poetic'];
 export const skills={insight:'Reading people',agility:'Quick hands',strength:'Fighting',charm:'Persuasion',magic:'Spellcraft'};
 const baseFaces=Object.values(presets).flatMap(p=>core.map(id=>p.faces+id));
-export const portraitKeys=['ribbon',...baseFaces.map(k=>'a'+k),...baseFaces];
+export const classicFaces=['ribbon',...baseFaces.map(k=>'a'+k),...baseFaces];
+export const portraitKeys=[...classicFaces,...newFaces.map(p=>p.key)];
 export const avatarFile=key=>'./art/'+key+'.webp';
 export const defaultSceneFile=(cfg,place,room='',title='')=>roomPicture(cfg,place,room)||sceneryFile(chosenScenery(cfg,place))||
  sceneryFile(autoScenery(cfg,place,room,title))||avatarFile(placeArt(cfg,place));

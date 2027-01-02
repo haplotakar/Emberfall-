@@ -15,7 +15,7 @@ const path=require('node:path'),fs=require('node:fs');
   const saved=()=>p.evaluate(async()=>{const store=await import('./store.js');return (await store.loadStory(await store.getPref('active'))).config.player;});
   await p.evaluate(str=>window.testPhoto=str,'data:image/webp;base64,'+fs.readFileSync(pic).toString('base64'));
   await click('player');await click('playerEdit');await input('appearance').fill('Blonde ponytail with red ribbon, blue eyes, black and red pleats.');
-  await input('name').fill('Liora');await click('mk:portraits');await click('mk:pick:ribbon');await shot(p,'Gallery');
+  await input('name').fill('Liora');await click('mk:portraits');await click('mk:pick:ribbon');await click('mk:useFace:ribbon');await shot(p,'Gallery');
   await click('mk:viewArt');await shot(p,'Full-art');await click('mk:portraits');
   await click('mk:generate');await select('framing','full');await shot(p,'PortraitOptions');assert.equal(await input('provider').inputValue(),'openrouter');
   assert.equal(await input('provider').locator('option[value=local]').count(),0);

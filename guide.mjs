@@ -353,6 +353,17 @@ Expand **What they know** for the evidence behind a belief. Seeing unusual magic
 
 For privacy, choose **Whisper**, use your in-world phone or keep a thought in parentheses in the scene composer. An actual text goes through as typed. To let a friend pass on a particular piece of news, try **“You can tell everyone that the club opens Friday.”** In a later conversation, they can tell one trusted person. That person hears a rumor and cannot spread it further through the simulation. Ordinary private messages are never mined for gossip.
 
+## Choose a portrait without spending credits
+
+Open your character or a cast member in the editor. Tap **Choose a portrait** or **Change portrait**.
+
+- Browse **All collections** or select **City life**, **After hours**, **Otherworld**, **Adventurers**, **Magic & royalty**, **Futures** or **Originals**. The first page varies with the world. All pictures remain available.
+- Filter by gender or search for visible features, such as *red ribbon*, *fox* or *silver hair blue eyes*. Use **Clear** to start over.
+- Tap a face for a larger preview. The heart saves it in **Favorites** on this device. **Back** keeps your current picture.
+- Tap **Use portrait**, then **Done**, and save the character. If you have custom artwork, **Replace portrait** replaces the portrait and full illustration. Outfit pictures are independent. A change of portrait leaves your character description and role alone.
+
+The 129 pictures in this gallery work offline. **Generate** opens the separate service options. Teen stories use a separate set of 32 portraits.
+
 ## Look around town
 
 Choose **Travel → Town map**. The map shows your story’s geography, even when you use the name of a real city. You can explore without advancing the clock.

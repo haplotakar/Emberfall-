@@ -24,6 +24,7 @@ import {preferredArt,styleControls,bindStyle,styleProblem} from './art-direction
 import {phoneOpening,openingIdea,hasPhone} from './phone.js';
 import {openingPicker} from './phone-ui.js';
 import {portrait,pic} from './screen.js';
+import {portraitGallery} from './gallery.js';
 import {setPref,uid} from './store.js';
 import {openFit,fitAction} from './fit-ui.js';
 import {eyeColors,applyFit,switchLook,appearanceQuestions,completeLook,applyLook,clearHeritage} from './appearance.js';
@@ -34,7 +35,7 @@ import {walletAmount,startingMoney} from './finance.js';
 import {placeKeys,encounterModes,generateWorld,fillWorld,travelMode} from './geography.js';
 import {introduce,nextId} from './encounters.js';
 import {portraitJobs,submitPortrait,showJobs} from './studio.js';
-import {presets,diceModes,blankConfig,defaultConfig,extraPerson,relations,romances,styles,pronouns,skills,core,romantic,portraitKeys,sceneFile} from './settings.js';
+import {presets,diceModes,blankConfig,defaultConfig,extraPerson,relations,romances,styles,pronouns,skills,core,romantic,sceneFile} from './settings.js';
 import {origins,sources,costs,visibility,pools,speciesOf} from './magic.js';
 import {aims} from './life.js';
 import {dynamics,routes,dere} from './romance.js';
@@ -85,7 +86,7 @@ function err(message){
   el.textContent=message;el.scrollIntoView({block:'nearest'});
 }
 export function wizard(action,s,finish,draft=null,options={}){
-  cashDraft=null;balanceEdit=null;original=s;incomingCard=null;artStyle=preferredArt();context=draft?.context||action;editing='player';portraitDraft=null;formArt=false;sourcePicture='';nameStyle='world';nameFormat='given';
+  gallery=null;cashDraft=null;balanceEdit=null;original=s;incomingCard=null;artStyle=preferredArt();context=draft?.context||action;editing='player';portraitDraft=null;formArt=false;sourcePicture='';nameStyle='world';nameFormat='given';
   drafting=['create','clone'].includes(context);
   pendingLinks=options.connections||[];
   castWarning=options.skipped?.length?'Some defaults could not join this scene. '+options.skipped.map(x=>x.name+' ('+x.reason.toLowerCase()+')').join(', ')+'.':'';
@@ -349,12 +350,22 @@ async function useJob(src,id){
   sourcePicture=id;
   const photo=await receivePic(src);portraitResult(photo);
 }
+let gallery;
 function portraits(){
   pageId='portraits';
-  const c=who();
-  main('Choose a portrait','<div class="faces">'+portraitKeys.map((key,i)=>'<button aria-label="Portrait '+(i+1)+'" class="'+(c.portrait===key?'chosen':'')+'" data-act="mk:pick:'+key+'">'+portrait({portrait:key})+'</button>').join('')+'</div>'+
-    (c.portrait.startsWith('data:')?'<div class="preview">'+portrait(c,'large')+' Current portrait</div>':'')+(illustration(c)?go('viewArt','View full illustration','secondary','eye'):'')+go('upload','Use an image from this device','secondary')+(portraitJobs().length?go('studio','Portrait studio · '+portraitJobs().length,'secondary','spark'):'')+
-    go('generate','Generate an AI portrait','secondary','spark')+desc('Create from the description with OpenRouter, ChatGPT or a direct API.'),'editBack','Done','editBack');
+  const c=who(),jobs=portraitJobs().length;
+  gallery??=portraitGallery(cfg.preset);
+  const art=illustration(c);
+  const chosen=portrait(c,'large');
+  const tile=gallery.contains(c.portrait)?'<button type="button" data-act="mk:pick:'+c.portrait+'" aria-label="Preview current portrait">'+chosen+'</button>':chosen;
+  const current='<section class="galleryHeader">'+tile+'<div><b>'+esc(c.name||'Your character')+'</b>'+
+    desc(c.portrait?'Current portrait':'No portrait selected')+'</div>'+
+    (art?topbutton('viewArt','eye','View full illustration'):'')+'</section>';
+  main('Choose a portrait',current+
+    '<div class="galleryTools">'+go('upload','Import','secondary','picture')+go('generate','Generate','secondary','spark')+'</div>'+
+    (jobs?go('studio','Portrait studio · '+jobs,'secondary','spark'):'')+
+    gallery.controls(),'editBack','Done','editBack');
+  gallery.bind(c);
 }
 let generator=native()?'openrouter':'chatgpt',pendingImage=null,framing='head';
 let imageChoices=portraitModels,artStyle=preferredArt();
@@ -801,9 +812,11 @@ async function executeAction(key,session,forgetKey){
         incomingCard=null;portraitDraft=null;formArt=false;
         character();break;
       }
-      case 'portraits':if(pageId==='character'){saveCharacter();portraitDraft=null;}portraits();break;
+      case 'portraits':if(pageId==='character'){saveCharacter();portraitDraft=null;gallery=portraitGallery(cfg.preset);}portraits();break;
       case 'viewArt':panel(who().name,'<img class="fullart" alt="Character illustration" src="'+esc(illustration(who()))+'">','','mk:portraits');break;
-      case 'pick':who().portrait=v;delete who().illustration;keep(portraits);break;
+      case 'pick':gallery?.show(who(),v);break;
+      case 'useFace':if(gallery?.select(who(),v))portraits();break;
+      case 'favorite':gallery?.favorite(who(),v);break;
       case 'editBack':incomingCard=null;character();break;
       case 'upload':pickFile('image/*',async file=>{try{portraitResult(await portraitFromFile(file));}catch(e){err(e.message);}});break;
       case 'generate':genPanel();break;

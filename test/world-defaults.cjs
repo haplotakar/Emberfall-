@@ -43,7 +43,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
    assert.deepEqual(await p.locator('.defaultName b').allTextContents(),['Kaede Kuroda']);
    await hit('wc:new');await hit('mk:gender:Female');
    await field('name').fill('Mio Tachibana');await field('role').fill('Bookshop owner');
-   await hit('mk:portraits');await hit('mk:pick:ribbon');await hit('mk:editBack');
+   await hit('mk:portraits');await hit('mk:pick:ribbon');await hit('mk:useFace:ribbon');await hit('mk:editBack');
    await field('mainCharacter').check();await field('sharedNumber').check();
    await field('relation').selectOption('friend');await hit('mk:qPick:0');await hit('mk:qPick:0');
    await field('personality').fill('Collects handwritten recipes. Patient, dry wit.');

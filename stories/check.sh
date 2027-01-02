@@ -22,4 +22,5 @@ for path in Path(os.environ["APK_ASSETS"]).glob("*.js"):
 PY
 node test/anime.test.mjs
 node test/stories.test.mjs
+node test/atlas.test.mjs
 node stories/offline.cjs

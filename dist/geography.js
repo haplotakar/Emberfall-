@@ -1,6 +1,7 @@
 import {townDistance,townAt,townInfo} from './locality.js';
 import {placeTitles,placeKeys,placeKind,playerHome,storyKey,isAddress,workKey} from './map.js';
 import {siteKeys} from './discovery.js';
+import {addressOf} from './grid.js';
 import {countryInfo,modernWorld,fold} from './regions.js';
 import {diceFor} from './names.js';
 import {worldQuestions,resolveChoices} from './questions.js';
@@ -94,9 +95,7 @@ export function travelTime(cfg,from,to,mode=cfg?.atlas?.transport){
  if(!cfg?.atlas)return Math.max(1,Math.round((from!=='market'&&to!=='market'?12:6)*rate));
  const distance=townDistance(cfg,from,to);
  if(distance)return Math.max(5,Math.round(distance*rate/(own(transport,cfg.atlas.transport)?.[0]||1)));
- const grid={home:[1,2],tavern:[2,1],market:[3,1],work:[6,5],park:[2,4],docks:[4,1],landmark:[6,3],veil:[4,4]};
- for(const key of siteKeys(cfg)){const {x,y}=cfg.atlas.extra[key];grid[key]=[x,y];}
- const [x,y]=grid[from]||grid.home,[tx,ty]=grid[to]||grid.tavern;
+ const [x,y]=addressOf(cfg,from),[tx,ty]=addressOf(cfg,to,'tavern');
  const scale=townInfo(cfg,townAt(cfg,from)).rural?8:5;
  return Math.max(1,Math.round(Math.hypot(tx-x,ty-y)*scale*rate));
 }

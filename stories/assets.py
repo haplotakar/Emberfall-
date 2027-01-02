@@ -7,7 +7,7 @@ here = Path(__file__).resolve().parent
 dist = here.parent / 'dist'
 modules = set("""
 agenda anime-adventure anime-cast anime-game anime-genres anime-life anime-places
-anime-store anime-stories anime-voices city-profile degrees ember-core expression
+anime-store anime-stories anime-voices atlas atlas-art city-profile degrees ember-core expression
 locality name-data names places population regions scenery school snapshot
 stories-card stories-creator stories-play stories-ui town-blood town-engine town-format ui
 """.split())
@@ -15,7 +15,7 @@ stories-card stories-creator stories-play stories-ui town-blood town-engine town
 
 def files():
     paths = {name: here / name for name in ('index.html', 'start.js', 'mark.svg')}
-    names = [name + '.js' for name in modules] + ['stories.css', 'blood-notices.md']
+    names = [name + '.js' for name in modules] + ['stories.css', 'atlas.css', 'blood-notices.md']
     names += ['fonts/' + name for name in (
         'dm-sans.woff2', 'dm-sans-LICENSE.txt', 'lora.woff2', 'lora-it.woff2', 'lora-LICENSE.txt')]
     names += ['art/' + name + '.webp' for name in ('stories', 'places-anime', 'classmates', 'young-party')]

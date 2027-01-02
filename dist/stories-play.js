@@ -1,4 +1,5 @@
 import {btn,ib,icon,esc,hint,heading,confirm,tile,row,face,summary,cards} from './stories-card.js';
+import {atlasSlot,mountAtlas} from './atlas.js';
 import {sets,settings,themes,tales,currentBeat} from './anime-stories.js';
 import {suggestedTales} from './anime-genres.js';
 import {locations,storyScenery} from './anime-places.js';
@@ -220,11 +221,30 @@ export function playScreen(u){
      (s.place==='home'&&s.time%1440>=450?row('sleep','Sleep until morning','Wake at 7:30 AM','moon'):'')+waits+
      (s.place!=='home'?go('home'):''));
  }
+ function mapView(){
+   const campus=d.set==='school';
+   const blocks={main:[3,5],lecture:[2,2],classB:[4,2],corridor:[3,2],library:[1,2],lab:[1,1],
+     studio:[2,1],music:[4,1],club:[5,1],gym:[5,3],office:[5,2],cafe:[2,4],courtyard:[3,4],roof:[4,4],home:[1,5]};
+   const pins=locations.map(key=>{
+     const [x,y]=blocks[key],kind=({home:'home',gym:'gym',cafe:'tavern',courtyard:'park',main:'docks',lecture:'work'})[key]||'landmark';
+     return {key,x,y,name:at(key),kind};
+   });
+   const theme=campus?'campus':d.preset==='modern'?'city':phoneWorld(d)?'dusk':'realm';
+   const preview=p=>{
+     const here=p.key===s.place,cost=travelMinutes(s,p.key);
+     return '<div class="mapIntro"><img alt="" src="'+storyScenery(s,p.key)+'"><div><b>'+esc(p.name)+'</b>'+
+        hint(here?'You’re here':cost+' min walk · '+dayTime(s.time+cost))+'</div></div>'+
+        (here?choose('play','Back to the scene','back'):confirm('place:'+p.key,'See destination','map'));
+   };
+   show(campus?'Campus map':'Local map',atlasSlot,'',partner?'together:'+partner:'travel');
+   mountAtlas(u.find('.atlas'),{pages:[{name:sets[d.set][0],pins,theme,seed:d.seed}],here:s.place,preview});
+ }
  function travel(id){
    partner=id||'';
    show('Travel',heading(partner?'Walk with '+shortName(s,partner):at(s.place),
       partner?'Choose a place to visit together.':'Pick a destination to see who’s there.')+
-     '<div class="grid">'+locations.map(room=>{
+     choose('map',d.set==='school'?'Campus map':'Local map','map')+
+      '<div class="grid">'+locations.map(room=>{
         const here=room===s.place;
         return tile('place:'+room,'<img alt="" loading="lazy" src="'+storyScenery(s,room)+'"><strong>'+esc(at(room))+
           '</strong>'+hint(here?'Here':travelMinutes(s,room)+' min walk'),'option',here);
@@ -307,7 +327,7 @@ export function playScreen(u){
  async function action([a,k,n]){
    s=u.current;d=s.setup;
    if(s.trial&&!['play','menu','older','rewind','undo','delete','challenge','roll','retreat'].includes(a))return trial();
-   if(!['place','together','walk'].includes(a))partner='';
+   if(!['place','together','walk','map'].includes(a))partner='';
    switch(a){
      case 'play':return scene();
      case 'older':limit+=32;return scene(true);
@@ -337,6 +357,7 @@ export function playScreen(u){
      case 'time':return time();
      case 'wait':return u.turn({kind:'wait',minutes:+k});
      case 'sleep':case 'rest':return u.turn({kind:'rest',overnight:a==='sleep'});
+     case 'map':return mapView();
      case 'travel':return travel();
      case 'together':return travel(k);
      case 'place':return place(k);

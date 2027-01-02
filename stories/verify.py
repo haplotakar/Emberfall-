@@ -13,7 +13,7 @@ from assets import files
 apk = Path(sys.argv[1])
 tools = Path(os.environ['TOOLS'])
 badge = subprocess.check_output([tools / 'aapt2', 'dump', 'badging', apk], text=True)
-for label in ("name='app.fableweave.stories'", "versionCode='1'", "versionName='0.1.0'",
+for label in ("name='app.fableweave.stories'", "versionCode='2'", "versionName='0.1.1'",
               "application-label:'Emberfall Stories'", "launchable-activity: name='app.fableweave.stories.Main'",
               "minSdkVersion:'28'", "targetSdkVersion:'35'"):
     assert label in badge, label

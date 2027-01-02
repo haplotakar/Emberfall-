@@ -4,6 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const origin='https://appassets.androidplatform.net/';
 const policy=fs.readFileSync(path.join(__dirname,'Main.java'),'utf8').match(/headers\.put\("Content-Security-Policy","([^"]+)"\)/)[1];
 const assets=path.resolve(process.env.APK_ASSETS);
+let installed=process.env.EARLIER_STORIES?path.resolve(process.env.EARLIER_STORIES):assets;
 const captures=path.resolve(process.env.CAPTURES);
 const errors=[],requests=new Set();
 (async()=>{
@@ -17,7 +18,7 @@ const errors=[],requests=new Set();
  const shot=async name=>{
    for(const width of [320,360,412]){
      await page.setViewportSize({width,height:width===412?900:655});
-     const wide=await root.evaluate(h=>[...h.shadowRoot.querySelectorAll('main,footer,.row,.line,.option,.name,.stats,.bar')].filter(
+     const wide=await root.evaluate(h=>[...h.shadowRoot.querySelectorAll('main,footer,.row,.line,.option,.name,.stats,.bar,.atlas,.atlasFields,.atlasPreview,.mapIntro')].filter(
        e=>e.clientWidth&&e.scrollWidth>e.clientWidth+2).map(e=>e.className));
      assert.deepEqual(wide,[]);
    }
@@ -40,7 +41,7 @@ const errors=[],requests=new Set();
         errors.push('disallowed file '+file);return route.abort();
      }
      requests.add(file);
-     return route.fulfill({path:path.join(assets,file),headers:{'Content-Security-Policy':policy,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+     return route.fulfill({path:path.join(installed,file),headers:{'Content-Security-Policy':policy,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
    });
    await page.goto(origin);await btn('new').waitFor();await shot('Welcome');
    assert.equal(await page.evaluate(()=>typeof window.EmberNative),'undefined');
@@ -60,7 +61,22 @@ const errors=[],requests=new Set();
    assert.equal(await btn('inbox').count(),0);
    await tap('person:cast0');await tap('speak:cast0');assert.equal(await btn('relationship').count(),0);
    await tap('line:today');await tap('choose:think');await tap('think:resolve');await btn('choose:say').waitFor();
-   await tap('travel');await shot('Travel');await tap('place:main');await tap('walk:main');
+   const old=await read();
+   if(installed!==assets){
+     installed=assets;await page.reload();
+     await root.locator('[data-act^="open:"]').first().click();
+     await btn('choose:say').waitFor();
+     assert.deepEqual(await read(),old);
+   }
+   await tap('travel');await shot('Travel');await tap('map');
+   assert.equal(await root.locator('[data-field-map="place"]').inputValue(),old.place);
+   await root.locator('[data-field-map="place"]').selectOption('main');
+   await shot('Route');
+   assert.equal(await root.locator('.atlasRoute').count(),1);
+   assert.deepEqual(await read(),old);
+   await tap('place:main');assert.deepEqual(await read(),old);await tap('walk:main');
+   await btn('choose:say').waitFor();
+   assert.ok((await read()).time>old.time);
    await tap('journal');await tap('rpg');await tap('challenge');await tap('roll:weaver');
    await btn('challenge').waitFor();await shot('Roll');await tap('challenge');await tap('retreat');
    await tap('menu');await tap('scenery');await tap('picture:jroom');await btn('choose:say').waitFor();
@@ -76,6 +92,7 @@ const errors=[],requests=new Set();
    await page.reload();await root.locator('[data-act^="open:"]').first().click();await btn('choose:say').waitFor();
    assert.equal((await read()).place,'main');
    assert.deepEqual(await page.evaluate(async()=>(await indexedDB.databases()).map(db=>db.name)),['EmberfallAnimeWorlds']);
+   for(const file of ['atlas.css','atlas.js','atlas-art.js'])assert.ok(requests.has(file));
    assert.ok(![...requests].some(r=>/^(provider|app|store|anime-main|maker|engine|settings|dialogue)\.js$/.test(r)));
    assert.deepEqual(errors,[]);
    console.log('Standalone offline installation assets passed with its Android policy, isolated library, Blood engine and no external calls.');

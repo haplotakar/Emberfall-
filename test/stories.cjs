@@ -29,7 +29,7 @@ const assert=require('node:assert/strict');
  const picture=async name=>{
    for(const width of [320,360,412]){
      await p.setViewportSize({width,height:width===412?900:650});
-     const mismatch=await r.evaluate(host=>[...host.shadowRoot.querySelectorAll('main,footer,.grid,.row,.option,.wrap,.stats,.name,.line,.bar,#mix,.timeline,button.chip')].filter(el=>
+     const mismatch=await r.evaluate(host=>[...host.shadowRoot.querySelectorAll('main,footer,.grid,.row,.option,.wrap,.stats,.name,.line,.bar,#mix,.timeline,button.chip,.atlas,.atlasFields,.atlasPreview,.mapIntro')].filter(el=>
        el.clientWidth&&el.scrollWidth>el.clientWidth+2).map(el=>[el.className,el.scrollWidth-el.clientWidth,el.textContent.slice(0,30)]));
      assert.deepEqual(mismatch,[]);
    }
@@ -84,7 +84,14 @@ const assert=require('node:assert/strict');
    await tap('journal');await tap('read:transfer');await tap('place:lecture');await tap('walk:lecture');
    await tap('read:transfer');await tap('beat:transfer:1');await idle();
    assert.equal((await state()).threads[0].stage,1);
-   await tap('journal');await tap('rpg');await tap('place:gym');await tap('walk:gym');
+   await tap('travel');await tap('map');
+   assert.ok(await r.locator('.mapPin.isHere').count());
+   await r.locator('[data-field-map="place"]').selectOption('gym');
+   assert.equal(await r.locator('.atlasRoute').count(),1);
+   await picture('Campus');
+   assert.equal((await state()).place,'lecture');
+   await tap('place:gym');await tap('walk:gym');await idle();
+   assert.equal((await state()).place,'gym');
    await tap('journal');await tap('rpg');await tap('challenge');await picture('Challenge');
    await tap('roll:weaver');await idle();assert.equal((await state()).mp,49990);
    await tap('challenge');await tap('retreat');await tap('menu');await tap('home');

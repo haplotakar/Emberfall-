@@ -8,7 +8,9 @@ Choose **New world**, pick a setting and a home base, and blend genres and trope
 
 Tap **Say**, **Do** or **Think**. Choose one of the lines or actions. Other characters use offline dialogue with their own schedules, contacts, personal memories and relationships. You can keep a story about friendships or let two close-in-age peers decide whether to date. Siblings cannot be romance partners. Parties can take on adventures in Adventure RPG and Hybrid worlds.
 
-Use **Travel** for a preview before walking, **Journal** for plans and events, and the back arrow for rewind and world controls. Each turn saves to the device. Up to eight recent turns can be undone.
+Use **Travel** for a preview before walking, **Journal** for plans and events, and the back arrow for rewind and world controls. In **Travel**, try the **Campus map** or **Local map**. Pan or zoom, then tap a pin to see the walking time. **See destination** previews friends and events before leaving.
+
+Each turn saves to the device. Up to eight recent turns can be undone.
 
 ## Separation and limits
 
@@ -28,3 +30,5 @@ APK_ASSETS="$DELIVERY/verified" CAPTURES="$DELIVERY/screens" bash stories/check.
 ```
 
 The package script compiles and tests Blood, stages files from an explicit list into a fresh folder, compiles only the Stories activity, signs with your local identity, checks the signature, and checks the resulting APK contents. The test script uses the project's existing Playwright and Chromium installation. It exercises creation, play, tabletop challenges, storage, rewind, private thoughts, age limits, friendship, family ties and offline startup. Run the normal Emberfall verification suite as well whenever changing shared files.
+
+To replay an upgrade, set `EARLIER_STORIES` to the extracted 0.1.0 Stories assets. The mobile test starts a guild story, switches to the current APK assets on the same origin, compares the whole save, and checks the map preview before travel. Run once without that variable for a fresh install.

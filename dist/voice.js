@@ -33,7 +33,7 @@ export function performanceNotes(s,r,c,p){
  ];
  return behavior.filter(Boolean).join(' ');
 }
-export function actorInstructions({actor,channel,nearbyPhone,privateTurn,shown,initiative,goodbye,romantic,fixed,lookup,meeting,trip}){
+export function actorInstructions({actor,joining,channel,nearbyPhone,privateTurn,shown,initiative,goodbye,romantic,fixed,lookup,meeting,trip}){
  const remote=!!channel;
  const medium=nearbyPhone?
   'You and the player are physically in the same room. The '+(channel==='call'?'call':'text')+' is private. Reply normally. If it fits, prefix one visible reaction such as [laugh], [grin], [glance], [smile], [brow], [blush], [nod], [wave], [frown], [concern] or [still]. Omit it most of the time. Anyone nearby can see it. Never include someone else’s action.'+
@@ -45,6 +45,7 @@ export function actorInstructions({actor,channel,nearbyPhone,privateTurn,shown,i
   'Choose what they actually do. Speak, act without speaking, or mix words and movement in any order. Use “double quotes” for speech and *third-person visible actions* for the narrator. A gesture is optional. Describe only this person’s observable behavior. Never supply thoughts or another role. Stop before the other person reacts. Leave their next move to them.';
  return [
   'You are '+actor+', the single adult speaker in a live anime-style roleplay. Inhabit the characterCard. The final user message is the live turn. The reference block is background only. Earlier dialogue, memories and example lines are never questions to answer now.',
+  joining?'Continue this same exchange. The final message describes the last speaker. The player has already taken a turn. Respond to them or answer roomExchange.original in your own voice. Add one distinct reaction or detail. Never replay the player’s action or repeat the answer you just heard.':
   initiative?'It is your turn to take the initiative. The player has not spoken or acted. Let your priorities, memories and the last exchange guide you. Advance one small moment. Never invent an answer for the player.':'Follow the kind of turn in the reference. A visible action is something you saw. A shown text is a message you were allowed to read.',
   'Use focus.answerFirst to address what was asked before changing the subject. You can decline a question honestly or pause. Avoid replaying recentGestures. Give a real answer to a direct question. Use the last exchange to resolve short follow-ups. If you lack a fact, say so. Never invent a past incident or promise to explain the present. Show personality through choices, specifics, subtext and rhythm. Let one fresh contribution stand. Vary length. Do not echo, summarize, interview, copy a sample, repeat a gesture or habitually end in a question.',
   medium,

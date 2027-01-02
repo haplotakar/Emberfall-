@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Room conversations in 0.3.48
+
+When two or more people are present, tap **Room** above the composer. Built-in dialogue allows up to three replies by default. AI dialogue asks before each extra reply until you select an automatic limit of two, three or four. The first reply counts toward that limit. Each model speaker can cost credits. The device remembers separate choices for built-in and AI dialogue.
+
+Ordinary speech can draw a response. Each listener weighs the topic, the people involved, energy and public manner. A later speaker hears the earlier answers. The same public turn has one clock advance and one automatic Rewind point. With natural encounters enabled, an open question in a public space can also reach a passing resident. See the [conversation guide](Emberfall-guide.md#conversation-and-phone-controls).
+
 ## Rewind in 0.3.47
 
 **+ → Rewind** reads up to 12 short labels from the scene index. Older indexed saves fall back to the individual turn records that lack labels. The picker does not read character records, resident pages, portraits or phone photos. A restore reads the selected turn and the configuration history needed to reconnect pictures across map changes. Older packed saves still work. No database reset or manual migration is needed.
@@ -373,7 +379,7 @@ node test/decisions-stress.mjs
 node test/population-stress.mjs
 node test/device-benchmark.cjs
 node test/turn-benchmark.cjs
-for suite in incident-chat incident-offline incidents staged-incident story-threads group-talk room-details life-story temperament community handset relationship-map hybrid hybrid-classic home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
+for suite in incident-chat incident-offline incidents staged-incident story-threads group-talk room-voices room-details life-story temperament community handset relationship-map hybrid hybrid-classic home world-defaults world-storage scene-loading device-test save-frames relationship-titles memory-names population phone-nearby pastimes decisions inner-life wizard neighborhood draft interaction keys pictures reference custom studio memory keyboard dice lineage journey wardrobe outfit-art old-download funds phone phone-setup phone-ai phone-fit storyflow meeting residences visits map-edit place-backups map-rollback release; do
   node "test/$suite.cjs" || exit 1
 done
 ```

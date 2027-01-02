@@ -24,7 +24,7 @@ export function publicPerformance(s,row){
 }
 export function heardPerformance(s,listener,r,row){
  const c=s.config.cast[r.id];
- if(!r.incidentTag||listener===r.id)return speakerMemory(c.name,row);
+ if(listener===r.id||!r.incidentTag&&knownToPlayer(s.people[r.id]))return speakerMemory(c.name,row);
  return speakerMemory(labelFor(s,r.id),{...row,text:publicPerformance(s,row)});
 }
 export function keepExperience(p,m,card){

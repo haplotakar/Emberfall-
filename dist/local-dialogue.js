@@ -27,6 +27,7 @@ export function localDialogue(ctx,limit){
  if(!c)return;
  const sms=ctx.kind==='text',call=ctx.kind==='call',remote=sms||call;
  const who=ctx.nameToldToYou||'the other person';
+ const joining=!ctx.incident&&ctx.roomExchange?.heard?.length;
  const direction=ctx.nearbyPhone?'You can see each other in the same room. Reply in one pair of double quotes by '+(sms?'text':'phone')+'. Optionally begin inside the quote with [laugh], [grin], [glance], [smile], [wave], [nod], [brow], [concern] or [blush] for a visible reaction. No other narration.':
   call?'Phone call. Put your audible reply in one pair of double quotes. No thoughts, narration or visual cues. You cannot see them.':
   sms?'Only your next text. Address them directly in one brief message in double quotes. No scene description, stage directions or labels.':
@@ -34,6 +35,7 @@ export function localDialogue(ctx,limit){
  const system=[remote?'Be '+c.name+'. One turn in a live scene with '+who+'.':
    'You play '+c.name+' only. The user plays '+who+'. The event is what just happened, from the player’s perspective.',
    ctx.incident?ctx.incident.perspective+' Play your part in the current incident. React to what just changed. Take one believable action, speak, or do both. Never decide for anyone else or invent a new outcome.':'',
+   joining?'Continue the same public conversation. The event is another speaker’s turn. The player spoke once.':
    ctx.initiative?'Take the initiative. The player has not spoken. Act on what matters to you.':'Respond to the last event. Answer questions directly with character and specifics.',
    'Answer the current focus or decline sincerely. Avoid recent gestures. Continue naturally. No echo, recap, stock greeting or invented shared past. Give your own answer before asking anything.',
    'Let feelings color your voice. Honor promises. Keep confidences. Rumors and suspicions are uncertain. If given a reason to speak, use it.',
@@ -68,7 +70,9 @@ export function localDialogue(ctx,limit){
  if(!remote)latest.replyAs=c.name+' only. Stay in this moment and leave the next move to the player.';
  // For a small model the strongest signal is the last instruction. An
  // empty event for an outgoing call is very different from a reply.
- if(ctx.initiative&&ctx.reasonToSpeak){
+ if(joining){
+    latest.replyAs='Join in as '+c.name+'. Answer the player’s original question or respond to the last speaker. Add a thought of your own. Never repeat their line or act for them.';
+ }else if(ctx.initiative&&ctx.reasonToSpeak){
     latest.replyAs=(call?'Open the call':sms?'Send the first text':'Speak first')+' as '+c.name+'. '+trim(ctx.reasonToSpeak,320)+
        ' Do not answer an imaginary greeting or refer to anything they have not said.';
     const a=ctx.promisedContact;

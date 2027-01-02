@@ -111,7 +111,16 @@ Random interruptions start off. **Surprises** controls their frequency and which
 
 ## Conversation and phone controls
 
-**Settings → Conversation settings** starts with one speaker at a time and asks before another takes a turn. Automatic multi-person replies are optional for the session. Every extra speaker may cost a model reply. The app checks for repeats and some contradictions locally. Optional second opinions have a separate allowance and can share limited dialogue context with a reviewer if you choose one. Always check the source on a reply if you are unsure which model answered.
+When two or more people are with you, tap **Room** above the message box. You can also use **Settings → Conversation settings**.
+
+- **Room · Ask** starts with one speaker. Tap **Let … answer** if you want another voice. This is the default for AI.
+- **Auto 2**, **Auto 3** and **Auto 4** limit the total automatic replies to your message. Built-in dialogue starts at three. Each AI speaker uses a separate reply and can cost OpenRouter credits. Settings are saved on this device separately for AI and built-in dialogue.
+- **One reply only** keeps the exchange to one speaker. Use **Whisper** for privacy. Anyone present can hear ordinary speech.
+- Try “What sounds good for dinner?” Anyone nearby with a reason to contribute can join. Give two names together, like “Kaede and Jin, what do you think?” to invite those two. Tap a person in the room list to address them first.
+- People can respond to each other, stay quiet or react with a gesture. An automatic exchange moves the clock once. Up to four replies can share the turn, including any extra voice you request manually. Stopping, retrying or returning during a reply won’t automatically request the next one.
+- In a public place with natural encounters enabled, try “Does anyone here know the way?” A passing resident in that area may answer when no one else is with you.
+
+The app checks for repeats and some contradictions locally. Optional second opinions have a separate allowance and can share limited dialogue context with a reviewer if you choose one. Always check the source on a reply if you are unsure which model answered.
 
 In modern settings, open the phone and tap its gear. **Immediate replies** keeps the earlier behavior. **Follow their schedule** lets a busy person leave messages unread or return a call later. Advance game time to let them catch up. You choose when to get the reply or answer a callback.
 

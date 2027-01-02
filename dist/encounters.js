@@ -191,12 +191,26 @@ export function introduce(s,c,{duration=60,announce=true,source='encounter',visi
 }
 const seek=/\b(?:meet|find|approach|greet|call out to|talk to|look for|introduce myself to|introduce me to|speak to|wave to|say (?:hello|hi) to|knock on)\b.{0,55}\b(?:someone|somebody|a person|new people|stranger|resident|roommate|housemate|sibling|parent|partner|neighbor|friend|passerby|cashier|barista|innkeeper|guard|mage|merchant|bartender|clerk|woman|man|elf|kitsune|dragon|adventurer|traveler|coworker|classmate|shopkeeper|guide|artist|healer|waiter|waitress|teacher|nurse|baker|courier|doctor)\b/i;
 export const seeksContact=text=>seek.test(text);
-export function approachResident(s,number){
+// An open question can reach a real passerby in an otherwise quiet area.
+// Don't synthesize a greeting or pay for a separate introduction.
+export function answerOpenCall(s){
+ if(s.config.encounters!=='natural'||!canMeet(s)||s.awaitAddress)return;
+ const locals=peopleHere(s);
+ if(!locals.length)return;
+ const pick=diceFor([s.config.populationSeed,s.place,areaKey(s),s.turn].join('|'));
+ const offset=Math.floor(pick()*locals.length);
+ for(let i=0;i<Math.min(8,locals.length);i++){
+    const number=locals[(offset+i)%locals.length];
+    const v=resident(s,number);
+    if(v?.energy>=25&&v.morale>=25)return approachResident(s,number,false);
+ }
+}
+export function approachResident(s,number,announce=true){
  if(!canMeet(s)||!canSeeResidents(s)||!Number.isSafeInteger(number))return null;
  const v=resident(s,number);
  if(!v?.at||v.at.key!==s.place||v.at.room!==areaKey(s))return null;
  const card=createEncounter(s,'',diceFor('resident|'+v.bits),v);
- const id=introduce(s,card,{visitor:v,duration:Math.max(5,Math.min((v.at.until??v.next)-s.time,45))});
+ const id=introduce(s,card,{visitor:v,announce,duration:Math.max(5,Math.min((v.at.until??v.next)-s.time,45))});
  if(id)s.lastEncounter=s.time;
  return id;
 }

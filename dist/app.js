@@ -12,8 +12,8 @@ import {livingAction,societyLink} from './living-ui.js';
 import {albumLink,albumAction} from './life-story-ui.js';
 import {characterChanges,temperamentQuestions} from './temperament.js';
 import {physicalSheet,poseSheet,savePose} from './physical-ui.js';
-import {automaticSpeaker} from './group-talk.js';
-import {directionPanel,saveDirection} from './direction-ui.js';
+import {automaticSpeaker,setGroupPolicy,roomLabel} from './group-talk.js';
+import {directionPanel,saveDirection,roomPanel} from './direction-ui.js';
 import {editWorld,worldAction} from './world-editor.js';
 import {familyConfig,applyConnection,sceneCards,scenePair} from './cast-links.js';
 import {openLinks,spouseButton,linkAction} from './links-ui.js';
@@ -316,7 +316,7 @@ function managedKeys(){
   const saved=Object.entries(keyProviders).filter(([k])=>hasKey(k));
   return saved.length?'<h3>Saved API keys</h3>'+saved.map(([k,v])=>'<div class="keyStatus"><span>'+esc(v)+'</span>'+btn('clearKey:'+k,'Forget key','','light')+'</div>').join(''):'';
 }
-async function generate(resuming=false){
+async function generate(resuming=false,continueRoom=false){
   const r=s.lastReply;
   if(!r)return;
   close();
@@ -341,7 +341,7 @@ async function generate(resuming=false){
   let next;
   try{next=await deliver(r,resuming);}
   finally{busy=false;controller=null;ending=false;draw();}
-  if(next)return continueGroup(next,true);
+  if(next&&continueRoom)return continueGroup(next,true);
 }
 async function deliver(r,resuming){
   const key=resuming?s.pending:uid();
@@ -468,11 +468,11 @@ async function finishTurn(result,manual=false){
     if(result.automatic)s.lastReply.started=true;
     if(sessionAI){
       if(second&&r!==second)s.lastReply.follow=packed(second);
-      return generate();
+      return generate(false,!result.group||!!result.automatic);
     }
     s.lastReply.started=true;
   }
-  const extra=!sessionAI&&s.lastReply?.circle&&automaticSpeaker(s);
+  const extra=!sessionAI&&(!result.group||result.automatic)&&s.lastReply?.circle&&automaticSpeaker(s);
   const ok=await recordLocal(result.automatic?null:undo,result.change||null,!extra);
   if(extra&&ok)return continueGroup(extra,true);
 }
@@ -934,7 +934,7 @@ function manageWriting(action){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.47')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.48')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('writing','Unsent messages',writing.persistent?'Keep drafts on this device':'Keep drafts during this session','bookmark',arrow)+
@@ -976,6 +976,7 @@ function help(){
    '<h3>Connections</h3><p>Journal → Relationship map shows who you know. Select a portrait to center on someone else. Reveal private ties opens the Director view. Edit a character’s Inner life to shape their voice and reactions. Life story holds personal memories you can correct.</p>'+
    '<h3>World engine</h3><p>Automatic uses Blood for larger town updates. Your current world works as it is. Choose Settings → World engine for Standard only or to see which engine handled the last update.</p>'+
    '<h3>Test this device</h3><p>Open Settings → Device test. Pick a world, population and cast size. Keep Emberfall open until you see Reload verified. The test uses a separate, temporary database. It never contacts a model or changes your saves.</p>'+
+   '<h3>Room conversation</h3><p>Tap Room above the composer when two or more people are here. Talk normally or address several people by name. Each can answer you or another speaker. Built-in dialogue allows up to three replies. AI asks before each extra reply until you choose an automatic limit of two, three or four. Each model reply may cost credits. Use Whisper for privacy.</p>'+
    '<h3>Meeting people</h3><p>Journal → Town life shows the local population. Tap a nearby stranger and choose Say hello. Learn their name before looking for them among people you know. Director view can show details that your character hasn’t learned.</p>'+
    (!s||hasPhone(s.config)?'<h3>Phone</h3><p>In Phone settings, choose Follow their schedule to let people get back to you after work, class or sleep. Text only sends without ordering a reply. Use Groups to invite contacts to meet or share a photo. A dialogue model receives only the caption. Photos stay in your story and full backups.</p><p>In modern worlds, ask for a number or give someone yours in person. Starting a scene with a text or a call establishes that contact.</p><p>Choose a contact and write a private message. Everything in the phone is sent as typed. Tap Add to turn, then add words, actions or thoughts in the scene and press Send. You can also leave the scene box blank. Tap a notification to read the reply.</p><p>Tap Show below a message, choose someone nearby and confirm. Only that message becomes part of their memory. On a call, only spoken words reach the caller. Tap Hang up to return to the room.</p><p>Use Text or Call when creating a scene to choose who contacts you first. The phone is part of the story and never uses your device contacts.</p>':'')+
    '<h3>Your world</h3><p>Tap the globe for Select scene or Exit world. Every scene keeps its own progress. The book holds your journal. Tap HP and MP to see your character, or the time to wait. The plus menu has abilities, travel and dice.</p>'+
@@ -1306,6 +1307,15 @@ async function route(key,control){
       if(a==='passContact'){passContact(s);draw(false);await commit();return;}
       return send({text:'',lead:{id:k,channel:q.channel,at:q.at,outreach:true}});
     }
+    case 'roomTalk':return roomPanel(!!sessionAI,present(s).map(id=>({
+      id,name:labelFor(s,id),role:cast[id].role,face:portrait(dressed(s,id))
+    })));
+    case 'roomMode':{
+      const saved=setGroupPolicy(k,!!sessionAI);
+      close();draw(false);
+      if(!saved)toast(roomLabel(!!sessionAI)+' for this session. Couldn’t save the setting.');
+      return;
+    }
     case 'groupReply':return continueGroup(k);
     case 'lead':return send({text:'',lead:{id:k,channel:key.split(':')[2]||null}});
     case 'tip':await send(suggestions(s)[+k]);break;
@@ -1455,8 +1465,8 @@ async function route(key,control){
     case 'living':case 'lifeApply':case 'gift':return livingAction(s,key,storyChoice);
     case 'journal':journal();break;
     case 'notes':s.notes=$('[data-field=notes]').value;await commit();close();break;
-    case 'direction':return directionPanel();
-    case 'saveDirection':if(saveDirection())settingsPanel();return;
+    case 'direction':return directionPanel(!!sessionAI);
+    case 'saveDirection':if(saveDirection(!!sessionAI)){settingsPanel();if(s)draw(false);}return;
     case 'townEngine':await townEngine.ready;return enginePanel(s);
     case 'legacyTown':return legacyTownPanel(s);
     case 'populateLegacy':return addLegacyResidents();

@@ -10,6 +10,8 @@ import {playThread} from './story-threads.js';
 import {inDanger,trySurprise} from './incidents.js';
 import {observeBody} from './physical.js';
 import {startGroup,takeFloor,groupLine} from './group-talk.js';
+import {addressed,aside as privateSpeech,openCall} from './room-voices.js';
+import {confidential} from './knowledge.js';
 import {snapshot} from './snapshot.js';
 import {exchangeMinutes,pastimeCommand,participating,remaining} from './pastimes.js';
 import {activityCommand,watchParty} from './leisure.js';
@@ -28,7 +30,7 @@ import {useMagic} from "./magic.js";
 import {campaignCommand,campaignAction} from './campaign.js';
 import {missionTurn,questMoves} from './adventure.js';
 import {activate,canonical} from "./settings.js";
-import {approachResident,meet,canMeet,seeksContact,sharesHome} from './encounters.js';
+import {approachResident,answerOpenCall,meet,canMeet,seeksContact,sharesHome} from './encounters.js';
 import {formatMoney} from './regions.js';
 import {transfer,walletAmount} from './finance.js';
 import {dialoguePrompt} from "./dialogue.js";
@@ -267,7 +269,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
   if(lead?.group){
     const {id}=lead;
     const {exchange,circle}=takeFloor(s,id);
-    answer(s,id,'',viaModel?'':groupLine(s,id,exchange),requests,{initiative:true,side:true,motivation:exchange.role});
+    answer(s,id,'',viaModel?'':groupLine(s,id,exchange),requests,{initiative:true,side:true,audience:circle.audience,motivation:exchange.role});
     const r=requests[0];r.exchange=exchange;r.circle=circle;
     r.prompt=dialoguePrompt(s,r);
     return {s,requests,group:true};
@@ -337,6 +339,10 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     return finish();
   }
   const mixed=action&&parsed.spoken.length>0;
+  const roomPrompts=invited=>{
+    if(requests.length===1)startGroup(s,requests[0],parsed.spoken.join(' '),invited);
+    for(const r of requests)r.prompt=dialoguePrompt(s,r);
+  };
   const raw=canonical(action?parsed.actions.join(' '):visible);
   const a=raw.toLowerCase().replaceAll('’',"'").replace(/[.!]+$/,'').trim();
   s.turn++;
@@ -366,7 +372,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     knock(s);
     if(mixed&&present(s).includes(s.last)){
       talk(s,s.last,parsed.spoken.join(' '),requests);
-      for(const r of requests){r.prompt=dialoguePrompt(s,r);notePlace(s,r.row);}
+      roomPrompts();for(const r of requests)notePlace(s,r.row);
     }
     return finish();
   }
@@ -394,7 +400,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
       const speaker=targetOf(s,canonical(words),null);
       if(speaker&&present(s).includes(speaker)){
         talk(s,speaker,words,requests);
-        for(const r of requests)r.prompt=dialoguePrompt(s,r);
+        roomPrompts();
       }else add(s,'narrator','No one close by answers.');
     }
     return finish();
@@ -412,7 +418,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
          const other=targetOf(s,canonical(words),target)||Object.keys(s.pastime?.companions||{})[0];
          if(other&&present(s).includes(other)){
             talk(s,other,visible,requests,true);
-            for(const r of requests){r.prompt=dialoguePrompt(s,r);notePlace(s,r.row);}
+            roomPrompts();for(const r of requests)notePlace(s,r.row);
          }
        }
        return {...finish(),activityHandled:true};
@@ -435,7 +441,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     const speaker=targetOf(s,canonical(visible),target);
     if(mixed&&speaker&&present(s).includes(speaker)){
       talk(s,speaker,visible,requests);
-      for(const r of requests){r.prompt=dialoguePrompt(s,r);notePlace(s,r.row);}
+      roomPrompts();for(const r of requests)notePlace(s,r.row);
     }
     return finish();
   }
@@ -487,6 +493,10 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
 
   const here=present(s);
   let id=targetOf(s,canonical(visible).replaceAll('*',''),target);
+  const invited=words&&here.length>1?addressed(s,'player',here,words):[];
+  if(!target&&invited.length>1)id=invited[0];
+  if(!target&&!here.length&&!id&&!action&&openCall.test(words)&&!privateSpeech(visible)&&!confidential(visible)&&!farewell(visible))
+    id=answerOpenCall(s);
   if(!target&&placeKind(s.config,s.place)==='tavern'&&here.includes('elara')&&/\b(order|ale|whisk[e]?y|beer|cider|mead|drink|wine|the usual)\b/.test(a)&&!ids.some(x=>a.includes(x)))id='elara';
   if(!target&&/receipt|pay.*debt/.test(a)&&!ids.some(x=>a.includes(x))&&/give|show|present|hand|offer|pay|settle/.test(a))id=here.find(key=>['elara','darius'].includes(key))||id;
   const magicalReply=(speaker,text,quiet=false)=>answer(s,speaker,visible,text,requests,{fixed:true,action,quiet});
@@ -501,8 +511,7 @@ export function play(prev,{text='',mode='say',target=null,sms=null,show=null,lea
     // An action can consume resources or succeed before a greeting in the same message.
     talk(s,id,visible,requests,false);
   }
-  if(requests.length===1)startGroup(s,requests[0]);
-  for(let r of requests)r.prompt=dialoguePrompt(s,r);
+  roomPrompts(invited);
   if(id&&requests.length&&farewell(visible)){
     requests.forEach(r=>{r.departed=true;});
     partWays(s,id);

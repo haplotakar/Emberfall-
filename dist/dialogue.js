@@ -26,6 +26,7 @@ import {inCostume,garment} from './wardrobe.js';
 import {heritageReply,asksPlayerNature} from './heritage.js';
 import {heardPlayer,heardReply,personalContext,personalAnswer} from './inner-life.js';
 import {confidential} from './knowledge.js';
+import {lowVoice} from './room-voices.js';
 import {answerQuestion} from './agreements.js';
 import {selfDescription,shieldBackground,knownRoots} from './identity.js';
 import {heardWords,searchBank,memoryTerms} from './recall.js';
@@ -194,7 +195,7 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
   if(meeting){
     fixed=false;reply=meeting;p.topics.meetup=(p.topics.meetup||0)+1;
   }
-  quiet=!!channel||quiet||!incidentTag&&(confidential(input)||/\b(whisper|murmur|quietly|privately|aside|under my breath)/i.test(input));
+  quiet=!!channel||quiet||!incidentTag&&(confidential(input)||lowVoice.test(input));
   const witnesses=quiet?[id]:audience||here;
   const privateTurn=quiet||witnesses.length===1;
   if(!incidentTag&&!requests.viaModel&&!initiative&&!shown&&!fixed&&!meeting){
@@ -248,7 +249,7 @@ export function answer(s,id,input,reply,requests,{fixed=false,quiet=false,action
   if(!requests.viaModel)for(const other of witnesses)exchangeMemory(s,other,heardPerformance(s,other,request,row),request);
 }
 export function talk(s,id,raw,requests,action=false){
-  const p=s.people[id],a=canonical(raw).replaceAll('’',"'"),quiet=/\b(whisper|murmur|quietly|privately|aside|under my breath)/.test(a);
+  const p=s.people[id],a=canonical(raw).replaceAll('’',"'"),quiet=lowVoice.test(a);
   let fixed=false;
   const recollection=phoneRecall(s,id,raw);
   if(recollection){
@@ -440,7 +441,9 @@ export function dialoguePrompt(s,r){
   const privateNature=s.config.player.hidden&&!s.transformed&&!r.quiet&&r.witnesses.length>1;
   const plans=planContext(s,r.id),meeting=meetingNow(s,r.id),yourDay=perspective(s,r,location);
   const nearbyPhone=nearbyContext(r);
-  const instructions=actorInstructions({actor:c.name,channel:remote,nearbyPhone,privateTurn:r.quiet||r.witnesses.length===1,shown:r.shown,initiative:r.initiative,
+  const previous=!r.incidentTag&&r.side&&r.exchange?.heard?.at(-1);
+  const event=previous?previous.speaker+' in the room — '+previous.line:r.input;
+  const instructions=actorInstructions({actor:c.name,joining:!!previous,channel:remote,nearbyPhone,privateTurn:r.quiet||r.witnesses.length===1,shown:r.shown,initiative:r.initiative,
     goodbye:!remote&&farewell(r.input),romantic,fixed:r.fixed,lookup:!!plans,meeting,trip:!!s.trip});
   if(!remote&&!farewell(r.input)&&!r.enRoute)holdConversation(s,r.id);
   const visibleRoom=(!remote||nearbyPhone)&&!s.trip?physicalFacts(s,present(s),r.incidentTag?id=>id==='player'?(p.knownName||'the other person'):id===r.id?c.name:labelFor(s,id):undefined):undefined;
@@ -483,7 +486,7 @@ export function dialoguePrompt(s,r){
       nameToldToYou:p.knownName||null,lastingMemories:r.important,
       recentMemories:r.history.filter(m=>!personal.incident||m.text!==s.incident.title+'. '+s.incident.hook).filter(m=>r.quiet||r.witnesses.length===1||!privateMemory(m)||!m.overheard&&!m.partner&&!playerLine(m)&&!/traveler|shown privately|texted:|over the phone|true (?:form|nature)/i.test(m.text)).filter(m=>!m.partner||m.partner!==r.id).slice(-10).map(m=>asRemembered(p,m)),visibleOutcomes:outcomes,
       delayedMessages:r.delayed,visibleRoom,roomExchange:r.exchange,focus:actorFocus(r),conversation:r.conversation,initiative:r.initiative||undefined,outcome:r.outcome,departure:!remote&&farewell(r.input)||undefined,
-      kind:r.shown?'shown text':remote||(r.quiet?'whisper':r.action&&!personal.incident?.playerSaid?'visible action':'speech'),event:r.input,currentMeeting:meeting
+      kind:r.shown?'shown text':remote||(r.quiet?'whisper':r.action&&!personal.incident?.playerSaid?'visible action':'speech'),event,currentMeeting:meeting
     })}];
 }
 

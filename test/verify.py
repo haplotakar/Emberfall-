@@ -7,7 +7,7 @@ apk=Path(sys.argv[1]).resolve()
 assets=src/'dist'
 sdk=Path(os.environ['TOOLS'])
 badge=subprocess.check_output([str(sdk/'aapt2'),'dump','badging',apk],text=True)
-for required in ("application-label:'Emberfall'","name='app.fableweave'","versionName='0.3.47'","versionCode='51'","native-code: 'arm64-v8a'","launchable-activity: name='app.fableweave.Main'","minSdkVersion:'28'","targetSdkVersion:'35'","android.permission.FOREGROUND_SERVICE_SPECIAL_USE"):assert required in badge,required
+for required in ("application-label:'Emberfall'","name='app.fableweave'","versionName='0.3.48'","versionCode='52'","native-code: 'arm64-v8a'","launchable-activity: name='app.fableweave.Main'","minSdkVersion:'28'","targetSdkVersion:'35'","android.permission.FOREGROUND_SERVICE_SPECIAL_USE"):assert required in badge,required
 for permission in ('READ_CONTACTS','WRITE_CONTACTS','READ_SMS','SEND_SMS','RECEIVE_SMS','RECORD_AUDIO','CALL_PHONE','READ_PHONE_STATE','READ_CALL_LOG','WRITE_CALL_LOG'):
  assert 'android.permission.'+permission not in badge,permission
 print(badge.splitlines()[0])

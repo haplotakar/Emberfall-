@@ -293,6 +293,14 @@ In person, tap their profile → **Ask for number** or **Give my number**. They 
 
 Text someone who is in the same room. Their response may include a visible reaction, like a smile, or they can answer aloud. Bystanders can see what happens without reading a private text. Use **Show** when you want someone else to read it.
 
+## Find an earlier line
+
+In a scene, tap **+ → Find in scene**. Search for a phrase, pick a speaker, or combine the two. Tap a result to see it highlighted in context. **Results** returns to the same search. **Latest** brings you back to the current turn.
+
+- You can also scroll up and use **Earlier messages** or **Newer messages**. A new reply keeps your reading position. Sending your next turn takes you back to the action.
+- Search covers the current scene’s saved log of up to 450 entries. It includes calls, narration and events. Read private texts on the in-story phone. Private thoughts stay out of searches.
+- Reading and searching cost no credits and do not change what the characters remember.
+
 ## Write the first moment
 
 Choose your model under **Settings → Character dialogue** and tap **Connect OpenRouter**. In **New scene**, choose the location, time and guests. Add a concrete detail to **Scene notes**. Open **Write or generate an opening** and check the model name before you tap **Generate opening**. This asks the regular model for one draft. A second model for specific character turns stays out of this step.

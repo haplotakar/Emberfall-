@@ -1,6 +1,20 @@
 // Keep the message being read anchored as the keyboard, composer and
 // suggestions change height. Android already applies system and IME insets
 // to the WebView's bounds. Never subtract those pixels again here.
+// Capture an actual line rather than a percentage. Wrapping and row
+// spacing change on a phone as the keyboard opens.
+export function readingMark(story){
+ const bounds=story.getBoundingClientRect();
+ for(const el of story.querySelectorAll('[data-log]')){
+    const rect=el.getBoundingClientRect();
+    if(rect.top>=bounds.bottom)break;
+    if(rect.bottom>bounds.top)return {el,index:+el.dataset.log,offset:rect.top-bounds.top};
+ }
+ return null;
+}
+export function positionLine(story,el,offset){
+ story.scrollTop+=el.getBoundingClientRect().top-story.getBoundingClientRect().top-offset;
+}
 let tracking;
 export function transcriptRendered(follow){
  if(tracking)tracking.follow(follow);
@@ -8,15 +22,17 @@ export function transcriptRendered(follow){
 export function bindKeyboard(){
  const get=id=>document.getElementById(id),app=get('app'),story=get('story'),input=get('input');
  const viewport=window.visualViewport;
- let wide=innerWidth,base=innerHeight,ime=false,stick=true,frame=0,top=0,lastHeight=0;
+ let wide=innerWidth,base=innerHeight,ime=false,stick=true,frame=0,top=0,lastHeight=0,mark=null;
  const nearEnd=()=>story.scrollHeight-story.clientHeight-story.scrollTop<28;
  function follow(force){
    stick=force||nearEnd();top=story.scrollTop;lastHeight=story.clientHeight;
+   mark=!stick&&story.hasAttribute('data-windowed')?readingMark(story):null;
  }
  tracking={follow};
  function anchor(){
    if(!story.clientHeight)return;
    if(stick)story.scrollTop=story.scrollHeight;
+   else if(mark?.el.isConnected)positionLine(story,mark.el,mark.offset);
    else if(Math.abs(story.scrollTop-top)>1)story.scrollTop=top;
    lastHeight=story.clientHeight;top=story.scrollTop;
  }
@@ -58,7 +74,7 @@ export function bindKeyboard(){
    if(!story.clientHeight)return;
    // A native resize can clamp scrollTop before its resize callback runs.
    if(lastHeight!==story.clientHeight){schedule();return;}
-   top=story.scrollTop;stick=nearEnd();
+   follow(false);
  },{passive:true});
  input.addEventListener('focus',()=>{
    if(!ime)base=Math.max(base,innerHeight);

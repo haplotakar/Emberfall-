@@ -1,4 +1,4 @@
-const {webview,shot,errors,selectLatest}=require('./mobile.cjs');
+const {webview,shot,errors,selectLatest,untilSaved}=require('./mobile.cjs');
 const assert=require('node:assert/strict');
 (async()=>{
  const {page:p,browser}=await webview(null,false);
@@ -17,10 +17,10 @@ const assert=require('node:assert/strict');
  assert.equal(await input('title').inputValue(),'The first text');
  await input('contactLine').fill('Please meet me by the gate.');
  await hit('close');
- await p.waitForFunction(async()=>(await (await import('./store.js')).getPref('setupDraft'))?.sc.contactLine==='Please meet me by the gate.');
+ await untilSaved(p,async()=>(await (await import('./store.js')).getPref('setupDraft'))?.sc.contactLine==='Please meet me by the gate.');
  await p.reload();await hit('resumeSetup');assert.equal(await input('contactId').inputValue(),'guest0');
  await hit('mk:playDefault');await p.locator('.newNote').waitFor();
- await p.waitForFunction(async()=>!!await (await import('./store.js')).getPref('active'));
+ await untilSaved(p,async()=>!!await (await import('./store.js')).getPref('active'));
  assert.equal((await state()).phone.book[0].text,'Please meet me by the gate.');
  assert.equal(await p.locator('#side .resident').count(),0);
  await hit('phone');await hit('sms:guest0');
@@ -28,12 +28,37 @@ const assert=require('node:assert/strict');
  await p.locator('#input').fill('*I leap over a fence*');await p.locator('#send').click();
  await p.locator('.rollcard').waitFor();assert.match(await p.locator('.rollcard').innerText(),/Text to Writer · man/);
  assert.doesNotMatch(await p.locator('.rollcard').innerText(),/Taro/);
- assert.equal((await state()).phone.book.length,1);await hit('cancelRoll');
+ assert.equal((await state()).phone.book.length,1);
+ // Hold the real write open. The input is filled before the save, while
+ // the text attachment is redrawn after the cancellation has committed.
+ await p.evaluate(()=>{
+   const proto=IDBObjectStore.prototype,put=proto.put;
+   proto.put=function(...args){
+     const result=put.apply(this,args);
+     if(this.name==='scenes'){
+       proto.put=put;
+       window.holdingCancel=true;
+       const hold=()=>{if(window.holdingCancel)this.get('missing').onsuccess=hold;};
+       hold();
+     }
+     return result;
+   };
+ });
+ await hit('cancelRoll');
+ await p.waitForFunction(()=>window.holdingCancel);
+ assert.equal(await p.locator('#input').inputValue(),'*I leap over a fence*');
+ assert.equal(await p.locator('#app').getAttribute('aria-busy'),'true');
+ await p.evaluate(()=>window.holdingCancel=false);
+ await p.locator('.rollcard').waitFor({state:'hidden'});
+ const cancelled=await state();
+ assert.ok(!cancelled.pendingCheck);
+ assert.equal(cancelled.phone.book.length,1);
  assert.equal(await p.locator('#input').inputValue(),'*I leap over a fence*');
  assert.match(await p.locator('#attached').innerText(),/Writer · man/);
  assert.doesNotMatch(await p.locator('#attached').innerText(),/Taro/);
  await p.locator('#send').click();await hit('manualRoll');await input('face').fill('14');await hit('enterRoll');
- await p.waitForFunction(async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).phone.book.length===3;});
+ await untilSaved(p,async()=>{const db=await import('./store.js');return (await db.loadStory(await db.getPref('active'))).phone.book.length===3;});
+ assert.equal((await state()).phone.book.filter(row=>row.text==='Wait just a moment.').length,1);
  await p.reload();await selectLatest(p);await hit('phone');await hit('sms:guest0');
  await p.locator('#smsInput').fill('Only drafted, never attached.');await hit('close');
  await p.locator('#input').fill('(I have a plan.)');await p.locator('#send').click();
@@ -44,7 +69,11 @@ const assert=require('node:assert/strict');
  await p.evaluate(()=>window.tryBack());assert.equal(await p.locator('#panel[open]').count(),0);
  await hit('worlds');await hit('selectScene');await hit('startScene:'+current.id);await hit('fresh:'+current.id);await hit('mk:contactMode:call');
  await hit('mk:playDefault');await p.locator('.ringCard').waitFor();await hit('decline');await p.locator('#story .message').first().waitFor();
- await p.waitForFunction(async id=>(await (await import('./store.js')).getPref('active'))!==id,current.id);
+ await untilSaved(p,async()=>{
+   const db=await import('./store.js'),id=await db.getPref('active');
+   return (await db.loadStory(id))?.phone?.book?.[0]?.text==='Declined call';
+ });
+ assert.notEqual((await state()).id,current.id);
  assert.deepEqual((await state()).phone.book.map(row=>row.text),['Declined call']);
  await p.evaluate(async()=>{
    const {blankConfig}=await import('./settings.js'),{fillWorld,generateWorld}=await import('./geography.js');

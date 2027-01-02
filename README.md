@@ -10,6 +10,12 @@ Choose **New world**, answer the setting and character questions, then start a s
 
 Send a message like `*I lock the door.* (Will she recognize me?) What happened here?` to combine visible action, private thoughts and speech. The simulation handles movement, schedules, mana costs, checks, encounters, relationships and memories. The narrator and individual speakers have separate message cards.
 
+## Long conversations in 0.3.46
+
+The regular story view renders a window of 40 original log entries. Paging changes only the display. The stored history still holds up to 450 entries, including multi-part turns, phone notifications and game events. The search sheet is built locally when opened. It uses public dialogue, narration, actions, calls and events in this scene, and keeps private thoughts and text threads out of the results. Current dice checks and travel decisions remain accessible.
+
+Run `node test/transcript.test.mjs` and `node test/transcript.cjs`. The mobile test checks a full 450-entry log, receipts after a jump, literal markup, keyboard movement, speaker filters, a delayed reply, a pending roll, removal of old rows and switching scenes.
+
 ## OpenRouter openings in 0.3.45
 
 Generate opening uses the connected primary dialogue model. Character routing stays independent. The wizard shows the requested model before sending, then the served ID and usage when OpenRouter includes them. Saving a scene with an empty opening uses built-in narration. A failed request leaves any handwritten text intact and offers an explicit offline option. There is no automatic retry.

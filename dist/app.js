@@ -79,6 +79,7 @@ import {locationsPanel,sitesAction} from './environment.js';
 import {drawingAction,outfitTrial} from './illustrate.js';
 import {roadAction} from './travel-ui.js';
 import {bindKeyboard} from './keyboard.js';
+import {bindReading,historyAction,findScene,resetReading} from './reading.js';
 import {limits,caps,saveLimits} from './completion.js';
 import {planDay} from './life.js';
 import {preservePins,renameVoice} from './memory.js';
@@ -249,6 +250,7 @@ async function goHome(){
     await commit();
     if(!stored)return;
     if(hasPhone(s.config))detach(s);
+    resetReading();
     nextModel='';s=null;target=null;undo=null;mode='say';lastHidden=null;shared=null;
     $('#input').value='';$('#input').style.height='';
     close();await welcome();
@@ -432,7 +434,7 @@ async function send(turn,fromComposer=false){
     $('#input').value='';sizeInput();
   }
   close();
-  if(result.waiting){s=result.s;await recordLocal();return;}
+  if(result.waiting){resetReading();s=result.s;await recordLocal();return;}
   return finishTurn(result);
 }
 async function storyChoice(fn,label,relationship=false,opening=false){
@@ -449,6 +451,7 @@ async function storyChoice(fn,label,relationship=false,opening=false){
   return finishTurn({s:next,requests,change:label?(relationship?{reviewName:label}:{storyLabel:label}):null});
 }
 async function finishTurn(result,manual=false){
+  if(!result.automatic)resetReading();
   close();
   undo=result.before||s;s=result.s;
   callTransition(undo,s);
@@ -879,8 +882,9 @@ function worldDetails(t,c){
     '<h3>Life here</h3>'+minor([c.locations[playerHome(c)],t.household,t.job,t.people].filter(Boolean).join(' · ')):'';
 }
 function actions(){
-  const handy=[...(s.lastReply?[['regenerate','Regenerate','refresh']]:[]),['checkpoint','Rewind','back'],['characters','Characters','group'],['plans','Plans','hourglass'],['player','My profile','user'],['nearby','Nearby','group'],['travel','Travel','map'],['wait','Pass time','hourglass'],['dice','Roll dice','dice'],...(s.config.magic?[['magic','Abilities','spark']]:[]),['journal','Journal','journal'],['pack','Inventory','bag'],['selectScene','Select scene','journal'],['worlds','World menu','world'],['home','Exit world','home'],['help','How to play','help'],['settings','Settings','settings']];
+  const handy=[...(s.lastReply?[['regenerate','Regenerate','refresh']]:[]),['findScene','Find in scene','search'],['checkpoint','Rewind','back'],['characters','Characters','group'],['plans','Plans','hourglass'],['player','My profile','user'],['nearby','Nearby','group'],['travel','Travel','map'],['wait','Pass time','hourglass'],['dice','Roll dice','dice'],...(s.config.magic?[['magic','Abilities','spark']]:[]),['journal','Journal','journal'],['pack','Inventory','bag'],['selectScene','Select scene','journal'],['worlds','World menu','world'],['home','Exit world','home'],['help','How to play','help'],['settings','Settings','settings']];
   if(connected(s))return panel('On a call',minor('Only plain speech reaches the caller. Use *actions* or (thoughts) for what happens on your side.')+
+    choice('findScene','Find in scene','Search dialogue and calls.','search',arrow)+
     choice('plans','Plans','See expected arrivals or record an agreed visit.','hourglass',arrow)+
     (sessionAI?choice('lead:'+connected(s).id+':call','Let them speak','Uses one AI reply on the call.','spark',arrow):'')+
     btn('hangup','Hang up','hangup','endCall')+(undo?btn('undo','Undo last turn','back','light'):'')+btn('settings','Settings','settings','secondary'));
@@ -930,7 +934,7 @@ function manageWriting(action){
 }
 function settingsPanel(){
   const oldSize=native()?.oldImageBytes?.()||0;
-  const common=minor('Emberfall 0.3.45')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
+  const common=minor('Emberfall 0.3.46')+choice('ai','Character dialogue',modeLabel(),'spark',arrow)+
     (sessionAI?.type==='cloud'?routingLink(secondAI):'')+
     choice('direction','Conversation settings','Group replies and continuity checks.','chat',arrow)+
     choice('writing','Unsent messages',writing.persistent?'Keep drafts on this device':'Keep drafts during this session','bookmark',arrow)+
@@ -964,6 +968,7 @@ function settingsPanel(){
 function help(){
   panel('How to play','<h3>Write it in one message</h3>'+hintLine('*I sit down.* (I hope nobody saw me.) Hi, how was your day?')+
    '<p>Plain text is spoken. Use *stars* for actions and (parentheses) for private thoughts. Do and Think work on the whole message. The engine never shows thoughts to characters.</p>'+
+   '<h3>Find a line</h3><p>Tap + → Find in scene to search by phrase or speaker. Open a result to read it in context. Earlier messages and Newer messages move through the saved log. Tap Latest to return.</p>'+
    '<h3>Who can hear you?</h3><p>Tap a portrait to address someone. Others nearby can still listen. Choose Whisper to speak privately.</p>'+
    '<h3>Adversaries and obstacles</h3><p>Tap + → Start an incident to choose an encounter. Edit the opening and select a character, a new stranger or narration only. Start now or tap Save for later to set a one-time arrival trigger for a particular room. Surprises start off. You can write their first words and action. With a model connected, Let AI open the scene uses one reply when you start now.</p>'+
    '<p>Write in chat, for example <em>*I step between Kaede and the robber.* How much do you need? (I keep an eye on the exit.)</em> Only you see the thought. Tap a pencil to edit an idea before sending. Choose amount lets you confirm a payment from your wallet.</p>'+
@@ -1308,6 +1313,7 @@ async function route(key){
     case 'regenerate':if(s.lastReply&&sessionAI&&s.log[s.lastReply.index]?.text)s.lastReply.variant=(s.lastReply.variant||0)+1;return generate();
     case 'notices':native().notifications();break;
     case 'actions':actions();break;
+    case 'findScene':return findScene(s,busy,draw,true);
     case 'help':help();break;
     case 'who':who(k);break;
     case 'askName':case 'askNumber':case 'giveNumber':{
@@ -1515,6 +1521,8 @@ async function route(key){
   }
 }
 document.addEventListener('click',e=>{
+  const reading=e.target.closest('[data-history]');
+  if(reading&&s&&!savingTurn&&!navigating&&!unsavedTurn)return historyAction(reading.dataset.history,s,busy,draw);
   const el=e.target.closest('[data-act]');
   if(el&&(!navigating||busy))route(el.dataset.act).catch(err=>{console.error(err);toast(err.message);});
 });
@@ -1537,11 +1545,13 @@ function openPortraitLink(){
 }
 window.addEventListener('hashchange',openPortraitLink);
 bindKeyboard();
+bindReading();
 resume().then(openPortraitLink).finally(startStudio);
 
 function doIt(text,id=null){return send({text,mode:'do',target:id});}
 async function load(copy,initialCast){
   if(!copy)return;
+  resetReading();
   nextModel='';
   if(s&&s.id!==copy.id&&hasPhone(s.config))detach(s);
   activePopulation(copy);restoreNumbers(copy);pruneStrangers(copy);activate(copy.config);s=copy;undo=null;lastHidden=null;restoreInput(s);
